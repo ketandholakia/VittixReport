@@ -28,6 +28,7 @@ type
     function ImageDoc(const ASource: string): string;
   public
     [Test] procedure Test_FontName_Hostile_IsEscaped;
+    [Test] procedure Test_FontName_Apostrophe_CssEscaped_R13;
     [Test] procedure Test_FontName_Normal_Unchanged;
     [Test] procedure Test_FileURI_SpecialCharacters_Encoded;
     [Test] procedure Test_UnicodeFileName_PercentEncoded;
@@ -116,18 +117,32 @@ begin
     'raw hostile font name leaked into the HTML');
 
   // HTML attribute escaping must be present for every dangerous character.
-  Assert.Contains(HTML, '&quot;');
+  Assert.Contains(HTML, '\22 ');
   Assert.Contains(HTML, '&amp;');
   Assert.Contains(HTML, '&lt;');
   Assert.Contains(HTML, '&gt;');
-  Assert.Contains(HTML, '&#39;');
+  // R-13: the apostrophe is CSS-escaped (\27) inside the font-family string.
+  Assert.Contains(HTML, '\27 ');
 
   // The CSS font-family declaration stays syntactically contained inside
-  // the style attribute (single quotes preserved as entities).
+  // the style attribute.
 
   // Document structure around the attribute remains intact.
   Assert.Contains(HTML, '</div>');
   Assert.Contains(HTML, '</html>');
+end;
+
+procedure TExportHTMLTests.Test_FontName_Apostrophe_CssEscaped_R13;
+var
+  HTML: string;
+begin
+  // R-13: the browser decodes &#39; back to ' before parsing the CSS, so an
+  // attribute-only escape lets the apostrophe terminate the font-family string.
+  // The apostrophe must be CSS-escaped (\27) so it cannot close the string.
+  HTML := TextDoc('O''Brien Sans', 'Hello');
+  Assert.Contains(HTML, 'font-family:''O\27 Brien Sans'',sans-serif');
+  Assert.IsFalse(ContainsText(HTML, 'O&#39;Brien'),
+    'apostrophe reached the CSS string as an HTML entity (decoded to a raw quote)');
 end;
 
 procedure TExportHTMLTests.Test_FontName_Normal_Unchanged;
