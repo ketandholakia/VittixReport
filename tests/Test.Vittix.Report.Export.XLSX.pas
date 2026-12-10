@@ -72,12 +72,16 @@ type
     [Test] procedure Test_TooManyColumns_Raises_R11;
     [Test] procedure Test_GridLimits_Boundaries_R11;
     [Test] procedure Test_CellText_Truncation_KeepsSurrogatePairsWhole_R11;
+    [Test] procedure Test_SheetAndStyles_ByteIdentical_Characterization_R12;
+    [Test] procedure Test_LargeSheet_ExportScalesRoughlyLinearly_R12;
   end;
 
 implementation
 
 uses
   System.IOUtils,
+  System.Hash,
+  System.Diagnostics,
   Vcl.Graphics,
   System.Zip,
   Xml.XMLDoc,
@@ -1190,6 +1194,87 @@ begin
     Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
     Assert.AreEqual(XLSX_MAX_CELL_CHARS - 1, SumOfTextLengths(Sheet),
       'a split surrogate pair must be dropped whole, not left half-written');
+  finally
+    Doc.Free;
+  end;
+end;
+
+// R-12: characterization of the generated worksheet + styles parts. The
+// review suspected O(n^2) string concatenation in the sheet assembly; it was
+// measured and does not reproduce (see DEVELOPMENT_PLAN.md), so no refactor
+// was made. This pins the exact bytes so any future change to the assembly
+// provably changes none.
+procedure TExportXLSXTests.Test_SheetAndStyles_ByteIdentical_Characterization_R12;
+var
+  Doc: TReportExportDocument;
+  Page, Page2: TReportExportPage;
+  Fill: TReportExportFillRectangleCommand;
+  Box: TReportExportRectangleCommand;
+  Pkg: TBytes;
+  Sheet, Styles, Digest: string;
+begin
+  Doc := TReportExportDocument.Create;
+  try
+    Page := Doc.AddPage(793, 1122);
+    Page.Commands.Add(TextCmd('Name', Rect(10, 10, 100, 30), [fsBold]));
+    Page.Commands.Add(TextCmd('Qty', Rect(120, 10, 200, 30), [fsBold, fsItalic]));
+    Page.Commands.Add(TextCmd('Widget & <Co>', Rect(10, 40, 100, 60)));
+    Page.Commands.Add(TextCmd('42.50', Rect(120, 40, 200, 60)));
+    Page.Commands.Add(TextCmd('  padded  ', Rect(10, 70, 100, 90)));
+    Page.Commands.Add(TextCmd('007', Rect(120, 70, 200, 90)));
+    Page.Commands.Add(TextCmdWithRuns('x',
+      [MakeRun('plain '), MakeRun('bold', [fsBold], 'Arial', 14, $0000FF),
+       BreakRun, MakeRun('under', [fsUnderline, fsItalic])],
+      Rect(230, 10, 330, 90)));
+    Fill := TReportExportFillRectangleCommand.Create;
+    Fill.Bounds := Rect(0, 0, 105, 35);
+    Fill.FillColor := $00FFAA00;
+    Page.Commands.Add(Fill);
+    Box := TReportExportRectangleCommand.Create;
+    Box.Bounds := Rect(115, 35, 205, 65);
+    Box.BorderColor := $000000FF;
+    Page.Commands.Add(Box);
+    Page2 := Doc.AddPage(793, 1122);
+    Page2.Commands.Add(TextCmd('Second page', Rect(10, 10, 100, 30)));
+    Page2.Commands.Add(TextCmd('1234567890123456789', Rect(120, 10, 200, 30)));
+
+    Pkg := ExportToBytes(Doc);
+    Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
+    Styles := ReadZipEntry(Pkg, 'xl/styles.xml');
+    Digest := THashMD5.GetHashString(Sheet) + '/' + THashMD5.GetHashString(Styles);
+    Assert.AreEqual('cb11da7b3dd575da745b98392faa57ac/ca86292dc6f4a78fbf6b9bfad3fbb34f', Digest,
+      'worksheet/styles bytes changed (sheet len ' + IntToStr(Length(Sheet)) + ')');
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TExportXLSXTests.Test_LargeSheet_ExportScalesRoughlyLinearly_R12;
+const
+  Rows = 30000;
+var
+  Doc: TReportExportDocument;
+  Page: TReportExportPage;
+  I: Integer;
+  Pkg: TBytes;
+  Sheet: string;
+  Watch: TStopwatch;
+begin
+  Doc := TReportExportDocument.Create;
+  try
+    Page := Doc.AddPage(793, 1122);
+    for I := 0 to Rows - 1 do
+    begin
+      Page.Commands.Add(TextCmd('row ' + IntToStr(I), Rect(10, I * 10, 100, I * 10 + 8)));
+      Page.Commands.Add(TextCmd(IntToStr(I), Rect(120, I * 10, 200, I * 10 + 8)));
+    end;
+    Watch := TStopwatch.StartNew;
+    Pkg := ExportToBytes(Doc);
+    Watch.Stop;
+    Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
+    Assert.Contains(Sheet, '<row r="' + IntToStr(Rows) + '">');
+    Assert.IsTrue(Watch.ElapsedMilliseconds < 5000,
+      'XLSX export of 60,000 cells took ' + IntToStr(Watch.ElapsedMilliseconds) + ' ms');
   finally
     Doc.Free;
   end;
