@@ -184,15 +184,14 @@ begin
 end;
 
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; const AFileName: string);
-var
-  Fs: TFileStream;
 begin
-  Fs := TFileStream.Create(AFileName, fmCreate);
-  try
-    ExportDocument(ADocument, Fs);
-  finally
-    Fs.Free;
-  end;
+  // R-14: temp file + swap, so a failed export never truncates/leaves a
+  // partial target.
+  TReportExportFileWriter.WriteAtomic(AFileName,
+    procedure(AStream: TStream)
+    begin
+      ExportDocument(ADocument, AStream);
+    end);
 end;
 
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; AStream: TStream);

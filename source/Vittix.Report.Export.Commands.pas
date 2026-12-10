@@ -141,7 +141,22 @@ type
     property Pages: TObjectList<TReportExportPage> read FPages;
   end;
 
+  { Crash/failure-safe file output for the non-PDF exporters (R-14). The
+    content is produced into a hidden sibling temp file; the destination is
+    replaced only after AWrite returned successfully. On any exception the
+    temp file is deleted and the previous destination (if any) is untouched.
+    PDF keeps its own ReplaceFile/DACL-preserving path
+    (TReportVectorPDFExporter.ExportDocumentAtomic). }
+  TReportExportFileWriter = class
+  public
+    class procedure WriteAtomic(const AFileName: string;
+      const AWrite: TProc<TStream>); static;
+  end;
+
 implementation
+
+uses
+  Winapi.Windows;
 
 constructor TReportExportCommand.Create(AKind: TReportExportCommandKind);
 begin
@@ -254,6 +269,48 @@ function TReportExportDocument.AddPage(AWidth, AHeight: Integer): TReportExportP
 begin
   Result := TReportExportPage.Create(AWidth, AHeight);
   FPages.Add(Result);
+end;
+
+class procedure TReportExportFileWriter.WriteAtomic(const AFileName: string;
+  const AWrite: TProc<TStream>);
+var
+  Dest, Temp: string;
+  Fs: TFileStream;
+begin
+  if Trim(AFileName) = '' then
+    raise EArgumentException.Create('AFileName is required');
+  if not Assigned(AWrite) then
+    raise EArgumentNilException.Create('AWrite');
+
+  Dest := TPath.GetFullPath(AFileName);
+  Temp := TPath.Combine(TPath.GetDirectoryName(Dest),
+    '.' + TPath.GetFileName(Dest) + '.' + TGUID.NewGuid.ToString + '.tmp');
+
+  // Raises (leaving nothing behind) if the directory is missing/unwritable.
+  Fs := TFileStream.Create(Temp, fmCreate);
+  try
+    try
+      AWrite(Fs);
+    finally
+      Fs.Free; // close the handle before the swap
+    end;
+    if TFile.Exists(Dest) then
+    begin
+      // No backup file; ReplaceFile keeps the destination's ACL/attributes.
+      if not ReplaceFile(PChar(Dest), PChar(Temp), nil, 0, nil, nil) then
+        RaiseLastOSError;
+    end
+    else
+      TFile.Move(Temp, Dest);
+  except
+    try
+      if TFile.Exists(Temp) then
+        TFile.Delete(Temp);
+    except
+      // Best effort: never mask the original export error.
+    end;
+    raise;
+  end;
 end;
 
 end.

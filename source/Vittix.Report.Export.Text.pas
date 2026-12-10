@@ -34,6 +34,7 @@ uses
   System.Generics.Defaults,
   Vittix.Report.Bands,
   Vittix.Report.Context,
+  Vittix.Report.Export.Commands,
   Vittix.Report.Expressions,
   Vittix.Report.Expression.Mode,
   Vittix.Report.Objects,
@@ -446,7 +447,12 @@ begin
          (TReportBand(Obj).BandType in [btReportSummary, btPageFooter]) then
         AppendBandText(Lines, TReportBand(Obj), Ctx);
 
-    Lines.SaveToFile(AFileName, TEncoding.UTF8);
+    // R-14: temp file + swap instead of writing the target in place.
+    TReportExportFileWriter.WriteAtomic(AFileName,
+      procedure(AStream: TStream)
+      begin
+        Lines.SaveToStream(AStream, TEncoding.UTF8);
+      end);
   finally
     Lines.Free;
   end;

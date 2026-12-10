@@ -52,15 +52,14 @@ type
 
 class procedure TReportXLSXExporter.ExportToFile(APages: TObjectList<TReportExportPage>;
   const AFileName: string);
-var
-  FS: TFileStream;
 begin
-  FS := TFileStream.Create(AFileName, fmCreate);
-  try
-    ExportToStream(APages, FS);
-  finally
-    FS.Free;
-  end;
+  // R-14: temp file + swap, so a failed export never truncates/leaves a
+  // partial target.
+  TReportExportFileWriter.WriteAtomic(AFileName,
+    procedure(AStream: TStream)
+    begin
+      ExportToStream(APages, AStream);
+    end);
 end;
 
 // ---------------------------------------------------------------------------
