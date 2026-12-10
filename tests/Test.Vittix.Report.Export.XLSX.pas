@@ -66,6 +66,10 @@ type
     [Test] procedure Test_ControlCharacters_RichRun_Sanitized;
     [Test] procedure Test_WhitespaceControls_Preserved;
     [Test] procedure Test_ControlCharacters_InFontName_Sanitized;
+    [Test] procedure Test_CellText_OverExcelLimit_Truncated_R11;
+    [Test] procedure Test_CellText_AtExcelLimit_Unchanged_R11;
+    [Test] procedure Test_RichCell_OverExcelLimit_Truncated_R11;
+    [Test] procedure Test_TooManyColumns_Raises_R11;
   end;
 
 implementation
@@ -1032,6 +1036,126 @@ begin
     Assert.DoesNotContain(Sheet, Chr(11));
   finally
     Doc.Free;
+  end;
+end;
+
+// R-11: Excel's hard limits. A cell holds at most 32,767 characters; a sheet
+// has at most 1,048,576 rows and 16,384 columns. Exceeding them produces a
+// package Excel offers to "repair".
+const
+  ExcelMaxCellChars = 32767;
+  ExcelMaxColumns = 16384;
+
+function SumOfTextLengths(const ASheet: string): Integer;
+var
+  P, Q: Integer;
+begin
+  // Total characters inside all <t ...>...</t> elements of the sheet.
+  Result := 0;
+  P := 1;
+  while True do
+  begin
+    P := Pos('<t', ASheet, P);
+    if P = 0 then Break;
+    if not CharInSet(ASheet[P + 2], ['>', ' ']) then
+    begin
+      Inc(P);
+      Continue;
+    end;
+    P := Pos('>', ASheet, P) + 1;
+    Q := Pos('</t>', ASheet, P);
+    Inc(Result, Q - P);
+    P := Q + 4;
+  end;
+end;
+
+procedure TExportXLSXTests.Test_CellText_OverExcelLimit_Truncated_R11;
+var
+  Doc: TReportExportDocument;
+  Pkg: TBytes;
+  Sheet: string;
+begin
+  Doc := TReportExportDocument.Create;
+  try
+    Doc.AddPage(793, 1122).Commands.Add(
+      TextCmd(StringOfChar('A', ExcelMaxCellChars + 5000), Rect(10, 10, 300, 40)));
+    Pkg := ExportToBytes(Doc);
+    Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
+    Assert.AreEqual(ExcelMaxCellChars, SumOfTextLengths(Sheet),
+      'cell text must be clamped to Excel''s 32,767-character limit');
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TExportXLSXTests.Test_CellText_AtExcelLimit_Unchanged_R11;
+var
+  Doc: TReportExportDocument;
+  Pkg: TBytes;
+  Sheet: string;
+begin
+  Doc := TReportExportDocument.Create;
+  try
+    Doc.AddPage(793, 1122).Commands.Add(
+      TextCmd(StringOfChar('B', ExcelMaxCellChars), Rect(10, 10, 300, 40)));
+    Pkg := ExportToBytes(Doc);
+    Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
+    Assert.AreEqual(ExcelMaxCellChars, SumOfTextLengths(Sheet),
+      'text exactly at the limit must not be altered');
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TExportXLSXTests.Test_RichCell_OverExcelLimit_Truncated_R11;
+var
+  Doc: TReportExportDocument;
+  Pkg: TBytes;
+  Sheet: string;
+  Runs: TArray<TReportExportTextRun>;
+begin
+  // Two runs of 20,000 chars: the limit applies to the cell as a whole.
+  Runs := [MakeRun(StringOfChar('C', 20000)), MakeRun(StringOfChar('D', 20000))];
+  Doc := TReportExportDocument.Create;
+  try
+    Doc.AddPage(793, 1122).Commands.Add(
+      TextCmdWithRuns('x', Runs, Rect(10, 10, 300, 40)));
+    Pkg := ExportToBytes(Doc);
+    Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
+    Assert.AreEqual(ExcelMaxCellChars, SumOfTextLengths(Sheet),
+      'rich-text cell must be clamped as a whole');
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TExportXLSXTests.Test_TooManyColumns_Raises_R11;
+var
+  Doc: TReportExportDocument;
+  Page: TReportExportPage;
+  I: Integer;
+  Raised: Boolean;
+  Target: string;
+begin
+  Target := TPath.Combine(TPath.GetTempPath,
+    'vittix_r11_' + TGUID.NewGuid.ToString + '.xlsx');
+  Doc := TReportExportDocument.Create;
+  try
+    Page := Doc.AddPage(793, 1122);
+    // Distinct X positions (> 5 px apart) on one row -> one column each.
+    for I := 0 to ExcelMaxColumns do // ExcelMaxColumns + 1 columns
+      Page.Commands.Add(TextCmd('c', Rect(I * 10, 10, I * 10 + 8, 40)));
+    Raised := False;
+    try
+      TReportXLSXExporter.ExportToFile(Doc.Pages, Target);
+    except
+      Raised := True;
+    end;
+    Assert.IsTrue(Raised, 'more than 16,384 columns must fail loudly');
+  finally
+    Doc.Free;
+    if TFile.Exists(Target) then
+      TFile.Delete(Target);
   end;
 end;
 
