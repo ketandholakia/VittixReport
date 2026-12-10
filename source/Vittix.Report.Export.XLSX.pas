@@ -11,16 +11,30 @@ uses
   Vcl.Graphics,
   Vittix.Report.Export.Commands;
 
+const
+  { Excel's hard worksheet limits (R-11). Files exceeding them open with a
+    "repair" prompt in Excel, so the exporter enforces them itself. }
+  XLSX_MAX_CELL_CHARS = 32767;
+  XLSX_MAX_ROWS       = 1048576;
+  XLSX_MAX_COLUMNS    = 16384;
+
 type
+  { Raised when the report cannot be represented within Excel's row/column
+    limits. (Over-long cell text is truncated instead of raising.) }
+  EXlsxLimitExceeded = class(Exception);
+
   TReportXLSXExporter = class
   public
     class procedure ExportToStream(APages: TObjectList<TReportExportPage>; AStream: TStream);
     class procedure ExportToFile(APages: TObjectList<TReportExportPage>; const AFileName: string);
+    { Raises EXlsxLimitExceeded when ARows/AColumns exceed Excel's limits. }
+    class procedure ValidateGridLimits(ARows, AColumns: Integer); static;
   end;
 
 implementation
 
 uses
+  System.Character,
   System.Math,
   System.StrUtils,
   System.Types,
@@ -304,6 +318,65 @@ begin
     AMerged[High(AMerged)].FontColor := clBlack;
   end;
 end;
+class procedure TReportXLSXExporter.ValidateGridLimits(ARows, AColumns: Integer);
+begin
+  if ARows > XLSX_MAX_ROWS then
+    raise EXlsxLimitExceeded.CreateFmt(
+      'XLSX export needs %d rows; Excel supports at most %d per sheet.',
+      [ARows, XLSX_MAX_ROWS]);
+  if AColumns > XLSX_MAX_COLUMNS then
+    raise EXlsxLimitExceeded.CreateFmt(
+      'XLSX export needs %d columns; Excel supports at most %d per sheet.',
+      [AColumns, XLSX_MAX_COLUMNS]);
+end;
+
+// Truncates text to Excel's per-cell limit without splitting a surrogate pair.
+function ClampCellText(const S: string): string;
+var
+  Cut: Integer;
+begin
+  if Length(S) <= XLSX_MAX_CELL_CHARS then
+    Exit(S);
+  Cut := XLSX_MAX_CELL_CHARS;
+  if S[Cut].IsHighSurrogate then
+    Dec(Cut);
+  Result := Copy(S, 1, Cut);
+end;
+
+// The cell limit applies to the whole rich-text cell: clamp cumulatively.
+// A line-break run later becomes one literal LF, so it counts as one char.
+function ClampRuns(const ARuns: TArray<TReportExportTextRun>):
+  TArray<TReportExportTextRun>;
+var
+  Remaining, RunLen, Cut, I: Integer;
+  Run: TReportExportTextRun;
+begin
+  Result := nil;
+  Remaining := XLSX_MAX_CELL_CHARS;
+  for I := 0 to High(ARuns) do
+  begin
+    Run := ARuns[I];
+    if Run.IsBreak then
+      RunLen := 1
+    else
+      RunLen := Length(Run.Text);
+    if RunLen > Remaining then
+    begin
+      if (not Run.IsBreak) and (Remaining > 0) then
+      begin
+        Cut := Remaining;
+        if Run.Text[Cut].IsHighSurrogate then
+          Dec(Cut);
+        Run.Text := Copy(Run.Text, 1, Cut);
+        Result := Result + [Run];
+      end;
+      Break;
+    end;
+    Dec(Remaining, RunLen);
+    Result := Result + [Run];
+  end;
+end;
+
 class procedure TReportXLSXExporter.ExportToStream(APages: TObjectList<TReportExportPage>;
   AStream: TStream);
 var
@@ -370,8 +443,9 @@ begin
           TextCmd := TReportExportTextCommand(Cmd);
           if Trim(TextCmd.Text) <> '' then
           begin
-            Cell.Text := TextCmd.Text;
-            Cell.Runs := Copy(TextCmd.Runs, 0, Length(TextCmd.Runs));
+            // R-11: Excel rejects cells over 32,767 characters.
+            Cell.Text := ClampCellText(TextCmd.Text);
+            Cell.Runs := ClampRuns(TextCmd.Runs);
             Cell.HasRuns := Length(TextCmd.Runs) > 0;
             Cell.X := TextCmd.Bounds.Left;
             Cell.Y := TextCmd.Bounds.Top + (PageIdx * 2000); // offset pages vertically
@@ -435,7 +509,12 @@ begin
           Break;
         end;
       if ColumnIndex < 0 then
+      begin
         ColumnPositions.Add(AllCells[I].X);
+        // R-11: fail early, before the O(cells x columns) mapping and the
+        // sheet assembly below do any more work on an unrepresentable grid.
+        TReportXLSXExporter.ValidateGridLimits(0, ColumnPositions.Count);
+      end;
     end;
     ColumnPositions.Sort;
 
@@ -452,6 +531,7 @@ begin
         Inc(RowCounter);
         LastY := Cell.Y;
       end;
+      TReportXLSXExporter.ValidateGridLimits(RowCounter, ColumnPositions.Count);
       Cell.Row := RowCounter;
       Cell.Col := 0;
       for ColumnIndex := 0 to ColumnPositions.Count - 1 do

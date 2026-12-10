@@ -70,6 +70,8 @@ type
     [Test] procedure Test_CellText_AtExcelLimit_Unchanged_R11;
     [Test] procedure Test_RichCell_OverExcelLimit_Truncated_R11;
     [Test] procedure Test_TooManyColumns_Raises_R11;
+    [Test] procedure Test_GridLimits_Boundaries_R11;
+    [Test] procedure Test_CellText_Truncation_KeepsSurrogatePairsWhole_R11;
   end;
 
 implementation
@@ -1156,6 +1158,40 @@ begin
     Doc.Free;
     if TFile.Exists(Target) then
       TFile.Delete(Target);
+  end;
+end;
+
+procedure TExportXLSXTests.Test_GridLimits_Boundaries_R11;
+begin
+  // Exactly at Excel's limits is allowed ...
+  TReportXLSXExporter.ValidateGridLimits(XLSX_MAX_ROWS, XLSX_MAX_COLUMNS);
+  // ... one past either limit is not.
+  Assert.WillRaise(
+    procedure begin TReportXLSXExporter.ValidateGridLimits(XLSX_MAX_ROWS + 1, 1); end,
+    EXlsxLimitExceeded, 'row limit');
+  Assert.WillRaise(
+    procedure begin TReportXLSXExporter.ValidateGridLimits(1, XLSX_MAX_COLUMNS + 1); end,
+    EXlsxLimitExceeded, 'column limit');
+end;
+
+procedure TExportXLSXTests.Test_CellText_Truncation_KeepsSurrogatePairsWhole_R11;
+var
+  Doc: TReportExportDocument;
+  Pkg: TBytes;
+  Sheet: string;
+begin
+  // The pair straddles the limit: chars 32,767 (high) and 32,768 (low).
+  Doc := TReportExportDocument.Create;
+  try
+    Doc.AddPage(793, 1122).Commands.Add(TextCmd(
+      StringOfChar('A', XLSX_MAX_CELL_CHARS - 1) + #$D83D#$DE00 + 'tail',
+      Rect(10, 10, 300, 40)));
+    Pkg := ExportToBytes(Doc);
+    Sheet := ReadZipEntry(Pkg, 'xl/worksheets/sheet1.xml');
+    Assert.AreEqual(XLSX_MAX_CELL_CHARS - 1, SumOfTextLengths(Sheet),
+      'a split surrogate pair must be dropped whole, not left half-written');
+  finally
+    Doc.Free;
   end;
 end;
 
