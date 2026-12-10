@@ -15,7 +15,12 @@ unit Test.Vittix.Report.Export.Email;
   the MAPI subject from the same sanitized title, and deletes only its own
   GUID folder afterwards.  These tests pin the sanitizing and path
   behavior; the MAPI call itself is deliberately not tested.
+
+  TReportEmailExporter is deprecated (R-17); these tests intentionally keep
+  exercising it for source compatibility, so the warning is silenced here.
 }
+
+{$WARN SYMBOL_DEPRECATED OFF}
 
 interface
 

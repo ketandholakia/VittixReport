@@ -100,7 +100,8 @@ type
     class procedure SendEmailWithReport(
       const ADocument: TReportExportDocument;
       const AReportTitle: string); overload;
-  end;
+  end deprecated
+    'Simple MAPI email export is retired (v1.0.1). Save a PDF with TReportVectorPDFExporter.ExportDocumentAtomic and attach it yourself.';
 
 implementation
 
