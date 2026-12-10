@@ -40,6 +40,9 @@ type
     [Test] procedure Test_TextVAlign_Bottom_HTML;
     [Test] procedure Test_TextVAlign_Top_NoFlex;
     [Test] procedure Test_TextVAlign_WordWrap_NoFlex;
+    [Test] procedure Test_FailedFileExport_KeepsExistingTarget_R14;
+    [Test] procedure Test_FailedFileExport_NoTargetCreated_R14;
+    [Test] procedure Test_SuccessfulFileExport_ReplacesTarget_R14;
   end;
 
 implementation
@@ -357,6 +360,97 @@ begin
   Assert.IsFalse(ContainsText(HTML, 'display:flex'),
     'wrapped text must not receive vertical-alignment flex behavior');
 end;
+
+procedure TExportHTMLTests.Test_FailedFileExport_KeepsExistingTarget_R14;
+var
+  Doc: TReportExportDocument;
+  Dir, Target: string;
+  Raised: Boolean;
+begin
+  Dir := TPath.Combine(TPath.GetTempPath, 'vittix_r14_' + TGUID.NewGuid.ToString);
+  TDirectory.CreateDirectory(Dir);
+  try
+    Target := TPath.Combine(Dir, 'out.html');
+    TFile.WriteAllText(Target, 'ORIGINAL', TEncoding.UTF8);
+
+    Doc := TReportExportDocument.Create;
+    try
+      Doc.AddPage(793, 1122);
+      Doc.Pages.Add(nil); // forces a failure after the first page is written
+      Raised := False;
+      try
+        TReportHTMLExporter.ExportDocument(Doc, Target);
+      except
+        Raised := True;
+      end;
+    finally
+      Doc.Free;
+    end;
+
+    Assert.IsTrue(Raised, 'export of a corrupt document must raise');
+    Assert.AreEqual('ORIGINAL', TFile.ReadAllText(Target, TEncoding.UTF8),
+      'a failed export must leave the existing target untouched');
+    Assert.AreEqual(1, Length(TDirectory.GetFiles(Dir)),
+      'a failed export must not leave temp files behind');
+  finally
+    TDirectory.Delete(Dir, True);
+  end;
+end;
+
+procedure TExportHTMLTests.Test_FailedFileExport_NoTargetCreated_R14;
+var
+  Doc: TReportExportDocument;
+  Dir, Target: string;
+begin
+  Dir := TPath.Combine(TPath.GetTempPath, 'vittix_r14_' + TGUID.NewGuid.ToString);
+  TDirectory.CreateDirectory(Dir);
+  try
+    Target := TPath.Combine(Dir, 'new.html');
+    Doc := TReportExportDocument.Create;
+    try
+      Doc.AddPage(793, 1122);
+      Doc.Pages.Add(nil);
+      try
+        TReportHTMLExporter.ExportDocument(Doc, Target);
+      except
+        // expected
+      end;
+    finally
+      Doc.Free;
+    end;
+    Assert.AreEqual(0, Length(TDirectory.GetFiles(Dir)),
+      'a failed first-time export must leave no partial file');
+  finally
+    TDirectory.Delete(Dir, True);
+  end;
+end;
+
+procedure TExportHTMLTests.Test_SuccessfulFileExport_ReplacesTarget_R14;
+var
+  Doc: TReportExportDocument;
+  Dir, Target: string;
+begin
+  Dir := TPath.Combine(TPath.GetTempPath, 'vittix_r14_' + TGUID.NewGuid.ToString);
+  TDirectory.CreateDirectory(Dir);
+  try
+    Target := TPath.Combine(Dir, 'out.html');
+    TFile.WriteAllText(Target, 'ORIGINAL', TEncoding.UTF8);
+    Doc := TReportExportDocument.Create;
+    try
+      Doc.AddPage(793, 1122);
+      TReportHTMLExporter.ExportDocument(Doc, Target);
+    finally
+      Doc.Free;
+    end;
+    Assert.Contains(TFile.ReadAllText(Target, TEncoding.UTF8), '<html',
+      'successful export must replace the old content');
+    Assert.AreEqual(1, Length(TDirectory.GetFiles(Dir)),
+      'no temp file may remain after a successful export');
+  finally
+    TDirectory.Delete(Dir, True);
+  end;
+end;
+
 initialization
   TDUnitX.RegisterTestFixture(TExportHTMLTests);
 
