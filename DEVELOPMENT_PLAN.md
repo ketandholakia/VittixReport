@@ -10,6 +10,14 @@
 > active v1.0 freeze as `[fix]` (bug: the report does not render what the designer
 > says), `[test]`, or `[chore]` — no features, no unattached refactors.
 
+> **Release status (updated 2026-12-10):** `v1.0.0` was tagged 2026-10-25 (commit
+> `a31dc19`). Waves 0–4 are complete and the feature freeze is lifted; Wave 5 (§7) is
+> no longer blocked by the tag, but each item still needs an analysis-first pass and
+> owner approval. Remaining owner-owned checks: scaled-display (125%/150%) DPI
+> re-probe, clean-machine package/install pass, Firebird recovery/access checks, and
+> a manual run of the "Runtime Event Callback Demo" menu item. R-06–R-09 are on
+> `post-v1.0/r06-r09` for the next maintenance release (v1.0.1 preparation).
+
 ---
 
 ## Focused consolidation scope approval (2026-10-19)
@@ -340,7 +348,7 @@ this automated run.
 3. Full manual pass of `TESTING.md` on a clean machine (not just the dev box).
 4. Soak: run the 41-report strict suite + the designer interactively for 1–2 weeks of normal use; watch for new P0/P1 → they enter Wave 1 as new findings. — **STARTED 2026-10-02 (see soak log).** Automated half: full-gate re-runs on existing tooling (`tools\ci_gate.ps1`) at checkpoints; interactive half = owner's normal designer use (owner-confirmed only — never assumed). — **Interactive half DONE — owner-confirmed 2026-10-18:** the designer was exercised interactively on a fresh Windows 10 Pro 32-bit VM (22H2, build 19045.3757) and worked; no new P0/P1 reported from the interactive soak. The full gate also passed **on the VM after local VM-only edits to `tools\ci_gate.ps1` and the font test** — recorded with that caveat (modified local tooling; not a pristine-gate run and not a repo checkpoint). The dev-machine fresh-clone gate at `d32f8d9` (2026-10-18 12:34, 774/774) and the committed-HEAD gate at `1ca3875` (2026-10-18 13:14, 777/777) remain the pristine-tooling references and are kept distinct in the soak log below.
 5. `VittixReport_FullCodeAnalysis.md` §5: mark every closed finding; move anything still open to Wave 5 with a reason.
-6. Tag `v1.0.0`. Then (and only then) unpark Wave 5.
+6. Tag `v1.0.0`. Then (and only then) unpark Wave 5. — **DONE 2026-10-25:** `v1.0.0` tagged at `a31dc19`; Wave 5 unparked (item-by-item, owner-approved). Steps 3 (clean-machine pass) remains owner-owned and unconfirmed.
 
 **Soak log** — start 2026-10-02; checkpoints use `tools\ci_gate.ps1 -IncludePackages` only (no parallel tooling). The interactive portion must not be marked performed until the owner confirms it.
 
@@ -366,7 +374,7 @@ this automated run.
 
 ---
 
-## 7. Wave 5 — Post-v1.0 backlog (⏸ parked, do not start before the tag)
+## 7. Wave 5 — Post-v1.0 backlog (unblocked by the `v1.0.0` tag on 2026-10-25; each item needs an analysis-first pass + owner approval)
 
 From report §12 long-term + unscheduled Lows (each needs its own analysis-first pass):
 
@@ -387,7 +395,7 @@ From report §12 long-term + unscheduled Lows (each needs its own analysis-first
 - **R-10 `[fix]` — XLSX invalid XML characters (P1, ✅ done 2026-11-24):** `EscapeXMLAttr` (`source/Vittix.Report.Export.XLSX.pas:106-113`) handles only `& < > " '`; control characters invalid in XML 1.0 (#0-#8, #11, #12, #14-#31) and lone surrogates reached cell text as-is → Excel prompts to repair the file. Fixed red→green (`9ae752c` test / `564fc2d` fix): `SanitizeXmlText` (fast-path no-op on clean text; keeps tab/LF/CR and valid surrogate pairs) folded into `EscapeXMLAttr` and applied at every cell write site; the two duplicated inline escape blocks now call the shared function. Gate 973 found / 946 passed / 0 leaked at both checkpoints (pre-existing Firebird + PDFSave env failures identical).
 - **R-11 `[fix]` — XLSX Excel limit guards (P2):** no 32,767-char cell limit, no 1,048,576-row / 16,384-col guards; oversized data produces repair-prompting files. Clamp or fail loudly.
 - **R-12 `[refactor]` — XLSX sheet assembly O(n²):** `SheetXml := SheetXml + ...` per cell (`:618-711`); switch to `TStringBuilder`/stream chunks.
-- **R-13 `[fix]` — HTML CSS-value escaping (P2):** entity-decoded `'` still terminates the `font-family:'...'` CSS string (`Export.HTML.pas:282-283, 303`); CSS-escape (`\27`) before attribute-encoding.
+- **R-13 `[fix]` — HTML CSS-value escaping (P2, ✅ done; red `94f3956` / fix `adc1132`):** entity-decoded `'` still terminates the `font-family:'...'` CSS string (`Export.HTML.pas:282-283, 303`); CSS-escape (`\27`) before attribute-encoding.
 - **R-14 `[fix]` — atomic HTML/XLSX/text exports (P2):** non-PDF `ExportDocument` writes in place with `fmCreate`; a mid-export failure leaves a half-written target. Reuse `ExportDocumentAtomic`.
 - **R-15 `[API decision]` — image path policy (P2):** `ResolveImageSource` loads any dataset-supplied path (UNC included). Optional `ImageRootPath`/`OnResolveImagePath` on the component; refuse UNC unless the host opts in. Adds public API → needs owner sign-off + docs.
 - **R-16 `[API decision]` — expose swallow diagnostics (P2):** the R-09 counters are engine/test-only; add `OnDiagnostic` (or a diagnostics list) + optional StrictErrors mode on `TVittixReport`, legacy default unchanged. Adds public API → needs owner sign-off + docs.
