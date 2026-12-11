@@ -1777,7 +1777,7 @@ begin
     if (Length(Payload) < 8) then
       Payload := '';
     for I := 1 to Length(Payload) do
-      if not (Payload[I] in Base64Chars) then
+      if not CharInSet(Payload[I], Base64Chars) then
       begin
         Payload := '';
         Break;
