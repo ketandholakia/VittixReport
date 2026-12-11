@@ -326,6 +326,7 @@ Some failures are skipped by design so that older templates keep rendering: a ba
 | `rdkSubReportParseError` | error | subreport JSON did not parse; object skipped |
 | `rdkBandDataSetNotFound` | error | band `DataSetName` not registered; primary dataset used |
 | `rdkImagePathRefused` | warning | an image path was refused (see Data-Bound Image Path Policy) |
+| `rdkAggregateUnsupportedSource` | warning | an aggregate (`SUM`, `COUNT`, `AVG`, `MIN`, `MAX`) was evaluated over a user dataset it cannot read; the legacy fallback text was printed |
 
 A failure is reported **once per distinct source per `Prepare`**, not once per row or per pass. The handler is called before `StrictErrors` raises, so a host that only logs and a host that also fails both see it. Warnings never raise. An exception raised by the handler aborts `Prepare` and reaches the caller as `EReportException`; `EReportDiagnostic` itself is passed through unwrapped.
 
@@ -338,6 +339,12 @@ begin
   Log.Add(ADiagnostic.Message);
 end;
 ```
+
+### Aggregates over `TVittixUserDataSet`
+
+A `TVittixUserDataSet` that only **wraps** a `TDataSet` (its `DataSet` is assigned and none of `OnFirst`, `OnNext`, `OnEof` or `OnGetValue` is assigned) evaluates `SUM`, `COUNT`, `AVG`, `MIN` and `MAX` over that dataset, at report level and in group footers, with the same results and exact-decimal handling as the plain dataset. Earlier releases printed the fallback text (for example `SUM(10)`) for these.
+
+Aggregates cannot read an event-driven user dataset (it has no bookmarks or schema to rescan), or a wrapped dataset that is `nil`, inactive or unidirectional. For those the report still prints the legacy fallback text, the internal `LegacyAggregatesOverUserDataSet` counter still counts it, and `rdkAggregateUnsupportedSource` is reported to `OnDiagnostic` (warning severity, so `StrictErrors` does not raise). Like other diagnostics it is reported once per distinct expression per `Prepare`, not once per row. To get aggregates, wrap a dataset, or compute the total in your own event code.
 
 With the defaults (no handler, `StrictErrors = False`) behavior is exactly as before and the internal counters keep counting. Not reported here: legacy `[Dataset.Field]` qualifier use, row-stream alignment refusals, and XLSX cell clamping; these stay in the internal counters or in the exporter's own limits.
 

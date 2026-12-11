@@ -736,7 +736,7 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
 1. Replace pointer-based undo commands with model-path identity (the structural fix for C-1).
 2. Split `Frm.Main.pas` (finish the helpers migration; delete dead duplicates; extract the 2,608-line demo harness out of the production form — it already exists as `Vittix.Designer.RuntimeDemo.pas`, currently dead).
 3. Background/progressive rendering behind `IReportProgress` with cancellation (M-18), preview thumbnails.
-4. BUG-005 (UDS aggregates) and RTL PDF shaping.
+4. BUG-005 (UDS aggregates) - **done 2026-12-11** for wrapped user datasets (`b5242eb`; event-driven sources stay unsupported and are reported); RTL PDF shaping remains parked.
 5. Aggregate/performance work remains parked post-v1.0. The former optional
    detail-dataset index idea is superseded by the approved ordered-scan behavior;
    do not restore it without a demonstrated performance need and linked/mutation
