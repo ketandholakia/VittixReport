@@ -1,9 +1,10 @@
-# VittixReport v1.0.2 - Proposed Release Notes
+# VittixReport v1.0.2 - Release Notes
 
-> **Status: draft, not tagged.** This document describes what is merged to
-> `main` after the `v1.0.1` tag (`3e7f6ba`). It is not a release announcement:
-> no v1.0.2 tag, installer or signing decision exists. Items marked "owner to
-> confirm" need a release-scope decision before this is final.
+> **Status: scope confirmed, not yet tagged.** This document describes what is
+> merged to `main` after the `v1.0.1` tag (`3e7f6ba`) and ships in v1.0.2:
+> the Designer, pagination phases A-C, installer and CI changes, and the M-16
+> PDF stream compression. The v1.0.2 tag, installer signing and publication
+> follow the release-gate checks listed at the end of this document.
 
 v1.0.1 and v1.0.0 are unchanged. Everything below is **backward compatible by
 default**: the new API is opt-in, and with no new property set, reports render
@@ -62,8 +63,7 @@ exactly as in v1.0.1.
   regression reports the PDFs total about 4 MB instead of 23.8 MB (-84%).
   **Output change:** the PDF bytes differ from v1.0.1 (the rendered pages do
   not), and tools that search raw PDF bytes for text operators now need to
-  inflate the streams first. No API change. Owner to confirm this ships in
-  1.0.2 or waits for the next release.
+  inflate the streams first. No API change.
 - **Build:** the compiler warning W1050 in `Objects.pas` is gone. The base64
   check for inline images now uses `CharInSet`, so a non-ASCII character can
   no longer be mistaken for a base64 character.
@@ -110,7 +110,7 @@ All defaults keep the previous behavior. Details and examples are in
   (the form-bound duplicate in `Frm.Main.pas` was removed); the dead
   `Vittix.Designer.RuntimeDemo.pas` twin was deleted.
 
-## Other changes on main since the tag (owner to confirm scope)
+## Other changes on main since the tag
 
 - Designer: dark-theme contrast, persisted window bounds, multi-word command
   palette, status-bar indicators, preview progress and cancel dialog; the main
@@ -132,14 +132,14 @@ Local run on 2026-12-11 on `main` at `76a6b5f` (through PR #27), Win32:
   the Firebird integration tests (need `VITTIX_FB_DATABASE`) and three
   `PDFSave` tests that fail with "Access is denied" on the machine used.
   These sets are unrelated to this release's changes and fail the same way
-  without them; they have not been re-run on a clean machine for this draft.
+  without them; they have not been re-run on a clean machine.
 - Strict runner: **41/41 baselines matched**; USER handle delta 0, GDI handle
   delta +8 (limit 16).
 - Runtime package, design package, Designer and Demo built.
 - Hosted CI on the pull requests: Consistency, Hygiene and Documentation
   passed. The Delphi build-and-test workflow did not run (no runner).
 
-## Not verified / owner checks still open
+## Release gate (owner steps before tagging v1.0.2)
 
 - 125%/150% scaled-display re-probe.
 - Clean-machine package and install pass; no installer has been built from
@@ -147,6 +147,7 @@ Local run on 2026-12-11 on `main` at `76a6b5f` (through PR #27), Win32:
 - Firebird integration against a fresh disposable database.
 - Installer signing and publication.
 - Manual run of the "Runtime Event Callback Demo" menu item.
+- Tagging `v1.0.2` and publishing the release.
 
 ## Upgrade notes
 
