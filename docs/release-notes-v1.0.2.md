@@ -48,6 +48,17 @@ exactly as in v1.0.1.
   inactive dataset source: `Active=False`, `EOF=True`, `RecordCount=0`, no
   exceptions. The classes remain public; nothing in the library uses them.
 - **Component editor:** edits are preserved when saving the output fails.
+- **Undo hardening:** a macro command now reports `InvalidatesObjectRefs` when
+  any child does, so the history is cleared around a macro that contains a
+  report snapshot (previously stale entries could survive). Moving objects and
+  changing a property by name no longer crash on a nil target or on bounds
+  arrays shorter than the item list; they skip the missing entries.
+- **Designer property grid:** typing an unknown or out-of-range enum value in
+  the grid no longer writes an invalid ordinal (-1) into the property; the
+  property keeps its previous value. Enums are still edited by name.
+- **Build:** the compiler warning W1050 in `Objects.pas` is gone. The base64
+  check for inline images now uses `CharInSet`, so a non-ASCII character can
+  no longer be mistaken for a base64 character.
 
 ## New opt-in API
 
@@ -79,6 +90,15 @@ All defaults keep the previous behavior. Details and examples are in
   already retired in v1.0.1. Code that references the class will see a
   compiler warning.
 
+## Internal changes (no user-visible behavior)
+
+- New designer and library undo-command test harness
+  (`Test.Vittix.Report.UndoCommands.pas`, 21 tests) and a `PropertyBridge`
+  test unit (6 tests).
+- `TReportMetadataChangeCommand` now exists once, in `Frm.Main.Commands.pas`
+  (the form-bound duplicate in `Frm.Main.pas` was removed); the dead
+  `Vittix.Designer.RuntimeDemo.pas` twin was deleted.
+
 ## Other changes on main since the tag (owner to confirm scope)
 
 - Designer: dark-theme contrast, persisted window bounds, multi-word command
@@ -95,9 +115,9 @@ All defaults keep the previous behavior. Details and examples are in
 
 ## Verification evidence
 
-Local run on 2026-12-11 (R-16 merge `4bb6599`; data-source fix `df1dc6f` re-run: 1023 passed), Win32:
+Local run on 2026-12-11 on `main` at `69a8ed9` (through PR #25), Win32:
 
-- DUnitX: **1018 passed**, 0 leaked. The only failures are environment-gated:
+- DUnitX: **1093 found, 1066 passed**, 0 leaked. The only failures are environment-gated:
   the Firebird integration tests (need `VITTIX_FB_DATABASE`) and three
   `PDFSave` tests that fail with "Access is denied" on the machine used.
   These sets are unrelated to this release's changes and fail the same way
