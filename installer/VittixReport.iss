@@ -14,8 +14,8 @@
 ; Optional RAD Studio integration ("Integrate with RAD Studio" task):
 ;   - registers VittixReportDesign.bpl under HKCU Known Packages (BDS 23.0)
 ;     so the "Vittix Reporting" palette page appears after an IDE restart
-;   - appends source\ and Bpl\ to the Library Win32/Win64 search paths
-;     (all detected BDS versions: 23.0 Delphi 12, 24.0 Delphi 13)
+;   - appends source\ for BDS 23.0/24.0 Win32/Win64; Delphi 12 Win32
+;     additionally receives Bpl\ (never Delphi 12 DCPs in Delphi 13 paths)
 ;   - the component editor finds VittixDesigner.exe via the documented
 ;     lookup ("..\vittixdesigner\VittixDesigner.exe" relative to the BPL),
 ;     so double-clicking TVittixReport works out of the box
@@ -23,39 +23,45 @@
 ; Build:  installer\build_installer.bat   (or ISCC installer\VittixReport.iss)
 ; ---------------------------------------------------------------------------
 
-#define AppName "VittixReport"
-#ifndef AppVersion
-#define AppVersion "1.0.0"
+#if VER < 0x06010000
+#error "Inno Setup 6.1 or later is required"
 #endif
 
-; Script lives in <repo>\installer, so the repo root is one level up.
-; RemoveBackslashUnlessRoot normalizes SourcePath with/without trailing backslash.
-#define RepoRoot ExtractFilePath(RemoveBackslashUnlessRoot(SourcePath))
+#define AppName "VittixReport"
+#define AppVersion "1.0.1"
+
+; Only the verified, tracked-only distribution stage is packaged.
+#define RepoRoot ExtractFilePath(RemoveBackslashUnlessRoot(SourcePath)) + "build\release-payload\"
 
 ; --- build-artifact guards ---------------------------------------------------
-#if !FileExists(RepoRoot + "build\bpl\VittixReportRuntime.bpl")
-#error "build\bpl\VittixReportRuntime.bpl not found. Run build.bat (or installer\build_installer.bat -build) first."
+#if !FileExists(RepoRoot + "Bpl\VittixReportRuntime.bpl")
+#error "Verified payload missing. Run installer\build_installer.bat first."
 #endif
-#if !FileExists(RepoRoot + "build\bpl\VittixReportDesign.bpl")
-#error "build\bpl\VittixReportDesign.bpl not found. Run build.bat (or installer\build_installer.bat -build) first."
+#if !FileExists(RepoRoot + "Bpl\VittixReportDesign.bpl")
+#error "Verified payload missing. Run installer\build_installer.bat first."
 #endif
-#if !FileExists(RepoRoot + "build\dcp\VittixReportRuntime.dcp")
-#error "build\dcp\VittixReportRuntime.dcp not found. Run build.bat first."
+#if !FileExists(RepoRoot + "Bpl\VittixReportRuntime.dcp")
+#error "Verified payload missing. Run installer\build_installer.bat first."
 #endif
 #if !FileExists(RepoRoot + "vittixdesigner\VittixDesigner.exe")
-#error "vittixdesigner\VittixDesigner.exe not found. Run build.bat first."
+#error "Verified payload missing. Run installer\build_installer.bat first."
 #endif
 
 [Setup]
 AppId={{B7E91D42-8C3A-4F6E-9D25-1A0C7E4B8F63}
 AppName={#AppName}
 AppVersion={#AppVersion}
+VersionInfoVersion=1.0.1.0
+VersionInfoProductVersion=1.0.1.0
+MinVersion=10.0
+PrivilegesRequired=admin
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Ketan Dholakia
 AppCopyright=Copyright (c) 2026 Ketan Dholakia
-DefaultDirName={autopf}\VittixReport
+DefaultDirName={commonpf}\VittixReport
 DefaultGroupName=VittixReport
-PrivilegesRequiredOverridesAllowed=dialog
+DisableDirPage=yes
+UsePreviousAppDir=yes
 LicenseFile={#RepoRoot}LICENSE
 SetupIconFile={#RepoRoot}branding\vittix-report.ico
 UninstallDisplayIcon={app}\vittixdesigner\VittixDesigner.exe
@@ -64,6 +70,7 @@ Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\build\installer
 OutputBaseFilename=VittixReport-{#AppVersion}-setup
+OutputManifestFile=VittixReport-1.0.1-payload.txt
 SetupLogging=yes
 
 [Types]
@@ -95,16 +102,16 @@ Source: "{#RepoRoot}packages\*.dproj"; DestDir: "{app}\packages"; Components: co
 Source: "{#RepoRoot}packages\*.res"; DestDir: "{app}\packages"; Components: core; Flags: ignoreversion
 
 ; --- prebuilt Win32 packages (BDS 23.0) ---------------------------------------
-Source: "{#RepoRoot}build\bpl\*.bpl"; DestDir: "{app}\Bpl"; Components: core; Flags: ignoreversion
-Source: "{#RepoRoot}build\dcp\*.dcp"; DestDir: "{app}\Bpl"; Components: core; Flags: ignoreversion
+Source: "{#RepoRoot}Bpl\VittixReportRuntime.bpl"; DestDir: "{app}\Bpl"; Components: core; Flags: ignoreversion
+Source: "{#RepoRoot}Bpl\VittixReportDesign.bpl"; DestDir: "{app}\Bpl"; Components: core; Flags: ignoreversion
+Source: "{#RepoRoot}Bpl\VittixReportRuntime.dcp"; DestDir: "{app}\Bpl"; Components: core; Flags: ignoreversion
+Source: "{#RepoRoot}Bpl\VittixReportDesign.dcp"; DestDir: "{app}\Bpl"; Components: core; Flags: ignoreversion
 
 ; --- standalone designer -------------------------------------------------------
 ; Installed under vittixdesigner\ so the IDE component editor's documented
 ; fallback (..\vittixdesigner\VittixDesigner.exe relative to the BPL) resolves.
 Source: "{#RepoRoot}vittixdesigner\VittixDesigner.exe"; DestDir: "{app}\vittixdesigner"; Components: core; Flags: ignoreversion
-#if FileExists(RepoRoot + "vittixdesigner\Win64\Release\VittixDesigner.exe")
-Source: "{#RepoRoot}vittixdesigner\Win64\Release\VittixDesigner.exe"; DestDir: "{app}\vittixdesigner\Win64"; Components: core; Flags: ignoreversion
-#endif
+Source: "{#RepoRoot}vittixdesigner\Win64\VittixDesigner.exe"; DestDir: "{app}\vittixdesigner\Win64"; Components: core; Flags: ignoreversion
 
 ; --- demo application ----------------------------------------------------------
 Source: "{#RepoRoot}demo\VittixReportDemo.exe"; DestDir: "{app}\demo"; Components: demo; Flags: ignoreversion
@@ -114,12 +121,10 @@ Source: "{#RepoRoot}demo\*.dpr"; DestDir: "{app}\demo"; Components: demo; Flags:
 Source: "{#RepoRoot}demo\*.dproj"; DestDir: "{app}\demo"; Components: demo; Flags: ignoreversion
 Source: "{#RepoRoot}demo\*.res"; DestDir: "{app}\demo"; Components: demo; Flags: ignoreversion
 Source: "{#RepoRoot}demo\README.md"; DestDir: "{app}\demo"; Components: demo; Flags: ignoreversion
-Source: "{#RepoRoot}demo\db\vittixreportdemodb.db"; DestDir: "{app}\demo\db"; Components: demo; Flags: ignoreversion
-Source: "{#RepoRoot}demo\db\vittix_demo_sqlite.sql"; DestDir: "{app}\demo\db"; Components: demo; Flags: ignoreversion
-#if FileExists(RepoRoot + "demo\db\northwind.db")
-Source: "{#RepoRoot}demo\db\northwind.db"; DestDir: "{app}\demo\db"; Components: demo; Flags: ignoreversion
-#endif
-Source: "{#RepoRoot}demo\vrt\*.vrt"; DestDir: "{app}\demo\vrt"; Components: demo; Flags: ignoreversion
+Source: "{#RepoRoot}demo\db\vittixreportdemodb.db"; DestDir: "{app}\demo\db"; Components: demo; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "{#RepoRoot}demo\db\vittix_demo_sqlite.sql"; DestDir: "{app}\demo\db"; Components: demo; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "{#RepoRoot}demo\db\northwind.db"; DestDir: "{app}\demo\db"; Components: demo; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "{#RepoRoot}demo\vrt\*.vrt"; DestDir: "{app}\demo\vrt"; Components: demo; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "{#RepoRoot}demo\vrt\README.md"; DestDir: "{app}\demo\vrt"; Components: demo; Flags: ignoreversion
 
 [Icons]
@@ -135,172 +140,182 @@ Name: "{autodesktop}\Vittix Report Designer"; Filename: "{app}\vittixdesigner\Vi
 Filename: "{app}\vittixdesigner\VittixDesigner.exe"; Description: "Launch Vittix Report Designer"; Flags: postinstall nowait skipifsilent unchecked
 
 [Code]
-const
-  // RAD Studio BDS versions supported for IDE integration.
-  // 23.0 = Delphi 12 (ships prebuilt Win32 BPL/DCP), 24.0 = Delphi 13 (compile from source).
-  BdsVersionCount = 2;
-  StateRootKey = 'Software\VittixReport\Installer';
-
-// PascalScript has no typed array constants; keep the list in one function.
-function BdsVersion(const AIndex: Integer): string;
+function ORead(const Key, Name: string; var Value: string): Boolean;
 begin
-  if AIndex = 0 then
-    Result := '23.0'
-  else
-    Result := '24.0';
+  Value := '';
+  Result := RegValueExists(HKCU, Key, Name);
+  if Result then
+    if not RegQueryStringValue(HKCU, Key, Name, Value) then
+      RaiseException('Cannot read registry string safely: ' + Key + '\' + Name);
 end;
 
-function BdsInstalled(const AVersion: string): Boolean;
+function OReadMachine(const Key, Name: string; var Value: string): Boolean;
 begin
-  Result :=
-    RegKeyExists(HKCU, 'Software\Embarcadero\BDS\' + AVersion) or
-    RegKeyExists(HKLM, 'Software\Embarcadero\BDS\' + AVersion);
+  Value := '';
+  Result := RegValueExists(HKLM, Key, Name);
+  if Result then
+    if not RegQueryStringValue(HKLM, Key, Name, Value) then
+      RaiseException('Cannot read machine registry string safely: ' + Key + '\' + Name);
 end;
 
-function DelphiInstalled(): Boolean;
+function OWrite(const Key, Name, Value: string): Boolean;
+begin
+  Result := RegWriteStringValue(HKCU, Key, Name, Value);
+end;
+
+function ODelete(const Key, Name: string): Boolean;
+begin
+  Result := not RegValueExists(HKCU, Key, Name);
+  if not Result then Result := RegDeleteValue(HKCU, Key, Name);
+end;
+
+procedure OLog(const Message: string);
+begin
+  Log(Message);
+end;
+
+#include "IdeOwnership.inc"
+#include "InstallerSecurity.inc"
+
+function HasDirCommandLineOverride: Boolean;
 var
   I: Integer;
+  Argument: string;
 begin
   Result := False;
-  for I := 0 to BdsVersionCount - 1 do
-    if BdsInstalled(BdsVersion(I)) then
+  for I := 1 to ParamCount do
+  begin
+    Argument := ParamStr(I);
+    if (CompareText(Argument, '/DIR') = 0) or
+       (CompareText(Argument, '-DIR') = 0) or
+       (CompareText(Copy(Argument, 1, 5), '/DIR=') = 0) or
+       (CompareText(Copy(Argument, 1, 5), '-DIR=') = 0) then
     begin
       Result := True;
       Exit;
     end;
+  end;
 end;
 
-function DirInSearchPath(const AList, ADir: string): Boolean;
+function InitializeSetup: Boolean;
+begin
+  { No application path constant is expanded before wizard initialization. }
+  Result := not HasDirCommandLineOverride;
+  if not Result then
+    SuppressibleMsgBox('The /DIR override is not supported. VittixReport must ' +
+      'use the fixed Program Files location.', mbError, MB_OK, IDOK);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Parts: TStringList;
+  SelectedDir, SecurityError: string;
+begin
+  Result := '';
+  SelectedDir := ExpandFileName(ExpandConstant('{app}'));
+  if not IsExpectedInstallPath(SelectedDir) then
+    Result := 'An existing VittixReport installation uses an unsupported ' +
+      'directory. Setup stopped without migrating or overwriting it.'
+  else if not ValidateInstallLocation(SelectedDir, False, SecurityError) then
+    Result := SecurityError;
+end;
+
+function BdsVersion(Index: Integer): string;
+begin
+  if Index = 0 then Result := '23.0' else Result := '24.0';
+end;
+
+function BdsInstalled(const Version: string): Boolean;
+begin
+  Result := RegKeyExists(HKCU, 'Software\Embarcadero\BDS\' + Version) or
+    RegKeyExists(HKLM, 'Software\Embarcadero\BDS\' + Version);
+end;
+
+function DelphiInstalled: Boolean;
+begin
+  Result := BdsInstalled('23.0') or BdsInstalled('24.0');
+end;
+
+procedure SetOwnershipRoot;
+begin
+  { Stable across upgrade/reinstall; distinct for separate install directories.
+    Keep the legacy state untouched: it cannot prove individual ownership. }
+  OwnershipRoot := 'Software\VittixReport\Installer\OwnedV2\' +
+    GetSHA256OfString(PathIdentity(ExpandConstant('{app}')));
+end;
+
+procedure IntegrateIDE;
+var
   I: Integer;
+  Version, AppDir, Legacy: string;
 begin
-  Result := False;
-  Parts := TStringList.Create;
-  try
-    Parts.StrictDelimiter := True;
-    Parts.Delimiter := ';';
-    Parts.DelimitedText := AList;
-    for I := 0 to Parts.Count - 1 do
-      if Lowercase(Trim(RemoveBackslashUnlessRoot(Parts[I]))) =
-         Lowercase(Trim(RemoveBackslashUnlessRoot(ADir))) then
-      begin
-        Result := True;
-        Exit;
-      end;
-  finally
-    Parts.Free;
-  end;
-end;
-
-// Appends ADir to the BDS library search path, preserving the effective
-// pre-install value in StateRootKey so uninstall can restore it exactly.
-procedure AddSearchPath(const AVersion, ALibSubKey, ADir: string);
-var
-  LibKey, StateKey, OldVal, NewVal: string;
-  HadHkcu: Boolean;
-begin
-  LibKey := 'Software\Embarcadero\BDS\' + AVersion + '\Library\' + ALibSubKey;
-  StateKey := StateRootKey + '\' + AVersion + '\' + ALibSubKey;
-
-  // Effective value: HKCU wins when present, otherwise fall back to HKLM.
-  HadHkcu := RegQueryStringValue(HKCU, LibKey, 'Search Path', OldVal);
-  if not HadHkcu then
-    if not RegQueryStringValue(HKLM, LibKey, 'Search Path', OldVal) then
-      OldVal := '';
-
-  if DirInSearchPath(OldVal, ADir) then
-    Exit;
-
-  RegWriteStringValue(HKCU, StateKey, 'Original', OldVal);
-  RegWriteDWordValue(HKCU, StateKey, 'HadHkcuValue', Ord(HadHkcu));
-
-  if OldVal = '' then
-    NewVal := ADir
-  else
-    NewVal := OldVal + ';' + ADir;
-  RegWriteStringValue(HKCU, LibKey, 'Search Path', NewVal);
-end;
-
-procedure RemoveSearchPath(const AVersion, ALibSubKey: string);
-var
-  LibKey, StateKey, OldVal: string;
-  HadHkcu: Cardinal;
-begin
-  LibKey := 'Software\Embarcadero\BDS\' + AVersion + '\Library\' + ALibSubKey;
-  StateKey := StateRootKey + '\' + AVersion + '\' + ALibSubKey;
-
-  // Only undo what we changed: if no install-state was recorded, the value
-  // was never touched by us (task deselected or separate install).
-  if RegQueryStringValue(HKCU, StateKey, 'Original', OldVal) then
+  AppDir := AddBackslash(ExpandConstant('{app}'));
+  for I := 0 to 1 do
   begin
-    if RegQueryDWordValue(HKCU, StateKey, 'HadHkcuValue', HadHkcu) and (HadHkcu <> 0) then
-      RegWriteStringValue(HKCU, LibKey, 'Search Path', OldVal)
-    else
-      RegDeleteValue(HKCU, LibKey, 'Search Path');
+    Version := BdsVersion(I);
+    if not BdsInstalled(Version) then Continue;
+    if ORead('Software\VittixReport\Installer\' + Version + '\Win32', 'Original', Legacy) then
+      Log('Legacy snapshot found: ambiguous pre-existing paths are preserved, never restored or claimed.');
+    IntegrateVersion(Version, AppDir);
   end;
-  RegDeleteKeyIncludingSubKeys(HKCU, StateKey);
-  // Clean up empty keys we may have created, never keys holding other data.
-  RegDeleteKeyIfEmpty(HKCU, LibKey);
-  RegDeleteKeyIfEmpty(HKCU, 'Software\Embarcadero\BDS\' + AVersion + '\Library');
-  RegDeleteKeyIfEmpty(HKCU, 'Software\Embarcadero\BDS\' + AVersion);
-  RegDeleteKeyIfEmpty(HKCU, 'Software\Embarcadero\BDS');
-  RegDeleteKeyIfEmpty(HKCU, 'Software\Embarcadero');
-end;
-
-procedure RegisterKnownPackages;
-var
-  KnownKey: string;
-begin
-  // Prebuilt BPLs are Delphi 12 (BDS 23.0) only; a 23.0 IDE must be present.
-  if not BdsInstalled('23.0') then
-    Exit;
-  KnownKey := 'Software\Embarcadero\BDS\23.0\Known Packages';
-  RegWriteStringValue(HKCU, KnownKey, ExpandConstant('{app}\Bpl\VittixReportDesign.bpl'),
-    'Vittix Report design-time package (palette page: Vittix Reporting)');
-end;
-
-procedure UnregisterKnownPackages;
-begin
-  RegDeleteValue(HKCU, 'Software\Embarcadero\BDS\23.0\Known Packages',
-    ExpandConstant('{app}\Bpl\VittixReportDesign.bpl'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  I: Integer;
-  AppDir: string;
+  SecurityError: string;
 begin
-  if CurStep <> ssPostInstall then
-    Exit;
-  if not WizardIsTaskSelected('idesetup') then
-    Exit;
-
-  AppDir := AddBackslash(ExpandConstant('{app}'));
-  for I := 0 to BdsVersionCount - 1 do
+  if CurStep = ssInstall then
   begin
-    if not BdsInstalled(BdsVersion(I)) then
-      Continue;
-    AddSearchPath(BdsVersion(I), 'Win32', AppDir + 'source');
-    AddSearchPath(BdsVersion(I), 'Win32', AppDir + 'Bpl');
-    AddSearchPath(BdsVersion(I), 'Win64', AppDir + 'source');
+    if not ValidateInstallLocation(ExpandConstant('{app}'), False, SecurityError) then
+      RaiseException('Unsafe VittixReport installation location: ' + SecurityError);
+    if WizardIsTaskSelected('idesetup') then
+    begin
+      SetOwnershipRoot;
+      BeginOwnershipTransaction;
+    end;
   end;
-  RegisterKnownPackages;
+  if (CurStep = ssPostInstall) and WizardIsTaskSelected('idesetup') then
+  begin
+    if not ValidateInstallLocation(ExpandConstant('{app}'), True, SecurityError) then
+      RaiseException('Delphi package registration refused: ' + SecurityError);
+    IntegrateIDE;
+  end;
+  if CurStep = ssDone then EndOwnershipTransaction;
+end;
+
+procedure DeinitializeSetup;
+begin
+  if OwnershipJournal <> nil then
+  begin
+    if not RollbackOwnership then
+      Log('ERROR: IDE rollback incomplete. Retained ownership records require recovery.');
+    EndOwnershipTransaction;
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   I: Integer;
+  Version, AppDir: string;
 begin
-  if CurUninstallStep <> usUninstall then
-    Exit;
-
-  for I := 0 to BdsVersionCount - 1 do
-  begin
-    RemoveSearchPath(BdsVersion(I), 'Win32');
-    RemoveSearchPath(BdsVersion(I), 'Win64');
+  if CurUninstallStep <> usUninstall then Exit;
+  SetOwnershipRoot;
+  AppDir := AddBackslash(ExpandConstant('{app}'));
+  BeginOwnershipTransaction;
+  try
+    for I := 0 to 1 do
+    begin
+      Version := BdsVersion(I);
+      RemoveOwnedPath(Version, 'Win32', 'source', AppDir + 'source');
+      RemoveOwnedPath(Version, 'Win32', 'Bpl', AppDir + 'Bpl');
+      RemoveOwnedPath(Version, 'Win64', 'source', AppDir + 'source');
+    end;
+    RemoveOwnedPackage(AppDir + 'Bpl\VittixReportDesign.bpl');
+  except
+    if not RollbackOwnership then Log('ERROR: IDE uninstall rollback incomplete.');
+    EndOwnershipTransaction;
+    RaiseException('IDE cleanup failed; uninstall stopped. See uninstall log.');
   end;
-  UnregisterKnownPackages;
-  RegDeleteKeyIncludingSubKeys(HKCU, StateRootKey);
-  RegDeleteKeyIfEmpty(HKCU, 'Software\VittixReport');
+  EndOwnershipTransaction;
 end;
+
+#call SaveToFile(ExtractFilePath(RemoveBackslashUnlessRoot(SourcePath)) + "build\release-audit\preprocessed.iss")
