@@ -1,12 +1,17 @@
 # VittixReport v1.0.1 - Proposed Release Notes
 
-> **Status: proposed for owner review.** This document is not an approval,
-> publication, or release announcement.
+> **Status: v1.0.1 is tagged (2026-12-11) at `3e7f6ba`.** The tag records the
+> source commit only. No installer has been signed, attached to a GitHub
+> release, or published, and this document is not a release announcement. The
+> evidence limitations below still apply.
 
 v1.0.0 remains unchanged at tag `v1.0.0` (`a31dc199520eb1079e8617a3d8bd23292a0531ec`).
 The v1.0.1 source changes were merged by PR #6 at
-`3e7f6ba0293482146313fb5d504de80edaab92f8`. v1.0.1 remains proposed;
-integration and release approval remain separate.
+`3e7f6ba0293482146313fb5d504de80edaab92f8`, which is the commit tagged `v1.0.1`
+(the installer acceptance below was against this source). Work merged to `main`
+after that commit (including the R-06..R-14 fixes) is not part of v1.0.1 and is
+slated for the next release; it is not covered by the accepted installer.
+Publication and signing remain separate owner decisions.
 The owner reports an overall PASS for the latest installer in a disposable
 Windows VM. The VM-side installer hash and itemized scenarios were not supplied,
 so this is owner-reported acceptance, not an independently matched executable

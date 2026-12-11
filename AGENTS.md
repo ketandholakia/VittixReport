@@ -4,7 +4,9 @@
 
 `v1.0.0` is tagged (commit `a31dc19`), so the v1.0 feature freeze below is **lifted**
 and the Wave 5 backlog is no longer blocked by the freeze. The project is now in
-maintenance mode toward v1.0.1 (see `release/v1.0.1-preparation`):
+maintenance mode. `v1.0.1` is tagged (2026-12-11, commit `3e7f6ba`, the source the
+accepted installer was built from); work on `main` after that commit targets the
+next release:
 
 - Bug fixes (`[fix]`), tests (`[test]`) and documentation (`[chore]`) remain the default
   and preferred work; keep the red → green → full-gate workflow.

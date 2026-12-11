@@ -17,7 +17,11 @@
 > re-probe, clean-machine package/install pass, Firebird recovery/access checks, and
 > a manual run of the "Runtime Event Callback Demo" menu item. R-06–R-09 were merged
 > to `main` via PR #5 (`post-v1.0/r06-r09`), and `main` also already contains
-> `release/v1.0.1-preparation` (PR #7: installer hardening); no `v1.0.1` tag yet.
+> `release/v1.0.1-preparation` (PR #7: installer hardening). **`v1.0.1` was tagged
+> 2026-12-11 at `3e7f6ba`** (the PR #6 source the owner-accepted installer was
+> built from); everything merged to `main` after that commit (R-06..R-14, the
+> `Frm.Main` split, designer UI work) is slated for the next release. Installer
+> signing/publication and the owner checks above remain open.
 
 ---
 
