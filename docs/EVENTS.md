@@ -8,6 +8,7 @@
 - [Execution Order](#execution-order)
 - [Expected Callback Trace Sample](#expected-callback-trace-sample)
 - [Safe Skip Examples](#safe-skip-examples)
+- [Data-Bound Image Path Policy](#data-bound-image-path-policy)
 - [Notes and Limitations](#notes-and-limitations)
 
 ## Event / Script Policy
@@ -276,6 +277,34 @@ Log('BeforeObject:' + AObject.Name);
 Log('AfterObject:' + AObject.Name);
 Log('AfterBand:' + ABand.Name);
 ```
+
+## Data-Bound Image Path Policy
+
+A data-bound image object (`DataField`) treats a string value as a file path (or inline base64). By default any path is loaded, exactly as in earlier releases. Hosts that render reports over data they do not fully trust can opt in to a policy on the `TVittixReport` component (copied to every engine it creates, and available on `TReportEngine`):
+
+| Member | Default | Effect |
+|---|---|---|
+| `ImageRootPath` | `''` | When set, the path must resolve inside this folder. Relative values resolve against it (not the process working directory) and `..` escapes are refused. |
+| `BlockUncImagePaths` | `False` | Refuses UNC and device-style paths (`\\host\share`, `//host/share`, `\\?\`, `\\.\`). The decision is made on the text alone, before any file-system access, because merely testing a UNC path makes Windows contact the remote host (SMB/NTLM). |
+| `OnResolveImagePath` | `nil` | `procedure(Sender: TObject; var APath: string; var AAllow: Boolean)`. Runs first; set `AAllow := False` to refuse the path or change `APath` to redirect it. The built-in settings above still apply to the result. An exception raised by the handler denies the path. |
+
+```pascal
+// Published on the component, so these can also be set in the Object Inspector.
+Report.ImageRootPath := 'D:\ReportImages';
+Report.BlockUncImagePaths := True;
+Report.OnResolveImagePath := ResolveImagePath;
+
+procedure TMyHost.ResolveImagePath(Sender: TObject; var APath: string;
+  var AAllow: Boolean);
+begin
+  // example: refuse vector files, allow everything else the policy permits
+  AAllow := not APath.EndsWith('.svg', True);
+end;
+```
+
+A refused path renders as a blank image, the same as a missing file, in preview, print and every export. Inline base64 / `data:` values and BLOB fields never touch the file system and are not affected by `ImageRootPath`.
+
+Limits: this is a path check, not a sandbox. A junction or symbolic link inside `ImageRootPath` can still point outside it, and the policy applies only to images rendered through the engine (all component preview, print and export paths); code that builds an export document by hand supplies its own file paths.
 
 ## Notes and Limitations
 - Runtime callbacks fire in final render pass only.

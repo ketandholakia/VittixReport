@@ -715,6 +715,24 @@ begin
   Result := Format('blob:%d:%.16x', [Length(ABytes), H]);
 end;
 
+{ R-15: asks the engine's optional image-path policy whether a data-supplied
+  value may be tried as a FILE, and which path to use. No policy (nil Hooks,
+  hand-built contexts, designer canvases, hooks that do not implement
+  IReportImagePathPolicy) = legacy behavior: allowed, unchanged. Must run
+  before FileExists, which on a UNC path is itself the outbound request. }
+function ImagePathAllowed(const Context: TExpressionContext;
+  const APath: string; out AResolved: string): Boolean;
+var
+  Policy: IReportImagePathPolicy;
+begin
+  AResolved := APath;
+  if Assigned(Context.Hooks) and
+     Supports(Context.Hooks, IReportImagePathPolicy, Policy) then
+    Result := Policy.TryResolveImagePath(APath, AResolved)
+  else
+    Result := True;
+end;
+
 procedure TReportImageObject.CaptureExportCommands(const Context: TExpressionContext;
   const ASink: IReportExportCaptureSink);
 var
@@ -735,6 +753,7 @@ var
   Scale: Double;
   BlobBytes: TBytes;
   BlobExt: string;
+  ResolvedPath: string;
 begin
   if not Assigned(ASink) then
     Exit;
@@ -785,6 +804,14 @@ begin
   end;
 
   ImageSource := ResolveImageSource(Context);
+  if ImageSource <> '' then
+  begin
+    // R-15: a refused path is treated exactly like a missing file.
+    if ImagePathAllowed(Context, ImageSource, ResolvedPath) then
+      ImageSource := ResolvedPath
+    else
+      ImageSource := '';
+  end;
   if (ImageSource <> '') and FileExists(ImageSource) then
   begin
     var Ext := LowerCase(ExtractFileExt(ImageSource));
@@ -1832,6 +1859,7 @@ var
   PW, PH, BW, BH: Integer;
   ScaleX, ScaleY, Scale: Double;
   PathOrBase64:   string;
+  ResolvedPath:   string;
   BlobBytes:      TBytes;
 {$IFDEF DEBUG}
   Fld: TField;
@@ -1918,10 +1946,14 @@ begin
         FCachedImageValid := False;
         FCachedPicture.Assign(nil);
 
-        if FileExists(PathOrBase64) then
+        // R-15: the policy decides whether the value may be tried as a file
+        // (before FileExists); a refused value falls through to the inline
+        // base64 attempt, which cannot load anything from a path.
+        if ImagePathAllowed(Context, PathOrBase64, ResolvedPath) and
+           FileExists(ResolvedPath) then
         begin
           try
-            FCachedImageValid := TryLoadPictureFromFile(FCachedPicture, PathOrBase64);
+            FCachedImageValid := TryLoadPictureFromFile(FCachedPicture, ResolvedPath);
             if FCachedImageValid then
               FPicture.Assign(FCachedPicture);
           except

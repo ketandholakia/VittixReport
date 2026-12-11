@@ -67,6 +67,7 @@ uses
   Test.Vittix.Report.Objects.Text in 'Test.Vittix.Report.Objects.Text.pas',
   Test.Vittix.Report.ExportCapture in 'Test.Vittix.Report.ExportCapture.pas',
   Test.Vittix.Report.BlobImages in 'Test.Vittix.Report.BlobImages.pas',
+  Test.Vittix.Report.ImagePathPolicy in 'Test.Vittix.Report.ImagePathPolicy.pas',
   Test.Vittix.Report.VectorPDF.JPEG in 'Test.Vittix.Report.VectorPDF.JPEG.pas',
   Test.Vittix.Report.FirebirdIntegration in 'Test.Vittix.Report.FirebirdIntegration.pas',
   Test.Vittix.Report.Export.HTML in 'Test.Vittix.Report.Export.HTML.pas',

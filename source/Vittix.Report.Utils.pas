@@ -105,6 +105,23 @@ function VarIsBlank(const V: Variant): Boolean;
 function ConditionVariantToBool(const V: Variant): Boolean;
 
 // ---------------------------------------------------------------------------
+// Image path policy (R-15)
+// ---------------------------------------------------------------------------
+
+/// <summary>
+///   Pure (no file-system access) check of a data-supplied image path.
+///   ABlockUnc rejects UNC and device-style paths (leading two path
+///   separators, including \\?\ and \\.\). A non-empty ARoot confines the
+///   path to that folder: relative paths resolve against ARoot, and the
+///   normalized result must stay inside it ('..' escapes are rejected).
+///   AResolved receives the normalized path when ARoot is set, otherwise
+///   APath unchanged. With ARoot = '' and ABlockUnc = False every path is
+///   allowed unchanged (legacy behavior). Fails closed on malformed paths.
+/// </summary>
+function ApplyImagePathPolicy(const APath, ARoot: string; ABlockUnc: Boolean;
+  out AResolved: string): Boolean;
+
+// ---------------------------------------------------------------------------
 // String helpers
 // ---------------------------------------------------------------------------
 
@@ -143,6 +160,8 @@ implementation
 
 uses
   System.Classes,
+  System.IOUtils,
+  System.StrUtils,
   System.TypInfo,
   Vittix.Report.UserDataSet
 {$IFDEF DEBUG}
@@ -454,5 +473,57 @@ initialization
 finalization
   GDataFieldDiagSeen.Free;
 {$ENDIF}
+
+function ApplyImagePathPolicy(const APath, ARoot: string; ABlockUnc: Boolean;
+  out AResolved: string): Boolean;
+const
+  // Longest string that can still be a file path (extended-length limit).
+  MaxPathChars = 32767;
+var
+  Root, Full: string;
+begin
+  AResolved := APath;
+  Result := False;
+  try
+    // UNC / device-style paths: leading two separators (\\host, //host,
+    // \\?\, \\.\). Decided on the text alone - the check must never touch
+    // the file system, since FileExists on a UNC path is the outbound request.
+    if ABlockUnc then
+    begin
+      Full := TrimLeft(APath);
+      if (Length(Full) >= 2) and CharInSet(Full[1], ['\', '/']) and
+         CharInSet(Full[2], ['\', '/']) then
+        Exit;
+    end;
+
+    if ARoot = '' then
+      Exit(True); // no confinement: legacy behavior
+
+    // With a root, values that cannot be file paths (data: URIs, huge inline
+    // base64) are refused as FILES; the caller then tries them as inline
+    // images, which never touch the file system.
+    if StartsText('data:', TrimLeft(APath)) or (Length(APath) > MaxPathChars) then
+      Exit;
+
+    Root := IncludeTrailingPathDelimiter(TPath.GetFullPath(ARoot));
+    if TPath.IsRelativePath(APath) then
+      Full := TPath.GetFullPath(TPath.Combine(Root, APath))
+    else
+      Full := TPath.GetFullPath(APath);
+
+    // Prefix test includes the trailing separator, so "C:\imgs2" is not
+    // "inside" "C:\imgs"; the root folder itself is not a file inside it.
+    if (Length(Full) > Length(Root)) and
+       SameText(Copy(Full, 1, Length(Root)), Root) then
+    begin
+      AResolved := Full;
+      Result := True;
+    end;
+  except
+    // Malformed paths fail closed (an unusable path cannot be a safe one).
+    AResolved := APath;
+    Result := False;
+  end;
+end;
 
 end.

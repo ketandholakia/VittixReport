@@ -51,6 +51,7 @@ type
   IReportSubReportRowStream = interface;
   // Phase C: one stream's session token (per subreport Draw invocation).
   IReportNestedRowStream = interface;
+  IReportImagePathPolicy = interface;
 
   TExpressionContext = record
     { Dataset access }
@@ -105,6 +106,19 @@ type
       produced by the render path (preserves the pre-R1 behavior in
       tests and direct callers that build a context by hand). }
     PrecheckedObjectForPrintWhen: TObject;
+  end;
+
+  { R-15: host-configurable policy for file paths supplied by a data field of a
+    data-bound image object. Deliberately a separate interface (queried with
+    Supports on Context.Hooks) so existing IReportRenderHooks implementers keep
+    compiling. A nil/unsupporting Hooks means no policy: legacy behavior. }
+  IReportImagePathPolicy = interface
+    ['{B8AEB392-8D9D-4B1C-8917-8D423223471E}']
+    { True when the path may be tried as a file; AResolved is the path to use
+      (normalized/rewritten), or APath unchanged. Must not touch the file
+      system: FileExists on a UNC path is itself the outbound request. }
+    function TryResolveImagePath(const APath: string;
+      out AResolved: string): Boolean;
   end;
 
   IReportRenderHooks = interface
