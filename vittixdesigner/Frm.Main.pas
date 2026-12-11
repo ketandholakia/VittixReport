@@ -664,71 +664,6 @@ const
     height must equal this or folding would clip the caption. }
   DockHeaderHeight = 28;
 
-type
-  TReportMetadataChangeCommand = class(TUndoableAction)
-  private
-    FForm: TfrmMain;
-    FReport: TReportModel;
-    FOldTitle: string;
-    FOldAuthor: string;
-    FOldDescription: string;
-    FNewTitle: string;
-    FNewAuthor: string;
-    FNewDescription: string;
-    procedure ApplyValues(const ATitle, AAuthor, ADescription: string);
-  public
-    constructor Create(AForm: TfrmMain; AReport: TReportModel;
-      const AOldTitle, AOldAuthor, AOldDescription, ANewTitle, ANewAuthor,
-      ANewDescription: string);
-    procedure Execute; override;
-    procedure Rollback; override;
-  end;
-
-constructor TReportMetadataChangeCommand.Create(AForm: TfrmMain;
-  AReport: TReportModel; const AOldTitle, AOldAuthor, AOldDescription,
-  ANewTitle, ANewAuthor, ANewDescription: string);
-begin
-  inherited Create;
-  ActionName := 'Report Properties Change';
-  FForm := AForm;
-  FReport := AReport;
-  FOldTitle := AOldTitle;
-  FOldAuthor := AOldAuthor;
-  FOldDescription := AOldDescription;
-  FNewTitle := ANewTitle;
-  FNewAuthor := ANewAuthor;
-  FNewDescription := ANewDescription;
-end;
-
-procedure TReportMetadataChangeCommand.ApplyValues(const ATitle, AAuthor,
-  ADescription: string);
-begin
-  if Assigned(FReport) then
-  begin
-    FReport.Title := ATitle;
-    FReport.Author := AAuthor;
-    FReport.Description := ADescription;
-  end;
-
-  if Assigned(FForm) then
-  begin
-    if Assigned(FForm.edtReportTitle) then
-      FForm.edtReportTitle.Text := ATitle;
-    if Assigned(FForm.edtReportAuthor) then
-      FForm.edtReportAuthor.Text := AAuthor;
-  end;
-end;
-
-procedure TReportMetadataChangeCommand.Execute;
-begin
-  ApplyValues(FNewTitle, FNewAuthor, FNewDescription);
-end;
-
-procedure TReportMetadataChangeCommand.Rollback;
-begin
-  ApplyValues(FOldTitle, FOldAuthor, FOldDescription);
-end;
-
 { =========================================================================== }
 {  Form lifecycle                                                              }
 { =========================================================================== }
@@ -1440,7 +1375,8 @@ begin
 
   if AUndoable then
   begin
-    Cmd := TReportMetadataChangeCommand.Create(Self, FDesigner.Report,
+    Cmd := TReportMetadataChangeCommand.Create(FDesigner.Report,
+      edtReportTitle, edtReportAuthor,
       OldTitle, OldAuthor, OldDescription,
       ANewTitle, ANewAuthor, ANewDescription);
     if Assigned(FDesigner) and Assigned(FDesigner.Commands) then
