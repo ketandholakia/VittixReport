@@ -71,6 +71,8 @@ var
   i: Integer;
   PropName, S: string;
   Kind: TTypeKind;
+  OrdVal: Integer;
+  TypeData: PTypeData;
 begin
   if not Assigned(AObject) then Exit;
 
@@ -105,13 +107,17 @@ begin
           P.SetValue(AObject, S);
 
         tkEnumeration:
-          P.SetValue(
-            AObject,
-            TValue.FromOrdinal(
-              P.PropertyType.Handle,
-              GetEnumValue(P.PropertyType.Handle, S)
-            )
-          );
+          begin
+            { GetEnumValue returns -1 for an unknown name. Writing that (or any
+              ordinal outside the type's range) would corrupt the property,
+              so rejected input leaves the property untouched. }
+            OrdVal := GetEnumValue(P.PropertyType.Handle, S);
+            TypeData := GetTypeData(P.PropertyType.Handle);
+            if (OrdVal >= TypeData.MinValue) and (OrdVal <= TypeData.MaxValue) then
+              P.SetValue(
+                AObject,
+                TValue.FromOrdinal(P.PropertyType.Handle, OrdVal));
+          end;
 
       end;
 
