@@ -1,0 +1,115 @@
+# VittixReport v1.0.2 - Proposed Release Notes
+
+> **Status: draft, not tagged.** This document describes what is merged to
+> `main` after the `v1.0.1` tag (`3e7f6ba`). It is not a release announcement:
+> no v1.0.2 tag, installer or signing decision exists. Items marked "owner to
+> confirm" need a release-scope decision before this is final.
+
+v1.0.1 and v1.0.0 are unchanged. Everything below is **backward compatible by
+default**: the new API is opt-in, and with no new property set, reports render
+exactly as in v1.0.1.
+
+## Fixes
+
+- **Aggregates (R-06):** `SUM`/`AVG`/`MIN`/`MAX` no longer drop rows when
+  Currency and non-Currency values are mixed in one scan.
+- **Email exporter (R-07):** non-ASCII report titles no longer break export,
+  and cleanup deletes only the exporter's own temporary folder.
+- **Export documents (R-08):** `TReportExportDocument.Destroy` no longer leaks
+  when a temporary-file delete fails.
+- **XLSX (R-10):** characters that are invalid in XML 1.0 (control characters,
+  lone surrogates) are removed from cell text, which previously made Excel
+  prompt to repair the file.
+- **XLSX limits (R-11):** cell text is clamped to Excel's 32,767 characters
+  without splitting a surrogate pair. A sheet over 1,048,576 rows or 16,384
+  columns now raises the new `EXlsxLimitExceeded` instead of writing a file
+  Excel cannot open.
+- **HTML export (R-13):** font names are CSS-escaped, closing a style break-out
+  through an apostrophe in a font name.
+- **File exports (R-14):** HTML, XLSX and text exports to a file are written to
+  a temporary sibling and swapped in, so a failed export no longer leaves a
+  partial file or overwrites a good one.
+- **Engine (R-18):** `CreateEngine` no longer leaks a named dataset when the
+  second dataset builder fails.
+- **Component:** `OnLargeReport`/`LargeReportThreshold` are now honoured by
+  Execute, Print and the export paths; named datasets are matched
+  case-insensitively with a logged fallback; `TVittixUserDataSet` cursor and
+  controls are protected during master loops and supported by `ExportToText`;
+  `FitPage` is called directly.
+- **PDF:** font subsetting handles TrueType collections.
+- **Component editor:** edits are preserved when saving the output fails.
+
+## New opt-in API
+
+All defaults keep the previous behavior. Details and examples are in
+`docs/EVENTS.md`.
+
+- **Image path policy (R-15)** on `TVittixReport` and `TReportEngine`:
+  `ImageRootPath`, `BlockUncImagePaths` and `OnResolveImagePath`. They control
+  which file paths a data-bound image may load. A refused path renders blank in
+  preview, print and every export. Inline base64 and BLOB images are not
+  affected. Limits: a junction or symbolic link inside the root can still
+  point outside it, and hand-built export documents supply their own paths.
+- **Diagnostics (R-16)** on `TVittixReport` and `TReportEngine`:
+  `OnDiagnostic` reports failures the engine skips by design (band and object
+  `PrintWhen` errors, non-numeric aggregate rows, unparsable subreports,
+  unknown band `DataSetName`) and refused image paths, once per distinct
+  source per `Prepare`. `StrictErrors` (default `False`) raises
+  `EReportDiagnostic` for the error-class kinds instead of skipping them.
+- New public types: `IReportImagePathPolicy`, `IReportDiagnosticSink`,
+  `TReportDiagnostic` with its kind and severity enums, `EReportDiagnostic`,
+  `TReportResolveImagePathEvent`, `TReportDiagnosticEvent`. They are separate
+  interfaces on purpose, so existing `IReportRenderHooks` implementers keep
+  compiling.
+
+## Deprecation
+
+- `TReportEmailExporter` is marked `deprecated` (R-17). It stays compiled for
+  source compatibility, and no shipped UI uses it. Direct MAPI email export was
+  already retired in v1.0.1. Code that references the class will see a
+  compiler warning.
+
+## Other changes on main since the tag (owner to confirm scope)
+
+- Designer: dark-theme contrast, persisted window bounds, multi-word command
+  palette, status-bar indicators, preview progress and cancel dialog; the main
+  form and its helpers were split into smaller units (refactors, no format
+  change).
+- Pagination phases A-C (streaming sub-reports, master-linked nested details
+  keep event-driven re-ranging) and the oversized-row forced-break contract.
+- Installer hardening and Inno Setup packaging commits, and hosted CI
+  (hygiene, consistency, documentation checks; the Delphi gate is
+  dispatch-only until a licensed runner exists). These are tooling and
+  packaging changes, not library behavior; they are **not** covered by the
+  owner acceptance recorded for the v1.0.1 installer.
+
+## Verification evidence
+
+Local run on 2026-12-11 against the R-16 merge (`4bb6599`), Win32:
+
+- DUnitX: **1018 passed**, 0 leaked. The only failures are environment-gated:
+  the Firebird integration tests (need `VITTIX_FB_DATABASE`) and three
+  `PDFSave` tests that fail with "Access is denied" on the machine used.
+  These sets are unrelated to this release's changes and fail the same way
+  without them; they have not been re-run on a clean machine for this draft.
+- Strict runner: **41/41 baselines matched**; USER handle delta 0, GDI handle
+  delta +8 (limit 16).
+- Runtime package, design package, Designer and Demo built.
+- Hosted CI on the pull requests: Consistency, Hygiene and Documentation
+  passed. The Delphi build-and-test workflow did not run (no runner).
+
+## Not verified / owner checks still open
+
+- 125%/150% scaled-display re-probe.
+- Clean-machine package and install pass; no installer has been built from
+  this source.
+- Firebird integration against a fresh disposable database.
+- Installer signing and publication.
+- Manual run of the "Runtime Event Callback Demo" menu item.
+
+## Upgrade notes
+
+No project, file-format or default-behavior changes are required. To adopt the
+new options, set `ImageRootPath` / `BlockUncImagePaths` / `OnResolveImagePath`
+and `OnDiagnostic` / `StrictErrors` on the component. Turn `StrictErrors` on in
+a test run first: it surfaces templates that rely on silent fallbacks.
