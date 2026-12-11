@@ -57,6 +57,9 @@ type
   TTestCharacterization = class
   private
     FCharLargeReportCalls: Integer;
+    FForwardSource: TDataSet;
+    procedure HandleForwardValue(Sender: TObject; const AFieldName: string;
+      var AValue: Variant);
     procedure HandleLargeReport(Sender: TObject; APageCount: Integer; var AContinue: Boolean);
     function CreateSimpleReport(AMasterHeight: Integer = 20): TReportModel;
     function CreateClientDataSet(ARowCount: Integer): TClientDataSet;
@@ -90,9 +93,9 @@ type
 
     // --- 6. Aggregates with TVittixUserDataSet ---
     [Test]
-    procedure Test_Aggregate_SUM_UserDataSet_SilentlyFails_CurrentBehavior;
+    procedure Test_Aggregate_SUM_WrappedUserDataSet_EvaluatesOverWrappedDataSet;
     [Test]
-    procedure Test_Aggregate_UDSDrivenBand_RendersFallbackText_CurrentBehavior;
+    procedure Test_Aggregate_WrappedUDSDrivenBand_RendersTotal;
     [Test]
     procedure Test_Aggregate_UserDataSetFallback_Counted_DP36;
     [Test]
@@ -602,20 +605,24 @@ end;
 
 { --- 6. Aggregates with TVittixUserDataSet --- }
 
-procedure TTestCharacterization.Test_Aggregate_SUM_UserDataSet_SilentlyFails_CurrentBehavior;
+procedure TTestCharacterization.HandleForwardValue(Sender: TObject;
+  const AFieldName: string; var AValue: Variant);
+begin
+  if Assigned(FForwardSource) and Assigned(FForwardSource.FindField(AFieldName)) then
+    AValue := FForwardSource.FieldByName(AFieldName).Value;
+end;
+
+procedure TTestCharacterization.Test_Aggregate_SUM_WrappedUserDataSet_EvaluatesOverWrappedDataSet;
 var
   DataSet: TClientDataSet;
   UserDataSet: TVittixUserDataSet;
   Ctx: TExpressionContext;
   Result: Variant;
 begin
-  // Characterization: This test documents CURRENT behavior only.
-  // TReportAggregates.TryEvaluate does not evaluate aggregates over a
-  // TVittixUserDataSet (BUG-005 remains unresolved). When using a
-  // UserDataSet without a TDataSet reference in the context, the
-  // unresolved [Amount] token falls through to the existing zero-value
-  // fallback, so Evaluate returns 'SUM(10)'. This test does NOT assert
-  // that 'SUM(10)' is the desired final behavior.
+  // BUG-005 (fixed): a TVittixUserDataSet that merely wraps an active
+  // TDataSet (no OnFirst/OnNext/OnEof/OnGetValue) evaluates aggregates over
+  // that wrapped dataset. This used to render the fallback text 'SUM(10)'
+  // (DP-36 characterization); the real total is now returned.
   DataSet := TClientDataSet.Create(nil);
   try
     DataSet.FieldDefs.Add('Amount', ftFloat, 0, False);
@@ -633,13 +640,9 @@ begin
       Ctx.DataSet := nil; // No TDataSet in context (UserDataSet-only)
       Ctx.UserDataSet := UserDataSet;
 
-      // CURRENT BEHAVIOR: SUM resolves to 'SUM(10)' because the
-      // unresolved [Amount] token uses the zero-value fallback while
-      // aggregates are not evaluated over the UserDataSet (BUG-005).
       Result := TReportExpression.Evaluate('SUM([Amount])', Ctx);
-      Assert.AreEqual('SUM(10)', VarToStr(Result),
-        'SUM currently resolves to SUM(10) with nil DataSet (current behavior); '
-        + 'UserDataSet aggregate support remains unresolved (BUG-005)');
+      Assert.AreEqual('60', VarToStr(Result),
+        'SUM over a wrapped user dataset must equal the plain-dataset total');
     finally
       UserDataSet.Free;
     end;
@@ -656,9 +659,10 @@ var
   Evaluated: Variant;
   Snapshot: TReportTraversalSnapshot;
 begin
-  // DP-36: BUG-005's silently-degrading fallback (aggregates cannot read a
-  // TVittixUserDataSet) must be observable through TReportTraversalDiagnostics
-  // without changing the rendered result.
+  // DP-36 (scoped by BUG-005): the silently-degrading fallback for an
+  // UNSUPPORTED user dataset (here: values supplied by OnGetValue, so the
+  // wrapped dataset cannot be read directly) must stay observable through
+  // TReportTraversalDiagnostics without changing the rendered result.
   DataSet := TClientDataSet.Create(nil);
   try
     DataSet.FieldDefs.Add('Amount', ftFloat, 0, False);
@@ -669,6 +673,8 @@ begin
     UserDataSet := TVittixUserDataSet.Create(nil);
     try
       UserDataSet.DataSet := DataSet;
+      FForwardSource := DataSet;
+      UserDataSet.OnGetValue := HandleForwardValue;
 
       Ctx := Default(TExpressionContext);
       Ctx.DataSet := nil;             // user-dataset-backed context
@@ -741,7 +747,7 @@ begin
   end;
 end;
 
-procedure TTestCharacterization.Test_Aggregate_UDSDrivenBand_RendersFallbackText_CurrentBehavior;
+procedure TTestCharacterization.Test_Aggregate_WrappedUDSDrivenBand_RendersTotal;
 var
   DataSet: TClientDataSet;
   UserDataSet: TVittixUserDataSet;
@@ -754,11 +760,11 @@ var
   Cmd: TReportExportCommand;
   Texts: TStringList;
 begin
-  // T4: engine-level reachability check - a band driven by a
-  // TVittixUserDataSet reaches aggregate evaluation with Context.DataSet =
-  // nil (the engine's UDS path prints bands with a nil DataSet), so SUM(...)
-  // degrades to the unresolved-token fallback text.  Current behavior;
-  // BUG-005; the real fix is modern-evaluator work deferred with Phase4I-20.
+  // T4: engine-level check - a band driven by a wrapping TVittixUserDataSet
+  // reaches aggregate evaluation with Context.DataSet = nil (the engine's UDS
+  // path prints bands with a nil DataSet). BUG-005 (fixed): the aggregate is
+  // evaluated over the wrapped dataset and renders the real total instead of
+  // the former fallback text 'SUM(10)'.
   DataSet := TClientDataSet.Create(nil);
   try
     DataSet.FieldDefs.Add('Amount', ftFloat, 0, False);
@@ -795,9 +801,8 @@ begin
                   Texts.Add(TReportExportTextCommand(Cmd).Text);
             Assert.IsTrue(Texts.Count >= 1,
               'the UDS-driven master band text must be captured');
-            Assert.AreEqual('SUM(10)', Texts[0],
-              'current behavior: an aggregate over a UDS-driven band renders '
-              + 'the fallback text (BUG-005 unresolved; fix deferred)');
+            Assert.AreEqual('60', Texts[0],
+              'an aggregate over a wrapped-UDS-driven band renders the total');
           finally
             Texts.Free;
           end;

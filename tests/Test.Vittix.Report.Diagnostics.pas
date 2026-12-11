@@ -233,7 +233,7 @@ begin
     Assert.AreEqual('subj', D.Subject);
     Assert.Contains(D.Message, 'src');
     Assert.Contains(D.Message, 'subj');
-    if K = rdkImagePathRefused then
+    if K in [rdkImagePathRefused, rdkAggregateUnsupportedSource] then
       Assert.AreEqual(Ord(rdsWarning), Ord(D.Severity))
     else
       Assert.AreEqual(Ord(rdsError), Ord(D.Severity));

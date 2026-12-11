@@ -62,7 +62,8 @@ type
     rdkAggregateValueError,   // aggregate row value not numeric; row skipped
     rdkSubReportParseError,   // subreport JSON did not parse; object skipped
     rdkBandDataSetNotFound,   // band DataSetName not registered; primary used
-    rdkImagePathRefused       // image path refused by the R-15 policy
+    rdkImagePathRefused,      // image path refused by the R-15 policy
+    rdkAggregateUnsupportedSource // BUG-005: aggregate over an unsupported user dataset
   );
 
   TReportDiagnosticSeverity = (rdsWarning, rdsError);
