@@ -101,8 +101,11 @@ All defaults keep the previous behavior. Details and examples are in
 ## Internal changes (no user-visible behavior)
 
 - New designer and library undo-command test harness
-  (`Test.Vittix.Report.UndoCommands.pas`, 21 tests) and a `PropertyBridge`
-  test unit (6 tests).
+  (`Test.Vittix.Report.UndoCommands.pas`, 21 tests), a `PropertyBridge`
+  test unit (6 tests), and the PDF stream-compression coverage
+  (`Test.Vittix.Report.PdfStreamCompression.pas`, 6 tests, with a shared
+  stream-inflation helper, `Test.Vittix.Report.PdfHelpers.pas`, that the
+  existing PDF-byte tests now use to read compressed content).
 - `TReportMetadataChangeCommand` now exists once, in `Frm.Main.Commands.pas`
   (the form-bound duplicate in `Frm.Main.pas` was removed); the dead
   `Vittix.Designer.RuntimeDemo.pas` twin was deleted.
@@ -123,9 +126,9 @@ All defaults keep the previous behavior. Details and examples are in
 
 ## Verification evidence
 
-Local run on 2026-12-11 on `main` at `69a8ed9` (through PR #25), Win32:
+Local run on 2026-12-11 on `main` at `76a6b5f` (through PR #27), Win32:
 
-- DUnitX: **1093 found, 1066 passed**, 0 leaked. The only failures are environment-gated:
+- DUnitX: **1099 found, 1072 passed**, 0 leaked. The only failures are environment-gated:
   the Firebird integration tests (need `VITTIX_FB_DATABASE`) and three
   `PDFSave` tests that fail with "Access is denied" on the machine used.
   These sets are unrelated to this release's changes and fail the same way
