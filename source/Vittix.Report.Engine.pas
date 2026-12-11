@@ -121,6 +121,9 @@ type
     built-in ImageRootPath / BlockUncImagePaths policy, which still applies to
     the (possibly rewritten) path. An exception raised by the handler denies
     the path (fail closed) and is not propagated. }
+  TReportDiagnosticEvent = procedure(Sender: TObject;
+    const ADiagnostic: TReportDiagnostic) of object;
+
   TReportResolveImagePathEvent = procedure(
     Sender: TObject;
     var APath: string;
@@ -202,7 +205,8 @@ type
   end;
 
   TReportEngine = class(TObject, IInterface, IReportRenderHooks,
-    IReportExportCaptureSink, IReportSubReportRowStream, IReportImagePathPolicy)
+    IReportExportCaptureSink, IReportSubReportRowStream, IReportImagePathPolicy,
+    IReportDiagnosticSink)
   private
     FReport:   TReportModel;
     FDataSet:  TDataSet;
@@ -267,6 +271,9 @@ type
     FImageRootPath: string;
     FBlockUncImagePaths: Boolean;
     FOnResolveImagePath: TReportResolveImagePathEvent;
+    FOnDiagnostic: TReportDiagnosticEvent;
+    FStrictErrors: Boolean;
+    FDiagSeen: THashSet<string>;  // R-16: once-per-failure window = one Prepare
 
     procedure Initialize(
       AReport:        TReportModel;
@@ -356,6 +363,9 @@ procedure CaptureExportObjectCommand(
     function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
     function _AddRef: Integer; stdcall;
     function _Release: Integer; stdcall;
+
+    // IReportDiagnosticSink implementation (R-16)
+    procedure ReportDiagnostic(const ADiagnostic: TReportDiagnostic);
 
     // IReportImagePathPolicy implementation (R-15)
     function TryResolveImagePath(const APath: string;
@@ -454,6 +464,12 @@ procedure CaptureExportObjectCommand(
     /// <summary>R-15: per-path veto/rewrite hook.</summary>
     property OnResolveImagePath: TReportResolveImagePathEvent
       read FOnResolveImagePath write FOnResolveImagePath;
+    /// <summary>R-16: receives diagnostics for failures that are skipped.</summary>
+    property OnDiagnostic: TReportDiagnosticEvent
+      read FOnDiagnostic write FOnDiagnostic;
+    /// <summary>R-16: raise EReportDiagnostic for error-class failures instead
+    /// of skipping them (default False = legacy behavior).</summary>
+    property StrictErrors: Boolean read FStrictErrors write FStrictErrors;
   end;
 
   { Phase C: per-stream session token handed to TReportSubReportObject. The
@@ -695,6 +711,7 @@ begin
   FAggregateCache := TObjectList<TAggregateCacheEntry>.Create(True);
   FDetailKeyIndexes := TObjectList<TDetailBandKeyIndex>.Create(True);
   FSubReportModelCache := TObjectList<TSubReportModelCacheEntry>.Create(True);
+  FDiagSeen := THashSet<string>.Create;
   FStreamStack := TObjectList<TSubReportStreamState>.Create(True);
   if Assigned(ANamedDataSets) then
     for var Pair in ANamedDataSets do
@@ -755,6 +772,7 @@ begin
   // Phase C: no stale stream state can outlive the engine (restores held
   // stream datasets before releasing them).
   ReleaseStreamsAbove(0);
+  FDiagSeen.Free;
   FStreamStack.Free;
   FPlanner.Free;
   FCanvas.Free;
@@ -2179,6 +2197,8 @@ begin
         'VittixReport: band PrintWhen "%s" raised; the band is skipped (legacy silent fallback)',
         [ABand.PrintWhen])));
 {$ENDIF}
+      ReportDiagnostic(MakeReportDiagnostic(rdkBandPrintWhenError,
+        ABand.Name, ABand.PrintWhen));
       ShouldPrint := False;
     end;
     if not ShouldPrint then Exit;
@@ -2389,6 +2409,8 @@ begin
       '[VittixReport] Band DataSetName "%s" not found; fell back to primary dataset.',
       [ABand.DataSetName])));
     {$ENDIF}
+    ReportDiagnostic(MakeReportDiagnostic(rdkBandDataSetNotFound,
+      ABand.Name, ABand.DataSetName));
   end;
 
   // Fallback to the primary dataset when the band name is not registered.
@@ -2419,6 +2441,8 @@ begin
       '[VittixReport] Band DataSetName "%s" not found; fell back to primary user dataset.',
       [ABand.DataSetName])));
     {$ENDIF}
+    ReportDiagnostic(MakeReportDiagnostic(rdkBandDataSetNotFound,
+      ABand.Name, ABand.DataSetName));
   end;
 
   // Fallback to the primary user dataset when the band name is not registered.
@@ -2920,6 +2944,7 @@ begin
 {$IFDEF DEBUG}
   StartMs := GetTickCount64;
 {$ENDIF}
+  FDiagSeen.Clear;  // R-16: each Prepare reports its failures afresh
   try
     CacheBands;
 
@@ -2987,9 +3012,29 @@ begin
   except
     on E: EReportException do
       raise; // Re-raise custom report exceptions
+    on E: EReportDiagnostic do
+      raise; // R-16 StrictErrors: keep the typed diagnostic for the host
     on E: Exception do
       raise EReportException.CreateFmt('Error preparing report: %s', [E.Message]);
   end;
+end;
+
+procedure TReportEngine.ReportDiagnostic(const ADiagnostic: TReportDiagnostic);
+var
+  Key: string;
+begin
+  // Once per distinct failure per Prepare: a bad PrintWhen would otherwise
+  // report once per row per pass. The host's handler is called first so it
+  // sees the failure even when StrictErrors then raises.
+  if Assigned(FOnDiagnostic) then
+  begin
+    Key := IntToStr(Ord(ADiagnostic.Kind)) + '|' + ADiagnostic.SourceName +
+      '|' + ADiagnostic.Subject;
+    if FDiagSeen.Add(Key) then
+      FOnDiagnostic(Self, ADiagnostic);
+  end;
+  if FStrictErrors and (ADiagnostic.Severity = rdsError) then
+    raise EReportDiagnostic.Create(ADiagnostic);
 end;
 
 function TReportEngine.TryResolveImagePath(const APath: string;
@@ -3014,10 +3059,15 @@ begin
       Exit(False); // fail closed; a faulty policy must not open the gate
     end;
     if not Allow then
+    begin
+      ReportDiagnostic(MakeReportDiagnostic(rdkImagePathRefused, '', APath));
       Exit(False);
+    end;
   end;
   Result := ApplyImagePathPolicy(Path, FImageRootPath, FBlockUncImagePaths,
     AResolved);
+  if not Result then
+    ReportDiagnostic(MakeReportDiagnostic(rdkImagePathRefused, '', APath));
 end;
 
 procedure TReportEngine.InvokeBeforeObjectPrint(
@@ -3251,6 +3301,14 @@ begin
   TReportTraversalDiagnostics.AggregateCacheSize(FAggregateCache.Count);
 end;
 
+function SubReportOwnerName(AObject: TObject): string;
+begin
+  if AObject is TReportObject then
+    Result := TReportObject(AObject).Name
+  else
+    Result := '';
+end;
+
 function TReportEngine.GetSubReportModel(AObject: TObject;
   const AJSON: string): TObject;
 var
@@ -3296,6 +3354,10 @@ begin
           'and the failure is cached (same owner + JSON) so it is not ' +
           're-parsed per master row'));
 {$ENDIF}
+        // R-16: reported once (the failure is cached below). Raises under
+        // StrictErrors; the outer handler lets that through.
+        ReportDiagnostic(MakeReportDiagnostic(rdkSubReportParseError,
+          SubReportOwnerName(AObject), Copy(AJSON, 1, 80)));
       end;
       FSubReportModelCache.Add(Entry);
       Result := Entry.Model;
@@ -3304,7 +3366,10 @@ begin
       raise;
     end;
   except
-    Result := nil;
+    on EReportDiagnostic do
+      raise;   // StrictErrors: surface instead of skipping
+    else
+      Result := nil;
   end;
 end;
 

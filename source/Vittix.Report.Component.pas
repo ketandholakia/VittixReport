@@ -86,6 +86,8 @@ type
     FImageRootPath : string;
     FBlockUncImagePaths: Boolean;
     FOnResolveImagePath: TReportResolveImagePathEvent;
+    FOnDiagnostic: TReportDiagnosticEvent;
+    FStrictErrors: Boolean;
 
     function  GetReportJSON: string;
     procedure SetReportJSON(const V: string);
@@ -274,6 +276,24 @@ type
     /// </summary>
     property OnResolveImagePath: TReportResolveImagePathEvent
       read FOnResolveImagePath write FOnResolveImagePath;
+
+    /// <summary>
+    ///   Called when the engine skips something it used to skip silently
+    ///   (failed PrintWhen, non-numeric aggregate value, unparsable subreport,
+    ///   unknown band DataSetName) or refuses an image path. Raised once per
+    ///   distinct failure per Prepare. An exception raised by the handler
+    ///   aborts Prepare (reported as EReportException, like any Prepare failure).
+    /// </summary>
+    property OnDiagnostic: TReportDiagnosticEvent
+      read FOnDiagnostic write FOnDiagnostic;
+
+    /// <summary>
+    ///   When True, error-class failures raise EReportDiagnostic instead of
+    ///   being skipped. Default False keeps the legacy skip behavior.
+    ///   Warnings (e.g. refused image path) never raise.
+    /// </summary>
+    property StrictErrors: Boolean
+      read FStrictErrors write FStrictErrors default False;
   end;
 
 // procedure Register;  // registration moved to Vittix.Report.Reg
@@ -495,6 +515,8 @@ begin
   Result.ImageRootPath := FImageRootPath;
   Result.BlockUncImagePaths := FBlockUncImagePaths;
   Result.OnResolveImagePath := FOnResolveImagePath;
+  Result.OnDiagnostic := FOnDiagnostic;
+  Result.StrictErrors := FStrictErrors;
 end;
 
 // ---------------------------------------------------------------------------
