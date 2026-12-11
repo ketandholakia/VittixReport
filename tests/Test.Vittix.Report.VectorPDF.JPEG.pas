@@ -45,6 +45,7 @@ type
 implementation
 
 uses
+  Test.Vittix.Report.PdfHelpers,
   System.Types,
   System.StrUtils,
   Vcl.Graphics,
@@ -193,9 +194,7 @@ begin
       TReportVectorPDFExporter.ExportDocument(Doc, Ms);
       // PDF content is binary (compressed streams): convert bytes to
       // characters losslessly instead of strict UTF-8 decoding.
-      SetLength(Result, Ms.Size);
-      for I := 0 to Ms.Size - 1 do
-        Result[I + 1] := Chr(Ms.Bytes[I]);
+      Result := PdfExpandedText(Copy(Ms.Bytes, 0, Ms.Size));
     finally
       Ms.Free;
     end;

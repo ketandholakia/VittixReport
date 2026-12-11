@@ -727,7 +727,7 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
 1. DPI: force a 96-dpi reference for measurement canvases (engine metafile canvas + VectorPDF `MeasureBmp`); validate on a 125/150% machine (§14).
 2. M-13: extract `CaptureExportObjectCommand` into per-object virtual capture, eliminating the duplicated Code39/geometry tables; pin with a preview-vs-PDF barcode geometry test.
 3. M-14: ANSI text through the embedded-font path (kills the Helvetica mismatch).
-4. M-16: compress PDF content streams; batch glyph `Tj`.
+4. M-16: compress PDF content streams (**done 2026-12-11**, about -84% on the 41 gate PDFs); batch glyph `Tj` (still parked).
 5. Packaging: `{$RUNONLY}`, move registration to `Reg.pas`, declare the 19 implicit units (or one QR facade unit), sync dproj, drop `adortl`, add `LibSuffix`, repo-relative BPL output; add designer/demo/Win64 to CI; make madExcept conditional (`{$IFDEF USE_MADEXCEPT}`).
 6. M-6/M-23/M-24: group-break `VarSameValue`; parser depth 256; invariant number literals.
 7. Small DUnitX harness for `TCommandManager` and the undo contract (C-1 regression insurance). **Done 2026-12-11** (`tests/Test.Vittix.Report.UndoCommands.pas`, PR #21).

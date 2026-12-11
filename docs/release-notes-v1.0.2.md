@@ -56,6 +56,14 @@ exactly as in v1.0.1.
 - **Designer property grid:** typing an unknown or out-of-range enum value in
   the grid no longer writes an invalid ordinal (-1) into the property; the
   property keeps its previous value. Enums are still edited by name.
+- **PDF size (M-16):** the vector PDF exporter now Flate-compresses page
+  content, embedded font files, CIDToGIDMaps and ToUnicode CMaps (only when
+  that makes a stream smaller; images were already compressed). On the 41
+  regression reports the PDFs total about 4 MB instead of 23.8 MB (-84%).
+  **Output change:** the PDF bytes differ from v1.0.1 (the rendered pages do
+  not), and tools that search raw PDF bytes for text operators now need to
+  inflate the streams first. No API change. Owner to confirm this ships in
+  1.0.2 or waits for the next release.
 - **Build:** the compiler warning W1050 in `Objects.pas` is gone. The base64
   check for inline images now uses `CharInSet`, so a non-ASCII character can
   no longer be mistaken for a base64 character.
