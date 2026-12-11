@@ -42,6 +42,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
+  System.Generics.Defaults,
   Data.DB,
   Vittix.Report.Model,
   Vittix.Report.Serializer,
@@ -58,6 +59,12 @@ uses
 
 type
   TReportLargeReportEvent = procedure(Sender: TObject; APageCount: Integer; var AContinue: Boolean) of object;
+
+  { Callbacks for the private prepare-and-run export helpers below. The
+    helpers own the model/engine (and export-document) lifetime so every
+    built-in export entry point shares one guard order and teardown path. }
+  TPreparedEngineProc = reference to procedure(const AEngine: TReportEngine);
+  TPreparedExportDocProc = reference to procedure(const ADoc: TReportExportDocument);
 
   TVittixReport = class(TComponent)
   private
@@ -90,6 +97,18 @@ type
     procedure BuildNamedUserDataSets(
       out APrimary: TVittixUserDataSet;
       out ANamedDS: TDictionary<string, TVittixUserDataSet>);
+
+    // Shared prepare-and-run helpers for the built-in export methods. They
+    // centralise load → engine → prepare → teardown so the guard order,
+    // DetachDataSet/Free discipline and exception behavior are identical in
+    // every export path. See the implementations above ExportToPrinterPDF.
+    procedure RunPreparedEngine(const ARun: TPreparedEngineProc); overload;
+    procedure RunPreparedExportDoc(
+      const ARun: TPreparedExportDocProc); overload;
+    procedure RunPreparedExportDoc(
+      AStream: TStream; const ARun: TPreparedExportDocProc); overload;
+    procedure PreparedExportDocBody(Model: TReportModel;
+      const ARun: TPreparedExportDocProc);
 
   public
     /// <summary>
@@ -357,7 +376,7 @@ var
   UDS: TVittixUserDataSet;
   I  : Integer;
 begin
-  ANamedDS := TDictionary<string, TDataSet>.Create;
+  ANamedDS := TDictionary<string, TDataSet>.Create(TIStringComparer.Ordinal);
 
   if FUserDataSets.Count > 0 then
   begin
@@ -389,7 +408,7 @@ var
   UDS: TVittixUserDataSet;
 begin
   APrimary := nil;
-  ANamedDS := TDictionary<string, TVittixUserDataSet>.Create;
+  ANamedDS := TDictionary<string, TVittixUserDataSet>.Create(TIStringComparer.Ordinal);
 
   if FUserDataSets.Count = 0 then
     Exit;
@@ -415,16 +434,22 @@ var
   NamedUDS : TDictionary<string, TVittixUserDataSet>;
 begin
   BuildNamedDataSets(Primary, NamedDS);
-  BuildNamedUserDataSets(PrimaryUDS, NamedUDS);
   try
-    // The engine copies both named-dataset maps in its constructor, so the
-    // caller-side dictionaries can be released as soon as it returns.
-    if Assigned(PrimaryUDS) then
-      Result := TReportEngine.Create(AModel, PrimaryUDS, NamedUDS, FProgress)
-    else
-      Result := TReportEngine.Create(AModel, Primary, NamedDS, FProgress);
+    // R-18 hygiene: guard the second builder too so NamedDS cannot leak if
+    // BuildNamedUserDataSets ever raises (it cannot today; the guard makes
+    // that structural rather than incidental).
+    BuildNamedUserDataSets(PrimaryUDS, NamedUDS);
+    try
+      // The engine copies both named-dataset maps in its constructor, so the
+      // caller-side dictionaries can be released as soon as it returns.
+      if Assigned(PrimaryUDS) then
+        Result := TReportEngine.Create(AModel, PrimaryUDS, NamedUDS, FProgress)
+      else
+        Result := TReportEngine.Create(AModel, Primary, NamedDS, FProgress);
+    finally
+      NamedUDS.Free;
+    end;
   finally
-    NamedUDS.Free;
     NamedDS.Free;
   end;
 
@@ -480,8 +505,6 @@ end;
 // ---------------------------------------------------------------------------
 
 type
-  TPreviewAction = procedure of object;
-
   TPreviewNavHelper = class
     Preview: TVittixReportPreview;
     Renderer: TReportRenderer;
@@ -495,25 +518,12 @@ type
     procedure SaveClick(Sender: TObject);
   end;
 
-procedure InvokePreviewAction(APreview: TObject; const AMethodName: string);
-var
-  M: TMethod;
-  Action: TPreviewAction;
-begin
-  if not Assigned(APreview) then Exit;
-  M.Code := APreview.MethodAddress(AMethodName);
-  if not Assigned(M.Code) then Exit;
-  M.Data := APreview;
-  Action := TPreviewAction(M);
-  Action;
-end;
-
 procedure TPreviewNavHelper.PrevClick(Sender: TObject);     begin Preview.GoPrev;          end;
 procedure TPreviewNavHelper.NextClick(Sender: TObject);     begin Preview.GoNext;          end;
 procedure TPreviewNavHelper.ZoomInClick(Sender: TObject);   begin Preview.ZoomIn;          end;
 procedure TPreviewNavHelper.ZoomOutClick(Sender: TObject);  begin Preview.ZoomOut;         end;
 procedure TPreviewNavHelper.FitWidthClick(Sender: TObject); begin Preview.FitWidth;        end;
-procedure TPreviewNavHelper.FitPageClick(Sender: TObject);  begin InvokePreviewAction(Preview, 'FitPage'); end;
+procedure TPreviewNavHelper.FitPageClick(Sender: TObject);  begin Preview.FitPage;         end;
 procedure TPreviewNavHelper.ZoomResetClick(Sender: TObject); begin Preview.ZoomPercent := 100; end;
 
 procedure TPreviewNavHelper.SaveClick(Sender: TObject);
@@ -597,6 +607,8 @@ begin
       var Engine := CreateEngine(Model);
       try
         Renderer.Render(Engine, Model.PageSettings.PageWidth, Model.PageSettings.PageHeight);
+        if not CheckLargeReport(Engine.PageCount) then
+          Exit;
       finally
         Engine.DetachDataSet;
         Engine.Free;
@@ -678,7 +690,6 @@ begin
           BtnFitWidth.OnClick  := NavHelp.FitWidthClick;
           BtnFitPage.OnClick   := NavHelp.FitPageClick;
           BtnZoom100.OnClick   := NavHelp.ZoomResetClick;
-          BtnFitWidth.OnClick := NavHelp.FitWidthClick;
           BtnSavePDF.OnClick  := NavHelp.SaveClick;
 
           Frm.ShowModal;
@@ -717,6 +728,8 @@ begin
       var Engine := CreateEngine(Model);
       try
         Renderer.Render(Engine, Model.PageSettings.PageWidth, Model.PageSettings.PageHeight);
+        if not CheckLargeReport(Engine.PageCount) then
+          Exit;
       finally
         Engine.DetachDataSet;
         Engine.Free;
@@ -745,214 +758,201 @@ begin
 end;
 
 // ---------------------------------------------------------------------------
+//  Shared prepare-and-run export helpers
+// ---------------------------------------------------------------------------
+
+{ Loads the model, prepares a fresh engine and hands it to ARun. The engine
+  is detached and freed even when ARun raises. }
+procedure TVittixReport.RunPreparedEngine(const ARun: TPreparedEngineProc);
+var
+  Model  : TReportModel;
+  Engine : TReportEngine;
+begin
+  if not Assigned(ARun) then
+    raise Exception.Create('Export callback is not assigned.');
+  if FReportJSON = '' then
+    raise Exception.Create('No report design loaded.');
+
+  Model := TReportSerializer.LoadFromJSON(FReportJSON);
+  try
+    Engine := CreateEngine(Model);
+    try
+      Engine.Prepare;
+      if not CheckLargeReport(Engine.PageCount) then
+        Exit;
+      ARun(Engine);
+    finally
+      Engine.DetachDataSet;
+      Engine.Free;
+    end;
+  finally
+    Model.Free;
+  end;
+end;
+
+{ Core of the export-document family (Vector PDF / HTML / XLSX): the engine
+  captures into a fresh TReportExportDocument owned here; ARun receives it.
+  Callers must have validated the stream (if any) before calling — the
+  stream overload below enforces the original check order. }
+procedure TVittixReport.PreparedExportDocBody(
+  Model: TReportModel; const ARun: TPreparedExportDocProc);
+var
+  Engine : TReportEngine;
+  ExportDoc: TReportExportDocument;
+begin
+  ExportDoc := TReportExportDocument.Create;
+  try
+    Engine := CreateEngine(Model);
+    try
+      Engine.ExportDocument := ExportDoc;
+      Engine.Prepare;
+      if not CheckLargeReport(Engine.PageCount) then
+        Exit;
+      ARun(ExportDoc);
+    finally
+      Engine.DetachDataSet;
+      Engine.Free;
+    end;
+  finally
+    ExportDoc.Free;
+  end;
+end;
+
+procedure TVittixReport.RunPreparedExportDoc(
+  const ARun: TPreparedExportDocProc);
+var
+  Model: TReportModel;
+begin
+  if not Assigned(ARun) then
+    raise Exception.Create('Export callback is not assigned.');
+  if FReportJSON = '' then
+    raise Exception.Create('No report design loaded.');
+
+  Model := TReportSerializer.LoadFromJSON(FReportJSON);
+  try
+    PreparedExportDocBody(Model, ARun);
+  finally
+    Model.Free;
+  end;
+end;
+
+procedure TVittixReport.RunPreparedExportDoc(
+  AStream: TStream; const ARun: TPreparedExportDocProc);
+var
+  Model: TReportModel;
+begin
+  if not Assigned(ARun) then
+    raise Exception.Create('Export callback is not assigned.');
+  if FReportJSON = '' then
+    raise Exception.Create('No report design loaded.');
+  if not Assigned(AStream) then
+    raise EArgumentNilException.Create('AStream');
+
+  Model := TReportSerializer.LoadFromJSON(FReportJSON);
+  try
+    PreparedExportDocBody(Model, ARun);
+  finally
+    Model.Free;
+  end;
+end;
+
+// ---------------------------------------------------------------------------
 //  ExportToPrinterPDF  (legacy / compatibility: Windows printer driver)
 // ---------------------------------------------------------------------------
 
 procedure TVittixReport.ExportToPrinterPDF(const AFileName: string);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.Prepare;
-      TReportPDFExporter.ExportToFile(Engine.Pages, AFileName);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    Model.Free;
-  end;
+  RunPreparedEngine(
+    procedure(const AEngine: TReportEngine)
+    begin
+      TReportPDFExporter.ExportToFile(AEngine.Pages, AFileName);
+    end);
 end;
 
 procedure TVittixReport.ExportToVectorPDF(const AFileName: string);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
-  ExportDoc: TReportExportDocument;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  ExportDoc := TReportExportDocument.Create;
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.ExportDocument := ExportDoc;
-      Engine.Prepare;
-      TReportVectorPDFExporter.ExportDocument(ExportDoc, AFileName);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    ExportDoc.Free;
-    Model.Free;
-  end;
+  RunPreparedExportDoc(
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportVectorPDFExporter.ExportDocument(ADoc, AFileName);
+    end);
 end;
 
 procedure TVittixReport.ExportToVectorPDF(AStream: TStream);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
-  ExportDoc: TReportExportDocument;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-  if not Assigned(AStream) then
-    raise EArgumentNilException.Create('AStream');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  ExportDoc := TReportExportDocument.Create;
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.ExportDocument := ExportDoc;
-      Engine.Prepare;
-      TReportVectorPDFExporter.ExportDocument(ExportDoc, AStream);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    ExportDoc.Free;
-    Model.Free;
-  end;
+  RunPreparedExportDoc(AStream,
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportVectorPDFExporter.ExportDocument(ADoc, AStream);
+    end);
 end;
 
 procedure TVittixReport.ExportToHTML(const AFileName: string);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
-  ExportDoc: TReportExportDocument;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  ExportDoc := TReportExportDocument.Create;
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.ExportDocument := ExportDoc;
-      Engine.Prepare;
-      TReportHTMLExporter.ExportDocument(ExportDoc, AFileName);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    ExportDoc.Free;
-    Model.Free;
-  end;
+  RunPreparedExportDoc(
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportHTMLExporter.ExportDocument(ADoc, AFileName);
+    end);
 end;
 
 procedure TVittixReport.ExportToHTML(AStream: TStream);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
-  ExportDoc: TReportExportDocument;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-  if not Assigned(AStream) then
-    raise EArgumentNilException.Create('AStream');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  ExportDoc := TReportExportDocument.Create;
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.ExportDocument := ExportDoc;
-      Engine.Prepare;
-      TReportHTMLExporter.ExportDocument(ExportDoc, AStream);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    ExportDoc.Free;
-    Model.Free;
-  end;
+  RunPreparedExportDoc(AStream,
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportHTMLExporter.ExportDocument(ADoc, AStream);
+    end);
 end;
 
 procedure TVittixReport.ExportToXLSX(const AFileName: string);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
-  ExportDoc: TReportExportDocument;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  ExportDoc := TReportExportDocument.Create;
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.ExportDocument := ExportDoc;
-      Engine.Prepare;
-      TReportXLSXExporter.ExportToFile(ExportDoc.Pages, AFileName);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    ExportDoc.Free;
-    Model.Free;
-  end;
+  RunPreparedExportDoc(
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportXLSXExporter.ExportToFile(ADoc.Pages, AFileName);
+    end);
 end;
 
 procedure TVittixReport.ExportToXLSX(AStream: TStream);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
-  ExportDoc: TReportExportDocument;
 begin
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-  if not Assigned(AStream) then
-    raise EArgumentNilException.Create('AStream');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  ExportDoc := TReportExportDocument.Create;
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.ExportDocument := ExportDoc;
-      Engine.Prepare;
-      TReportXLSXExporter.ExportToStream(ExportDoc.Pages, AStream);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    ExportDoc.Free;
-    Model.Free;
-  end;
+  RunPreparedExportDoc(AStream,
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportXLSXExporter.ExportToStream(ADoc.Pages, AStream);
+    end);
 end;
 
 procedure TVittixReport.ExportToText(const AFileName: string);
 var
-  Model  : TReportModel;
-  Primary: TDataSet;
-  NamedDS: TDictionary<string, TDataSet>;
+  Model     : TReportModel;
+  Primary   : TDataSet;
+  NamedDS   : TDictionary<string, TDataSet>;
+  PrimaryUDS: TVittixUserDataSet;
+  NamedUDS  : TDictionary<string, TVittixUserDataSet>;
 begin
   if FReportJSON = '' then
     raise Exception.Create('No report design loaded.');
 
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  BuildNamedDataSets(Primary, NamedDS);
+  Model := nil;
+  NamedDS := nil;
+  NamedUDS := nil;
   try
-    TReportTextExporter.ExportToFile(Model, Primary, NamedDS, FParameters, AFileName);
+    Model := TReportSerializer.LoadFromJSON(FReportJSON);
+    if FUserDataSets.Count > 0 then
+    begin
+      BuildNamedUserDataSets(PrimaryUDS, NamedUDS);
+      TReportTextExporter.ExportUserDataSetToFile(
+        Model, PrimaryUDS, NamedUDS, FParameters, AFileName);
+    end
+    else
+    begin
+      BuildNamedDataSets(Primary, NamedDS);
+      TReportTextExporter.ExportToFile(
+        Model, Primary, NamedDS, FParameters, AFileName);
+    end;
   finally
+    NamedUDS.Free;
     NamedDS.Free;
     Model.Free;
   end;
@@ -960,29 +960,15 @@ end;
 
 procedure TVittixReport.ExportWith(const AExporter: IReportExporter;
   const AFileName: string);
-var
-  Model  : TReportModel;
-  Engine : TReportEngine;
 begin
   if not Assigned(AExporter) then
     raise Exception.Create('Report exporter is not assigned.');
 
-  if FReportJSON = '' then
-    raise Exception.Create('No report design loaded.');
-
-  Model := TReportSerializer.LoadFromJSON(FReportJSON);
-  try
-    Engine := CreateEngine(Model);
-    try
-      Engine.Prepare;
-      AExporter.ExportPages(Engine.Pages, AFileName);
-    finally
-      Engine.DetachDataSet;
-      Engine.Free;
-    end;
-  finally
-    Model.Free;
-  end;
+  RunPreparedEngine(
+    procedure(const AEngine: TReportEngine)
+    begin
+      AExporter.ExportPages(AEngine.Pages, AFileName);
+    end);
 end;
 
 // ---------------------------------------------------------------------------

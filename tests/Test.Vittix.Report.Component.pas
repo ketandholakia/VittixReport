@@ -22,7 +22,21 @@ type
   TReportComponentTests = class
   private
     FBeforeObjectCalls: Integer;
+    FLargeReportCalls: Integer;
+    FLargeReportPages: Integer;
+    FLargeReportContinue: Boolean;
+    FEventUdsIndex: Integer;
+    procedure EventUdsFirst(Sender: TObject);
+    procedure EventUdsNext(Sender: TObject);
+    procedure EventUdsEof(Sender: TObject; var AEof: Boolean);
+    procedure EventUdsGetValue(Sender: TObject; const AFieldName: string;
+      var AValue: Variant);
     procedure BeforeObjectHandler(Sender: TObject; AEngine: TObject;
+      AObject: TReportObject; const Context: TExpressionContext;
+      var ACanPrint: Boolean);
+    procedure LargeReportHandler(Sender: TObject; APageCount: Integer;
+      var AContinue: Boolean);
+    procedure RaiseOnBeforeObjectHandler(Sender: TObject; AEngine: TObject;
       AObject: TReportObject; const Context: TExpressionContext;
       var ACanPrint: Boolean);
   public
@@ -50,6 +64,35 @@ type
       sources must not retain a Simple MAPI path. }
     [Test] procedure Test_Renderer_ExportDocument_CapturesVectorCommands;
     [Test] procedure Test_UserFacingPdfSave_NoSimpleMapi;
+
+    { Large-report gating (Issue 1): CheckLargeReport fires OnLargeReport
+      above LargeReportThreshold and aborts cleanly when AContinue = False. }
+    [Test] procedure Test_LargeReport_FiresAboveThreshold;
+    [Test] procedure Test_LargeReport_DoesNotFireAtOrBelowThreshold;
+    [Test] procedure Test_LargeReport_ThresholdZeroDisablesCheck;
+    [Test] procedure Test_LargeReport_Abort_AbortsExportEntryPoints;
+    [Test] procedure Test_LargeReport_Abort_ExecuteAndPrint;
+
+    { UserDataSet cursor protection (Issue 2): TVittixUserDataSet wrapping a
+      TDataSet without custom navigation events must preserve cursor and
+      balance DisableControls/EnableControls. }
+    [Test] procedure Test_UserDataSet_DataSet_RestoresCursorAfterExport;
+    [Test] procedure Test_UserDataSet_DataSet_ControlsDisabledBalancedOnSuccessAndException;
+    [Test] procedure Test_UserDataSet_DataSet_SuppressesDataLinkScrollEvents;
+
+    { Named-dataset lookup (Issue 3): case-insensitive lookup and fallback
+      diagnostics counter. }
+    [Test] procedure Test_NamedDataSets_CaseInsensitive_MasterAndDetailBands;
+    [Test] procedure Test_NamedDataSets_FallbackCounter_IncrementsOnlyOnGenuineMiss;
+
+    { Preview Fit Page (Issue 4): MethodAddress('FitPage') is nil because
+      FitPage is public, not published; Component.pas must call Preview.FitPage
+      directly without InvokePreviewAction or duplicate BtnFitWidth.OnClick. }
+    [Test] procedure Test_Preview_FitPage_MethodAddressIsNil_And_ComponentUsesDirectCall;
+
+    { ExportToText event-only UserDataSet (Issue 5): proves ExportToText
+      produces empty master rows for event-only TVittixUserDataSet. }
+    [Test] procedure Test_ExportToText_EventOnlyUserDataSet_RendersRows;
   end;
 
 {
@@ -67,9 +110,16 @@ uses
   System.SysUtils,
   System.Types,
   System.IOUtils,
+  System.Generics.Collections,
   Data.DB,
   Datasnap.DBClient,
+  Vcl.Graphics,
+  Vcl.Forms,
+  Vcl.Controls,
   Vittix.Report.Engine,
+  Vittix.Report.UserDataSet,
+  Vittix.Report.TraversalDiagnostics,
+  Vittix.Report.Preview,
   Vittix.Report.Renderer,
   Vittix.Report.Model,
   Vittix.Report.Bands,
@@ -506,6 +556,776 @@ begin
     'Component preview must not use the legacy MAPI exporter');
   Assert.IsTrue(Pos('ExportDocumentAtomic', Src) > 0,
     'Component preview must save through the atomic Vector PDF path');
+end;
+
+{ ===================== Large-report gating (Issue 1) ===================== }
+
+type
+  TDummyLargeReportExporter = class(TInterfacedObject, IReportExporter)
+  public
+    Called: Boolean;
+    procedure ExportPages(const Pages: TObjectList<TMetafile>;
+      const FileName: string);
+    function FormatName: string;
+    function DefaultExtension: string;
+  end;
+
+procedure TDummyLargeReportExporter.ExportPages(
+  const Pages: TObjectList<TMetafile>; const FileName: string);
+begin
+  Called := True;
+end;
+
+function TDummyLargeReportExporter.FormatName: string;
+begin
+  Result := 'Dummy';
+end;
+
+function TDummyLargeReportExporter.DefaultExtension: string;
+begin
+  Result := '.dat';
+end;
+
+procedure TReportComponentTests.LargeReportHandler(Sender: TObject;
+  APageCount: Integer; var AContinue: Boolean);
+begin
+  Inc(FLargeReportCalls);
+  FLargeReportPages := APageCount;
+  AContinue := FLargeReportContinue;
+end;
+
+function BuildMultiPageReportJSON(out ADataSet: TClientDataSet;
+  ARowCount: Integer = 80): string;
+var
+  Model: TReportModel;
+  Band : TReportBand;
+  Txt  : TReportTextObject;
+  I    : Integer;
+begin
+  ADataSet := TClientDataSet.Create(nil);
+  ADataSet.FieldDefs.Add('ID', ftInteger);
+  ADataSet.CreateDataSet;
+  for I := 1 to ARowCount do
+    ADataSet.AppendRecord([I]);
+  ADataSet.First;
+
+  Model := TReportModel.Create;
+  try
+    Model.Title := 'Large Report Test';
+    Band := TReportBand.Create;
+    Band.BandType := btMasterData;
+    Band.Height := 30;
+    Txt := TReportTextObject.Create;
+    Txt.Expression := 'Row [ID]';
+    Txt.Bounds := Rect(4, 4, 120, 20);
+    Band.Children.Add(Txt);
+    Model.Objects.Add(Band);
+    Result := TReportSerializer.SaveToJSON(Model);
+  finally
+    Model.Free;
+  end;
+end;
+
+procedure BindDataSetToReport(ARpt: TVittixReport; ADS: TDataSet);
+var
+  Src: TDataSource;
+begin
+  Src := TDataSource.Create(ARpt);
+  Src.DataSet := ADS;
+  ARpt.DataSource := Src;
+end;
+
+procedure TReportComponentTests.Test_LargeReport_FiresAboveThreshold;
+var
+  DS: TClientDataSet;
+  Rpt: TVittixReport;
+  Ms: TMemoryStream;
+begin
+  Rpt := MakeReport(BuildMultiPageReportJSON(DS));
+  Ms := TMemoryStream.Create;
+  try
+    BindDataSetToReport(Rpt, DS);
+    Rpt.LargeReportThreshold := 1;
+    FLargeReportCalls := 0;
+    FLargeReportPages := 0;
+    FLargeReportContinue := True;
+    Rpt.OnLargeReport := LargeReportHandler;
+
+    Rpt.ExportToVectorPDF(Ms);
+    Assert.AreEqual(1, FLargeReportCalls, 'OnLargeReport should fire once');
+    Assert.IsTrue(FLargeReportPages > 1, 'Expected > 1 pages');
+    Assert.IsTrue(Ms.Size > 0, 'Export should complete when AContinue=True');
+  finally
+    Ms.Free;
+    Rpt.Free;
+    DS.Free;
+  end;
+end;
+
+procedure TReportComponentTests.Test_LargeReport_DoesNotFireAtOrBelowThreshold;
+var
+  DS: TClientDataSet;
+  Rpt: TVittixReport;
+  Model: TReportModel;
+  Engine: TReportEngine;
+  ExactPages: Integer;
+  Ms: TMemoryStream;
+  JSON: string;
+begin
+  JSON := BuildMultiPageReportJSON(DS);
+  Model := TReportSerializer.LoadFromJSON(JSON);
+  try
+    Engine := TReportEngine.Create(Model, DS, nil);
+    try
+      Engine.Prepare;
+      ExactPages := Engine.PageCount;
+    finally
+      Engine.Free;
+    end;
+  finally
+    Model.Free;
+  end;
+
+  Assert.IsTrue(ExactPages > 1, 'Fixture should produce multiple pages');
+  DS.First;
+
+  Rpt := MakeReport(JSON);
+  Ms := TMemoryStream.Create;
+  try
+    BindDataSetToReport(Rpt, DS);
+    FLargeReportCalls := 0;
+    FLargeReportContinue := True;
+    Rpt.OnLargeReport := LargeReportHandler;
+
+    // At exact threshold: must NOT fire
+    Rpt.LargeReportThreshold := ExactPages;
+    Rpt.ExportToVectorPDF(Ms);
+    Assert.AreEqual(0, FLargeReportCalls, 'OnLargeReport must not fire when PageCount = Threshold');
+
+    // Above page count: must NOT fire
+    Ms.Clear;
+    DS.First;
+    Rpt.LargeReportThreshold := ExactPages + 5;
+    Rpt.ExportToVectorPDF(Ms);
+    Assert.AreEqual(0, FLargeReportCalls, 'OnLargeReport must not fire when PageCount < Threshold');
+  finally
+    Ms.Free;
+    Rpt.Free;
+    DS.Free;
+  end;
+end;
+
+procedure TReportComponentTests.Test_LargeReport_ThresholdZeroDisablesCheck;
+var
+  DS: TClientDataSet;
+  Rpt: TVittixReport;
+  Ms: TMemoryStream;
+begin
+  Rpt := MakeReport(BuildMultiPageReportJSON(DS));
+  Ms := TMemoryStream.Create;
+  try
+    BindDataSetToReport(Rpt, DS);
+    Rpt.LargeReportThreshold := 0;
+    FLargeReportCalls := 0;
+    FLargeReportContinue := True;
+    Rpt.OnLargeReport := LargeReportHandler;
+
+    Rpt.ExportToVectorPDF(Ms);
+    Assert.AreEqual(0, FLargeReportCalls, 'Threshold 0 must disable OnLargeReport');
+    Assert.IsTrue(Ms.Size > 0);
+  finally
+    Ms.Free;
+    Rpt.Free;
+    DS.Free;
+  end;
+end;
+
+procedure TReportComponentTests.Test_LargeReport_Abort_AbortsExportEntryPoints;
+var
+  DS: TClientDataSet;
+  Rpt: TVittixReport;
+  TempDir, PdfFile, HtmlFile, XlsxFile, PrnPdfFile, CustomFile: string;
+  Dummy: TDummyLargeReportExporter;
+  DummyIntf: IReportExporter;
+begin
+  TempDir := TPath.Combine(TPath.GetTempPath, 'vittix_largereport_' + TGUID.NewGuid.ToString);
+  TDirectory.CreateDirectory(TempDir);
+  PdfFile := TPath.Combine(TempDir, 'out_vec.pdf');
+  HtmlFile := TPath.Combine(TempDir, 'out.html');
+  XlsxFile := TPath.Combine(TempDir, 'out.xlsx');
+  PrnPdfFile := TPath.Combine(TempDir, 'out_prn.pdf');
+  CustomFile := TPath.Combine(TempDir, 'out_custom.dat');
+
+  Rpt := MakeReport(BuildMultiPageReportJSON(DS));
+  try
+    BindDataSetToReport(Rpt, DS);
+    Rpt.LargeReportThreshold := 1;
+    FLargeReportCalls := 0;
+    FLargeReportContinue := False;
+    Rpt.OnLargeReport := LargeReportHandler;
+
+    Rpt.ExportToVectorPDF(PdfFile);
+    Assert.IsFalse(TFile.Exists(PdfFile), 'VectorPDF must not be written when aborted');
+
+    DS.First;
+    Rpt.ExportToHTML(HtmlFile);
+    Assert.IsFalse(TFile.Exists(HtmlFile), 'HTML must not be written when aborted');
+
+    DS.First;
+    Rpt.ExportToXLSX(XlsxFile);
+    Assert.IsFalse(TFile.Exists(XlsxFile), 'XLSX must not be written when aborted');
+
+    DS.First;
+    Rpt.ExportToPrinterPDF(PrnPdfFile);
+    Assert.IsFalse(TFile.Exists(PrnPdfFile), 'PrinterPDF must not be written when aborted');
+
+    DS.First;
+    Dummy := TDummyLargeReportExporter.Create;
+    DummyIntf := Dummy;
+    Rpt.ExportWith(DummyIntf, CustomFile);
+    Assert.IsFalse(Dummy.Called, 'ExportWith must not invoke exporter when aborted');
+
+    Assert.AreEqual(5, FLargeReportCalls, 'OnLargeReport should have fired for all 5 export calls');
+  finally
+    Rpt.Free;
+    DS.Free;
+    if TDirectory.Exists(TempDir) then
+      TDirectory.Delete(TempDir, True);
+  end;
+end;
+
+procedure TReportComponentTests.Test_LargeReport_Abort_ExecuteAndPrint;
+var
+  DS: TClientDataSet;
+  Rpt: TVittixReport;
+begin
+  Rpt := MakeReport(BuildMultiPageReportJSON(DS));
+  try
+    BindDataSetToReport(Rpt, DS);
+    Rpt.LargeReportThreshold := 1;
+    FLargeReportCalls := 0;
+    FLargeReportContinue := False;
+    Rpt.OnLargeReport := LargeReportHandler;
+
+    // If Execute did not abort, ShowModal would block in console test runner.
+    Rpt.Execute;
+    DS.First;
+    Rpt.Print;
+
+    Assert.AreEqual(2, FLargeReportCalls, 'OnLargeReport should fire in both Execute and Print');
+  finally
+    Rpt.Free;
+    DS.Free;
+  end;
+end;
+
+{ ===================== UserDataSet cursor protection (Issue 2) ============== }
+
+type
+  TTestScrollDataLink = class(TDataLink)
+  public
+    ScrollCalls: Integer;
+    DataSetChangedCalls: Integer;
+  protected
+    procedure DataSetScrolled(Distance: Integer); override;
+    procedure DataSetChanged; override;
+  end;
+
+procedure TTestScrollDataLink.DataSetScrolled(Distance: Integer);
+begin
+  inherited;
+  Inc(ScrollCalls);
+end;
+
+procedure TTestScrollDataLink.DataSetChanged;
+begin
+  inherited;
+  Inc(DataSetChangedCalls);
+end;
+
+procedure TReportComponentTests.RaiseOnBeforeObjectHandler(Sender: TObject;
+  AEngine: TObject; AObject: TReportObject; const Context: TExpressionContext;
+  var ACanPrint: Boolean);
+begin
+  raise Exception.Create('Simulated failure mid-traversal');
+end;
+
+procedure TReportComponentTests.Test_UserDataSet_DataSet_RestoresCursorAfterExport;
+var
+  DS: TClientDataSet;
+  UDS: TVittixUserDataSet;
+  Rpt: TVittixReport;
+  Ms: TMemoryStream;
+  JSON: string;
+begin
+  JSON := BuildMultiPageReportJSON(DS, 10);
+  DS.Locate('ID', 5, []);
+  Assert.AreEqual(5, DS.FieldByName('ID').AsInteger, 'Precondition: cursor at ID=5');
+
+  Rpt := TVittixReport.Create(nil);
+  UDS := TVittixUserDataSet.Create(nil);
+  Ms := TMemoryStream.Create;
+  try
+    UDS.Name := 'udsMaster';
+    UDS.DataSet := DS;
+    Rpt.ReportJSON := JSON;
+    Rpt.RegisterUserDataSet(UDS);
+
+    Rpt.ExportToVectorPDF(Ms);
+
+    Assert.IsFalse(DS.Eof, 'Cursor must not be left at Eof');
+    Assert.AreEqual(5, DS.FieldByName('ID').AsInteger,
+      'Cursor position must be restored to ID=5 after export');
+    Assert.IsFalse(DS.ControlsDisabled, 'ControlsDisabled must be False after export');
+  finally
+    Ms.Free;
+    UDS.Free;
+    Rpt.Free;
+    DS.Free;
+  end;
+end;
+
+procedure TReportComponentTests.Test_UserDataSet_DataSet_ControlsDisabledBalancedOnSuccessAndException;
+var
+  DS: TClientDataSet;
+  UDS: TVittixUserDataSet;
+  Rpt: TVittixReport;
+  Ms: TMemoryStream;
+  JSON: string;
+  Raised: Boolean;
+begin
+  JSON := BuildMultiPageReportJSON(DS, 10);
+  DS.Locate('ID', 4, []);
+
+  Rpt := TVittixReport.Create(nil);
+  UDS := TVittixUserDataSet.Create(nil);
+  Ms := TMemoryStream.Create;
+  try
+    UDS.Name := 'udsMaster';
+    UDS.DataSet := DS;
+    Rpt.ReportJSON := JSON;
+    Rpt.RegisterUserDataSet(UDS);
+
+    // 1. Success path
+    Rpt.ExportToVectorPDF(Ms);
+    Assert.IsFalse(DS.ControlsDisabled, 'ControlsDisabled must be balanced after success');
+    Assert.AreEqual(4, DS.FieldByName('ID').AsInteger);
+
+    // 2. Exception path
+    Rpt.OnBeforeObject := RaiseOnBeforeObjectHandler;
+    Raised := False;
+    try
+      Rpt.ExportToVectorPDF(Ms);
+    except
+      on E: Exception do
+        Raised := Pos('Simulated failure', E.Message) > 0;
+    end;
+    Assert.IsTrue(Raised, 'Expected simulated exception');
+    Assert.IsFalse(DS.ControlsDisabled, 'ControlsDisabled must be balanced after exception');
+    Assert.AreEqual(4, DS.FieldByName('ID').AsInteger,
+      'Cursor position must be restored even after exception');
+  finally
+    Ms.Free;
+    UDS.Free;
+    Rpt.Free;
+    DS.Free;
+  end;
+end;
+
+procedure TReportComponentTests.Test_UserDataSet_DataSet_SuppressesDataLinkScrollEvents;
+var
+  DS: TClientDataSet;
+  Src: TDataSource;
+  Link: TTestScrollDataLink;
+  UDS: TVittixUserDataSet;
+  Rpt: TVittixReport;
+  Ms: TMemoryStream;
+  JSON: string;
+begin
+  JSON := BuildMultiPageReportJSON(DS, 10);
+  DS.Locate('ID', 3, []);
+
+  Src := TDataSource.Create(nil);
+  Link := TTestScrollDataLink.Create;
+  Rpt := TVittixReport.Create(nil);
+  UDS := TVittixUserDataSet.Create(nil);
+  Ms := TMemoryStream.Create;
+  try
+    Src.DataSet := DS;
+    Link.DataSource := Src;
+    Link.ScrollCalls := 0;
+
+    UDS.Name := 'udsMaster';
+    UDS.DataSet := DS;
+    Rpt.ReportJSON := JSON;
+    Rpt.RegisterUserDataSet(UDS);
+
+    Rpt.ExportToVectorPDF(Ms);
+
+    Assert.AreEqual(0, Link.ScrollCalls,
+      'DataLink must not receive scroll events while UserDataSet traverses wrapped DataSet');
+    Assert.AreEqual(3, DS.FieldByName('ID').AsInteger);
+  finally
+    Ms.Free;
+    UDS.Free;
+    Rpt.Free;
+    Link.Free;
+    Src.Free;
+    DS.Free;
+  end;
+end;
+
+{ ===================== Named-dataset lookup (Issue 3) ===================== }
+
+procedure TReportComponentTests.Test_NamedDataSets_CaseInsensitive_MasterAndDetailBands;
+var
+  CustDS, OrdDS: TClientDataSet;
+  CustUDS, OrdUDS: TVittixUserDataSet;
+  Rpt: TVittixReport;
+  Model: TReportModel;
+  MasterBand, DetailBand: TReportBand;
+  MasterTxt, DetailTxt: TReportTextObject;
+  Engine: TReportEngine;
+  Doc: TReportExportDocument;
+  FoundCust, FoundOrder: Boolean;
+  PIdx, CIdx: Integer;
+  ResolvedDS: TDataSet;
+  Cmd: TReportExportCommand;
+begin
+  CustDS := TClientDataSet.Create(nil);
+  OrdDS := TClientDataSet.Create(nil);
+  CustUDS := TVittixUserDataSet.Create(nil);
+  OrdUDS := TVittixUserDataSet.Create(nil);
+  Rpt := TVittixReport.Create(nil);
+  Model := TReportModel.Create;
+  Doc := TReportExportDocument.Create;
+  try
+    CustDS.FieldDefs.Add('CustName', ftString, 20);
+    CustDS.CreateDataSet;
+    CustDS.AppendRecord(['CustA']);
+    CustDS.First;
+
+    OrdDS.FieldDefs.Add('OrderNo', ftString, 20);
+    OrdDS.CreateDataSet;
+    OrdDS.AppendRecord(['ORD-99']);
+    OrdDS.First;
+
+    CustUDS.Name := 'Customers';
+    CustUDS.DataSet := CustDS;
+    OrdUDS.Name := 'Orders';
+    OrdUDS.DataSet := OrdDS;
+
+    Rpt.RegisterUserDataSet(CustUDS);
+    Rpt.RegisterUserDataSet(OrdUDS);
+
+    MasterBand := TReportBand.Create;
+    MasterBand.BandType := btMasterData;
+    MasterBand.DataSetName := 'customers'; // mixed/lower case
+    MasterBand.Height := 25;
+    MasterTxt := TReportTextObject.Create;
+    MasterTxt.Expression := '[CustName]';
+    MasterTxt.Bounds := Rect(4, 4, 120, 20);
+    MasterBand.Children.Add(MasterTxt);
+    Model.Objects.Add(MasterBand);
+
+    DetailBand := TReportBand.Create;
+    DetailBand.BandType := btDetail;
+    DetailBand.DataSetName := 'oRdErS'; // mixed case
+    DetailBand.Height := 25;
+    DetailTxt := TReportTextObject.Create;
+    DetailTxt.Expression := '[OrderNo]';
+    DetailTxt.Bounds := Rect(10, 4, 150, 20);
+    DetailBand.Children.Add(DetailTxt);
+    Model.Objects.Add(DetailBand);
+
+    Rpt.ReportJSON := TReportSerializer.SaveToJSON(Model);
+
+    TReportTraversalDiagnostics.Reset;
+    Engine := Rpt.CreateEngine(Model);
+    try
+      Engine.ExportDocument := Doc;
+      Engine.Prepare;
+    finally
+      Engine.DetachDataSet;
+      Engine.Free;
+    end;
+
+    // Also verify Engine.NamedDataSets (TDataSet path) is case-insensitive
+    Engine := TReportEngine.Create(Model, CustDS, nil);
+    try
+      Engine.RegisterDataSet('Orders', OrdDS);
+      Assert.IsTrue(Engine.NamedDataSets.TryGetValue('oRdErS', ResolvedDS),
+        'NamedDataSets must match "oRdErS" -> "Orders"');
+      Assert.AreSame(OrdDS, ResolvedDS);
+    finally
+      Engine.Free;
+    end;
+
+    FoundCust := False;
+    FoundOrder := False;
+    for PIdx := 0 to Doc.Pages.Count - 1 do
+      for CIdx := 0 to Doc.Pages[PIdx].Commands.Count - 1 do
+      begin
+        Cmd := Doc.Pages[PIdx].Commands[CIdx];
+        if Cmd is TReportExportTextCommand then
+        begin
+          if Pos('CustA', TReportExportTextCommand(Cmd).Text) > 0 then
+            FoundCust := True;
+          if Pos('ORD-99', TReportExportTextCommand(Cmd).Text) > 0 then
+            FoundOrder := True;
+        end;
+      end;
+
+    Assert.IsTrue(FoundCust, 'Master band must render CustA');
+    Assert.IsTrue(FoundOrder, 'Detail band with DataSetName="oRdErS" must resolve Orders dataset');
+    Assert.AreEqual(0, TReportTraversalDiagnostics.Snapshot.BandDataSetNameFallbacks,
+      'Matched mixed-case DataSetName must not count as a fallback');
+  finally
+    Doc.Free;
+    Model.Free;
+    Rpt.Free;
+    OrdUDS.Free;
+    CustUDS.Free;
+    OrdDS.Free;
+    CustDS.Free;
+  end;
+end;
+
+procedure TReportComponentTests.Test_NamedDataSets_FallbackCounter_IncrementsOnlyOnGenuineMiss;
+var
+  CustDS, OrdDS: TClientDataSet;
+  Model: TReportModel;
+  MasterBand, DetailBand: TReportBand;
+  DetailTxt: TReportTextObject;
+  Engine: TReportEngine;
+begin
+  CustDS := TClientDataSet.Create(nil);
+  OrdDS := TClientDataSet.Create(nil);
+  Model := TReportModel.Create;
+  try
+    CustDS.FieldDefs.Add('CustName', ftString, 20);
+    CustDS.CreateDataSet;
+    CustDS.AppendRecord(['CustA']);
+    CustDS.First;
+
+    OrdDS.FieldDefs.Add('OrderNo', ftString, 20);
+    OrdDS.CreateDataSet;
+    OrdDS.AppendRecord(['ORD-1']);
+    OrdDS.First;
+
+    MasterBand := TReportBand.Create;
+    MasterBand.BandType := btMasterData;
+    MasterBand.Height := 25;
+    Model.Objects.Add(MasterBand);
+
+    DetailBand := TReportBand.Create;
+    DetailBand.BandType := btDetail;
+    DetailBand.Height := 25;
+    DetailTxt := TReportTextObject.Create;
+    DetailTxt.Expression := '[CustName]';
+    DetailTxt.Bounds := Rect(10, 4, 150, 20);
+    DetailBand.Children.Add(DetailTxt);
+    Model.Objects.Add(DetailBand);
+
+    // 1. Empty DataSetName -> no fallback recorded
+    TReportTraversalDiagnostics.Reset;
+    DetailBand.DataSetName := '';
+    Engine := TReportEngine.Create(Model, CustDS, nil);
+    try
+      Engine.RegisterDataSet('Orders', OrdDS);
+      Engine.Prepare;
+    finally
+      Engine.Free;
+    end;
+    Assert.AreEqual(0, TReportTraversalDiagnostics.Snapshot.BandDataSetNameFallbacks,
+      'Empty DataSetName must not increment fallback counter');
+
+    // 2. Mixed-case hit -> no fallback recorded
+    TReportTraversalDiagnostics.Reset;
+    DetailBand.DataSetName := 'orders';
+    Engine := TReportEngine.Create(Model, CustDS, nil);
+    try
+      Engine.RegisterDataSet('Orders', OrdDS);
+      Engine.Prepare;
+    finally
+      Engine.Free;
+    end;
+    Assert.AreEqual(0, TReportTraversalDiagnostics.Snapshot.BandDataSetNameFallbacks,
+      'Case-insensitive hit must not increment fallback counter');
+
+    // 3. Genuine miss -> fallback counter increments
+    TReportTraversalDiagnostics.Reset;
+    DetailBand.DataSetName := 'MissingDataSet';
+    Engine := TReportEngine.Create(Model, CustDS, nil);
+    try
+      Engine.RegisterDataSet('Orders', OrdDS);
+      Engine.Prepare;
+    finally
+      Engine.Free;
+    end;
+    Assert.IsTrue(TReportTraversalDiagnostics.Snapshot.BandDataSetNameFallbacks > 0,
+      'Genuine DataSetName miss must increment fallback counter');
+  finally
+    Model.Free;
+    OrdDS.Free;
+    CustDS.Free;
+  end;
+end;
+
+{ ===================== Preview Fit Page (Issue 4) ===================== }
+
+procedure TReportComponentTests.Test_Preview_FitPage_MethodAddressIsNil_And_ComponentUsesDirectCall;
+var
+  Rpt: TVittixReport;
+  Model: TReportModel;
+  Engine: TReportEngine;
+  Renderer: TReportRenderer;
+  Frm: TForm;
+  Preview: TVittixReportPreview;
+  Src: string;
+  FirstPos, SecondPos: Integer;
+begin
+  Rpt := MakeReport(BuildTinyReportJSON);
+  Model := TReportSerializer.LoadFromJSON(BuildTinyReportJSON);
+  Renderer := TReportRenderer.Create;
+  Frm := TForm.Create(nil);
+  Preview := TVittixReportPreview.Create(Frm);
+  try
+    Engine := TVittixReportAccess(Rpt).CreateEngine(Model);
+    try
+      Renderer.Render(Engine, Model.PageSettings.PageWidth, Model.PageSettings.PageHeight);
+    finally
+      Engine.Free;
+    end;
+
+    Frm.Width := 500;
+    Frm.Height := 500;
+    Preview.Parent := Frm;
+    Preview.Align := alClient;
+    Preview.HandleNeeded;
+    Preview.LoadFromRenderer(Renderer);
+    Preview.ZoomPercent := 200;
+
+    // Prove why InvokePreviewAction(..., 'FitPage') was dead: FitPage is public, not published.
+    Assert.IsTrue(Preview.MethodAddress('FitPage') = nil,
+      'TVittixReportPreview.FitPage is public, so MethodAddress must return nil');
+
+    // Prove direct Preview.FitPage works and changes ZoomPercent.
+    Preview.FitPage;
+    Assert.IsTrue(Preview.ZoomPercent < 200,
+      'Direct Preview.FitPage must update ZoomPercent to fit the viewport');
+  finally
+    Frm.Free;
+    Renderer.Free;
+    Model.Free;
+    Rpt.Free;
+  end;
+
+  Src := TFile.ReadAllText(TPath.Combine(GetCurrentDir, 'source\Vittix.Report.Component.pas'));
+  Assert.AreEqual(0, Pos('InvokePreviewAction', Src),
+    'Component.pas must not retain dead InvokePreviewAction');
+  Assert.AreEqual(0, Pos('TPreviewAction', Src),
+    'Component.pas must not retain unused TPreviewAction');
+  Assert.IsTrue(Pos('Preview.FitPage;', Src) > 0,
+    'Component.pas must call Preview.FitPage directly');
+
+  FirstPos := Pos('BtnFitWidth.OnClick', Src);
+  Assert.IsTrue(FirstPos > 0, 'BtnFitWidth.OnClick assignment must exist');
+  SecondPos := Pos('BtnFitWidth.OnClick', Src, FirstPos + 1);
+  Assert.AreEqual(0, SecondPos,
+    'BtnFitWidth.OnClick must not be assigned twice in Execute');
+end;
+
+{ ===================== ExportToText event-only UDS (Issue 5) ============== }
+
+procedure TReportComponentTests.EventUdsFirst(Sender: TObject);
+begin
+  FEventUdsIndex := 0;
+end;
+
+procedure TReportComponentTests.EventUdsNext(Sender: TObject);
+begin
+  Inc(FEventUdsIndex);
+end;
+
+procedure TReportComponentTests.EventUdsEof(Sender: TObject; var AEof: Boolean);
+begin
+  AEof := FEventUdsIndex >= 2;
+end;
+
+procedure TReportComponentTests.EventUdsGetValue(Sender: TObject;
+  const AFieldName: string; var AValue: Variant);
+begin
+  if SameText(AFieldName, 'Label') then
+  begin
+    if FEventUdsIndex = 0 then
+      AValue := 'Alpha'
+    else
+      AValue := 'Beta';
+  end;
+end;
+
+procedure TReportComponentTests.Test_ExportToText_EventOnlyUserDataSet_RendersRows;
+var
+  UDS: TVittixUserDataSet;
+  Rpt: TVittixReport;
+  Model: TReportModel;
+  TitleBand, MasterBand: TReportBand;
+  TitleTxt, MasterTxt: TReportTextObject;
+  TempFile: string;
+  Content: string;
+  PdfStream: TMemoryStream;
+begin
+  UDS := TVittixUserDataSet.Create(nil);
+  Rpt := TVittixReport.Create(nil);
+  Model := TReportModel.Create;
+  PdfStream := TMemoryStream.Create;
+  TempFile := TPath.Combine(TPath.GetTempPath, 'vittix_text_uds_' + TGUID.NewGuid.ToString + '.txt');
+  try
+    UDS.Name := 'udsEvents';
+    UDS.OnFirst := EventUdsFirst;
+    UDS.OnNext := EventUdsNext;
+    UDS.OnEof := EventUdsEof;
+    UDS.OnGetValue := EventUdsGetValue;
+
+    TitleBand := TReportBand.Create;
+    TitleBand.BandType := btReportTitle;
+    TitleBand.Height := 25;
+    TitleTxt := TReportTextObject.Create;
+    TitleTxt.Text := 'Header';
+    TitleTxt.Bounds := Rect(4, 4, 120, 20);
+    TitleBand.Children.Add(TitleTxt);
+    Model.Objects.Add(TitleBand);
+
+    MasterBand := TReportBand.Create;
+    MasterBand.BandType := btMasterData;
+    MasterBand.Height := 25;
+    MasterTxt := TReportTextObject.Create;
+    MasterTxt.Expression := '[Label]';
+    MasterTxt.Bounds := Rect(4, 4, 120, 20);
+    MasterBand.Children.Add(MasterTxt);
+    Model.Objects.Add(MasterBand);
+
+    Rpt.ReportJSON := TReportSerializer.SaveToJSON(Model);
+    Rpt.RegisterUserDataSet(UDS);
+
+    // Same setup works in the engine path (e.g. ExportToVectorPDF / Execute)
+    Rpt.ExportToVectorPDF(PdfStream);
+    Assert.IsTrue(PdfStream.Size > 200, 'Engine path should render event-only UserDataSet');
+
+    // ExportToText bypasses CreateEngine -> produces empty master rows
+    Rpt.ExportToText(TempFile);
+    Content := TFile.ReadAllText(TempFile, TEncoding.UTF8);
+    Assert.IsTrue(Pos('Alpha', Content) > 0,
+      'ExportToText must render event-only UserDataSet row "Alpha" (got: "' + Trim(Content) + '")');
+  finally
+    if TFile.Exists(TempFile) then
+      TFile.Delete(TempFile);
+    PdfStream.Free;
+    Model.Free;
+    Rpt.Free;
+    UDS.Free;
+  end;
 end;
 
 initialization

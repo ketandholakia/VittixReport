@@ -11,16 +11,30 @@ uses
   Vcl.Graphics,
   Vittix.Report.Export.Commands;
 
+const
+  { Excel's hard worksheet limits (R-11). Files exceeding them open with a
+    "repair" prompt in Excel, so the exporter enforces them itself. }
+  XLSX_MAX_CELL_CHARS = 32767;
+  XLSX_MAX_ROWS       = 1048576;
+  XLSX_MAX_COLUMNS    = 16384;
+
 type
+  { Raised when the report cannot be represented within Excel's row/column
+    limits. (Over-long cell text is truncated instead of raising.) }
+  EXlsxLimitExceeded = class(Exception);
+
   TReportXLSXExporter = class
   public
     class procedure ExportToStream(APages: TObjectList<TReportExportPage>; AStream: TStream);
     class procedure ExportToFile(APages: TObjectList<TReportExportPage>; const AFileName: string);
+    { Raises EXlsxLimitExceeded when ARows/AColumns exceed Excel's limits. }
+    class procedure ValidateGridLimits(ARows, AColumns: Integer); static;
   end;
 
 implementation
 
 uses
+  System.Character,
   System.Math,
   System.StrUtils,
   System.Types,
@@ -52,15 +66,14 @@ type
 
 class procedure TReportXLSXExporter.ExportToFile(APages: TObjectList<TReportExportPage>;
   const AFileName: string);
-var
-  FS: TFileStream;
 begin
-  FS := TFileStream.Create(AFileName, fmCreate);
-  try
-    ExportToStream(APages, FS);
-  finally
-    FS.Free;
-  end;
+  // R-14: temp file + swap, so a failed export never truncates/leaves a
+  // partial target.
+  TReportExportFileWriter.WriteAtomic(AFileName,
+    procedure(AStream: TStream)
+    begin
+      ExportToStream(APages, AStream);
+    end);
 end;
 
 // ---------------------------------------------------------------------------
@@ -103,9 +116,73 @@ begin
     [GetRValue(AColor), GetGValue(AColor), GetBValue(AColor)]);
 end;
 
+// XML 1.0 permits #x9 (tab), #xA (LF), #xD (CR) and #x20..#xD7FF plus
+// #xE000..#xFFFD. Everything below #32 except tab/LF/CR is invalid, as are
+// UTF-16 surrogate halves (invalid unless they form a valid pair - the pair
+// case is handled by SanitizeXmlText) and #xFFFE/#xFFFF. Characters above
+// #xFFFF cannot occur in a Char.
+function IsInvalidXmlChar(const C: Char): Boolean;
+begin
+  Result := ((C < #32) and (C <> #9) and (C <> #10) and (C <> #13)) or
+    ((C >= #$D800) and (C <= #$DFFF)) or
+    (C >= #$FFFE);
+end;
+
+{ Strips characters that are invalid in XML 1.0 from text destined for a
+  worksheet cell (or attribute). Data pasted from Word or sourced from binary
+  fields routinely carries control characters such as #0, #1, #11 or #12;
+  writing them raw produces sheet XML Excel refuses to open without a repair
+  pass. Returns the input unchanged on the (overwhelmingly common) clean fast
+  path. Tab, LF, CR and valid surrogate pairs are preserved. }
+function SanitizeXmlText(const S: string): string;
+var
+  I: Integer;
+  HasInvalid: Boolean;
+  SB: TStringBuilder;
+begin
+  Result := S;
+  HasInvalid := False;
+  for I := 1 to Length(S) do
+    if IsInvalidXmlChar(S[I]) then
+    begin
+      HasInvalid := True;
+      Break;
+    end;
+  if not HasInvalid then
+    Exit;
+
+  SB := TStringBuilder.Create(Length(S));
+  try
+    I := 1;
+    while I <= Length(S) do
+    begin
+      // A high surrogate followed by a low surrogate is a valid character
+      // even though each half alone falls inside the invalid range.
+      if (I < Length(S)) and
+         (S[I] >= #$D800) and (S[I] <= #$DBFF) and
+         (S[I + 1] >= #$DC00) and (S[I + 1] <= #$DFFF) then
+      begin
+        SB.Append(S, I, 2);
+        Inc(I, 2);
+        Continue;
+      end;
+      if not IsInvalidXmlChar(S[I]) then
+        SB.Append(S[I]);
+      Inc(I);
+    end;
+    Result := SB.ToString;
+  finally
+    SB.Free;
+  end;
+end;
+
 function EscapeXMLAttr(const S: string): string;
 begin
-  Result := StringReplace(S, '&', '&amp;', [rfReplaceAll]);
+  // Sanitize first so an invalid control character can never reach the
+  // attribute value either (attribute text is subject to the same XML 1.0
+  // character rules as element text).
+  Result := SanitizeXmlText(S);
+  Result := StringReplace(Result, '&', '&amp;', [rfReplaceAll]);
   Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
   Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
   Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
@@ -241,6 +318,65 @@ begin
     AMerged[High(AMerged)].FontColor := clBlack;
   end;
 end;
+class procedure TReportXLSXExporter.ValidateGridLimits(ARows, AColumns: Integer);
+begin
+  if ARows > XLSX_MAX_ROWS then
+    raise EXlsxLimitExceeded.CreateFmt(
+      'XLSX export needs %d rows; Excel supports at most %d per sheet.',
+      [ARows, XLSX_MAX_ROWS]);
+  if AColumns > XLSX_MAX_COLUMNS then
+    raise EXlsxLimitExceeded.CreateFmt(
+      'XLSX export needs %d columns; Excel supports at most %d per sheet.',
+      [AColumns, XLSX_MAX_COLUMNS]);
+end;
+
+// Truncates text to Excel's per-cell limit without splitting a surrogate pair.
+function ClampCellText(const S: string): string;
+var
+  Cut: Integer;
+begin
+  if Length(S) <= XLSX_MAX_CELL_CHARS then
+    Exit(S);
+  Cut := XLSX_MAX_CELL_CHARS;
+  if S[Cut].IsHighSurrogate then
+    Dec(Cut);
+  Result := Copy(S, 1, Cut);
+end;
+
+// The cell limit applies to the whole rich-text cell: clamp cumulatively.
+// A line-break run later becomes one literal LF, so it counts as one char.
+function ClampRuns(const ARuns: TArray<TReportExportTextRun>):
+  TArray<TReportExportTextRun>;
+var
+  Remaining, RunLen, Cut, I: Integer;
+  Run: TReportExportTextRun;
+begin
+  Result := nil;
+  Remaining := XLSX_MAX_CELL_CHARS;
+  for I := 0 to High(ARuns) do
+  begin
+    Run := ARuns[I];
+    if Run.IsBreak then
+      RunLen := 1
+    else
+      RunLen := Length(Run.Text);
+    if RunLen > Remaining then
+    begin
+      if (not Run.IsBreak) and (Remaining > 0) then
+      begin
+        Cut := Remaining;
+        if Run.Text[Cut].IsHighSurrogate then
+          Dec(Cut);
+        Run.Text := Copy(Run.Text, 1, Cut);
+        Result := Result + [Run];
+      end;
+      Break;
+    end;
+    Dec(Remaining, RunLen);
+    Result := Result + [Run];
+  end;
+end;
+
 class procedure TReportXLSXExporter.ExportToStream(APages: TObjectList<TReportExportPage>;
   AStream: TStream);
 var
@@ -283,8 +419,6 @@ var
   ColumnPositions: TList<Integer>;
   FillOrder, BorderOrder: TList<Integer>;  // deterministic creation order
   XfOrder: TList<string>;
-const
-  CApos = '&apos;';
 begin
   AllCells := TList<TXLSXCell>.Create;
   ColWidths := TDictionary<Integer, Integer>.Create;
@@ -309,8 +443,9 @@ begin
           TextCmd := TReportExportTextCommand(Cmd);
           if Trim(TextCmd.Text) <> '' then
           begin
-            Cell.Text := TextCmd.Text;
-            Cell.Runs := Copy(TextCmd.Runs, 0, Length(TextCmd.Runs));
+            // R-11: Excel rejects cells over 32,767 characters.
+            Cell.Text := ClampCellText(TextCmd.Text);
+            Cell.Runs := ClampRuns(TextCmd.Runs);
             Cell.HasRuns := Length(TextCmd.Runs) > 0;
             Cell.X := TextCmd.Bounds.Left;
             Cell.Y := TextCmd.Bounds.Top + (PageIdx * 2000); // offset pages vertically
@@ -374,7 +509,12 @@ begin
           Break;
         end;
       if ColumnIndex < 0 then
+      begin
         ColumnPositions.Add(AllCells[I].X);
+        // R-11: fail early, before the O(cells x columns) mapping and the
+        // sheet assembly below do any more work on an unrepresentable grid.
+        TReportXLSXExporter.ValidateGridLimits(0, ColumnPositions.Count);
+      end;
     end;
     ColumnPositions.Sort;
 
@@ -391,6 +531,7 @@ begin
         Inc(RowCounter);
         LastY := Cell.Y;
       end;
+      TReportXLSXExporter.ValidateGridLimits(RowCounter, ColumnPositions.Count);
       Cell.Row := RowCounter;
       Cell.Col := 0;
       for ColumnIndex := 0 to ColumnPositions.Count - 1 do
@@ -620,13 +761,9 @@ begin
           SheetXml := SheetXml + '<row r="' + IntToStr(CurrentRow) + '">';
         end;
 
-        // Escape XML chars
-        EscapedText := Cell.Text;
-        EscapedText := StringReplace(EscapedText, '&', '&amp;', [rfReplaceAll]);
-        EscapedText := StringReplace(EscapedText, '<', '&lt;', [rfReplaceAll]);
-        EscapedText := StringReplace(EscapedText, '>', '&gt;', [rfReplaceAll]);
-        EscapedText := StringReplace(EscapedText, '"', '&quot;', [rfReplaceAll]);
-        EscapedText := StringReplace(EscapedText, #39, CApos, [rfReplaceAll]);
+        // Escape XML chars (EscapeXMLAttr also strips XML-invalid control
+        // characters so the sheet stays parseable; R-10)
+        EscapedText := EscapeXMLAttr(Cell.Text);
 
         // Resolved cellXf: font-only ids 0..2 match the historical mapping;
         // fill/border variants were appended in the style resolution pass.
@@ -681,12 +818,10 @@ begin
 
             SheetXml := SheetXml + '</rPr>';
 
-            var RunText := Run.Text;
-            RunText := StringReplace(RunText, '&', '&amp;', [rfReplaceAll]);
-            RunText := StringReplace(RunText, '<', '&lt;', [rfReplaceAll]);
-            RunText := StringReplace(RunText, '>', '&gt;', [rfReplaceAll]);
-            RunText := StringReplace(RunText, '"', '&quot;', [rfReplaceAll]);
-            RunText := StringReplace(RunText, #39, CApos, [rfReplaceAll]);
+            // Shared escape (also strips XML-invalid control characters).
+            // NeedsPreserveWhitespace below must test the *unsanitized* run
+            // text so run-level whitespace intent is unchanged.
+            var RunText := EscapeXMLAttr(Run.Text);
 
             if NeedsPreserveWhitespace(Run.Text) then
               SheetXml := SheetXml + Format('<t xml:space="preserve">%s</t></r>', [RunText])

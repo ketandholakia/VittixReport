@@ -1,8 +1,27 @@
 # VittixReport Codex Instructions
 
-## ⛔ V1.0 FEATURE FREEZE (active since 2026-09-28)
+## ✅ POST-1.0 STATUS (v1.0.0 tagged 2026-10-25)
 
-The freeze baseline is tagged `v1.0-freeze-start`. Until `v1.0.0` is tagged, ONLY these changes are allowed:
+`v1.0.0` is tagged (commit `a31dc19`), so the v1.0 feature freeze below is **lifted**
+and the Wave 5 backlog is no longer blocked by the freeze. The project is now in
+maintenance mode toward v1.0.1 (see `release/v1.0.1-preparation`):
+
+- Bug fixes (`[fix]`), tests (`[test]`) and documentation (`[chore]`) remain the default
+  and preferred work; keep the red → green → full-gate workflow.
+- Parked Wave 5 / §12 items may be started, but each needs its own analysis-first pass
+  and owner approval before implementation. Large refactors still require asking first.
+- Changes that add or alter public API (e.g. R-15, R-16 in `DEVELOPMENT_PLAN.md` §7)
+  need explicit owner sign-off and docs.
+- `[feature]` and `[refactor]` commit prefixes are permitted again, but only for
+  owner-approved items.
+- Owner checks still pending (not gated by the tag): scaled-display (125%/150%)
+  re-probe, clean-machine package/install pass, Firebird recovery/access checks.
+
+The section below is kept as the historical record of the freeze rules.
+
+## ⛔ (HISTORICAL — LIFTED 2026-10-25) V1.0 FEATURE FREEZE (was active 2026-09-28 → v1.0.0)
+
+The freeze baseline is tagged `v1.0-freeze-start`. Until `v1.0.0` was tagged, ONLY these changes were allowed:
 
 - `[fix]` Bug fixes (P0/P1 from the prioritized issue list in `VittixReport_FullCodeAnalysis.md` §5, or bugs found during soak)
 - `[test]` Tests, golden files, failing-test reproductions
@@ -32,7 +51,8 @@ development planning:
 
 - §5 (Issues by Severity) is the working bug queue for `[fix]` work.
 - §12 (Refactoring Plan) is where parked ideas and deferred plan work live.
-  Do not start parked work until v1.0.0 ships.
+  Parked work was blocked until v1.0.0 shipped (done 2026-10-25); it may now be
+  started item by item with owner approval.
 
 `DEVELOPMENT_PLAN.md` (repository root) is the execution schedule derived from the
 report: work items (DP-xx) with fix approach, test plan, and completion status,

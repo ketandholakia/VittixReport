@@ -158,6 +158,24 @@ begin
   Result := StringReplace(Result, '''', '&#39;', [rfReplaceAll]);
 end;
 
+function CssStringEscape(const S: string): string;
+{
+  Escapes S for use inside a single-quoted CSS string (R-13). The HTML
+  attribute escape alone is not enough: the browser decodes &#39; back to a
+  raw quote before the CSS parser runs, which would close the string. Quote,
+  backslash and control characters are emitted as CSS hex escapes instead.
+}
+var
+  C: Char;
+begin
+  Result := '';
+  for C in S do
+    if (C = '''') or (C = '"') or (C = '\') or (Ord(C) < $20) then
+      Result := Result + '\' + IntToHex(Ord(C), 2) + ' '
+    else
+      Result := Result + C;
+end;
+
 function EscapeHTMLText(const S: string): string;
 begin
   Result := TNetEncoding.HTML.Encode(S);
@@ -166,15 +184,14 @@ begin
 end;
 
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; const AFileName: string);
-var
-  Fs: TFileStream;
 begin
-  Fs := TFileStream.Create(AFileName, fmCreate);
-  try
-    ExportDocument(ADocument, Fs);
-  finally
-    Fs.Free;
-  end;
+  // R-14: temp file + swap, so a failed export never truncates/leaves a
+  // partial target.
+  TReportExportFileWriter.WriteAtomic(AFileName,
+    procedure(AStream: TStream)
+    begin
+      ExportDocument(ADocument, AStream);
+    end);
 end;
 
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; AStream: TStream);
@@ -280,7 +297,7 @@ begin
                 Writer.Write(Format('<div class="vrt-text%s" style="left:%dpx; top:%dpx; width:%dpx; height:%dpx;%s ',
                   [IfThen(TextCmd.WordWrap, ' wrap', ''), TextCmd.Bounds.Left, TextCmd.Bounds.Top, TextCmd.Bounds.Width, TextCmd.Bounds.Height, FlexRowStr]));
                 Writer.Write(Format('font-family:''%s'',sans-serif; font-size:%dpt; color:%s; text-align:%s; font-style:%s; font-weight:%s; text-decoration:%s;">',
-                  [EscapeHTMLAttr(TextCmd.FontName), TextCmd.FontSize, ColorToHTML(TextCmd.FontColor), AlignStr, FontStyleStr, FontWeightStr, FontDecorationStr]));
+                  [EscapeHTMLAttr(CssStringEscape(TextCmd.FontName)), TextCmd.FontSize, ColorToHTML(TextCmd.FontColor), AlignStr, FontStyleStr, FontWeightStr, FontDecorationStr]));
 
                 if Length(TextCmd.Runs) > 0 then
                 begin
@@ -300,7 +317,7 @@ begin
                     var RunFontColor := Run.FontColor;
                     if RunFontColor = clNone then RunFontColor := TextCmd.FontColor;
 
-                    var SpanStyle := 'font-family:''' + EscapeHTMLAttr(RunFontName) + ''',sans-serif; ';
+                    var SpanStyle := 'font-family:''' + EscapeHTMLAttr(CssStringEscape(RunFontName)) + ''',sans-serif; ';
                     SpanStyle := SpanStyle + 'font-size:' + IntToStr(RunFontSize) + 'pt; ';
                     SpanStyle := SpanStyle + 'color:' + ColorToHTML(RunFontColor) + '; ';
 

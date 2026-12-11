@@ -10,6 +10,15 @@
 > active v1.0 freeze as `[fix]` (bug: the report does not render what the designer
 > says), `[test]`, or `[chore]` — no features, no unattached refactors.
 
+> **Release status (updated 2026-12-10):** `v1.0.0` was tagged 2026-10-25 (commit
+> `a31dc19`). Waves 0–4 are complete and the feature freeze is lifted; Wave 5 (§7) is
+> no longer blocked by the tag, but each item still needs an analysis-first pass and
+> owner approval. Remaining owner-owned checks: scaled-display (125%/150%) DPI
+> re-probe, clean-machine package/install pass, Firebird recovery/access checks, and
+> a manual run of the "Runtime Event Callback Demo" menu item. R-06–R-09 were merged
+> to `main` via PR #5 (`post-v1.0/r06-r09`), and `main` also already contains
+> `release/v1.0.1-preparation` (PR #7: installer hardening); no `v1.0.1` tag yet.
+
 ---
 
 ## Focused consolidation scope approval (2026-10-19)
@@ -322,6 +331,8 @@ coverage.
 **R-06–R-09 release chronology:** rows 6–9 were completed AFTER the `v1.0.0`
 release (tagged at `a31dc19`) and are candidates for the next
 maintenance/development release — they are not part of the published tag.
+**Update 2026-12-11:** they have since been merged to `main` (PR #5), so they ship
+with the next release; the branch note below is historical.
 The commit SHAs cited in those rows are from the pre-reconciliation
 development line; the replay onto the released `main` lives on branch
 `post-v1.0/r06-r09`, where the R-06 fix was re-expressed for the released
@@ -340,7 +351,7 @@ this automated run.
 3. Full manual pass of `TESTING.md` on a clean machine (not just the dev box).
 4. Soak: run the 41-report strict suite + the designer interactively for 1–2 weeks of normal use; watch for new P0/P1 → they enter Wave 1 as new findings. — **STARTED 2026-10-02 (see soak log).** Automated half: full-gate re-runs on existing tooling (`tools\ci_gate.ps1`) at checkpoints; interactive half = owner's normal designer use (owner-confirmed only — never assumed). — **Interactive half DONE — owner-confirmed 2026-10-18:** the designer was exercised interactively on a fresh Windows 10 Pro 32-bit VM (22H2, build 19045.3757) and worked; no new P0/P1 reported from the interactive soak. The full gate also passed **on the VM after local VM-only edits to `tools\ci_gate.ps1` and the font test** — recorded with that caveat (modified local tooling; not a pristine-gate run and not a repo checkpoint). The dev-machine fresh-clone gate at `d32f8d9` (2026-10-18 12:34, 774/774) and the committed-HEAD gate at `1ca3875` (2026-10-18 13:14, 777/777) remain the pristine-tooling references and are kept distinct in the soak log below.
 5. `VittixReport_FullCodeAnalysis.md` §5: mark every closed finding; move anything still open to Wave 5 with a reason.
-6. Tag `v1.0.0`. Then (and only then) unpark Wave 5.
+6. Tag `v1.0.0`. Then (and only then) unpark Wave 5. — **DONE 2026-10-25:** `v1.0.0` tagged at `a31dc19`; Wave 5 unparked (item-by-item, owner-approved). Steps 3 (clean-machine pass) remains owner-owned and unconfirmed.
 
 **Soak log** — start 2026-10-02; checkpoints use `tools\ci_gate.ps1 -IncludePackages` only (no parallel tooling). The interactive portion must not be marked performed until the owner confirms it.
 
@@ -366,7 +377,7 @@ this automated run.
 
 ---
 
-## 7. Wave 5 — Post-v1.0 backlog (⏸ parked, do not start before the tag)
+## 7. Wave 5 — Post-v1.0 backlog (unblocked by the `v1.0.0` tag on 2026-10-25; each item needs an analysis-first pass + owner approval)
 
 From report §12 long-term + unscheduled Lows (each needs its own analysis-first pass):
 
@@ -381,6 +392,30 @@ From report §12 long-term + unscheduled Lows (each needs its own analysis-first
 - **Designer UX:** single INI session (fewer open/write cycles), `%APPDATA%` hive, icon-index robustness, high-DPI designer pass if OQ-1 shows impact.
 - **Designer test harness:** DUnitX coverage for `TCommandManager` + designer command classes (insurance for the undo contract) — could be pulled into Wave 1 if DP-08 lands without it.
 - **Low items not scheduled above:** renderer print stretch mode decision, single-line text ellipsis/clip (`Objects.pas:847-849`), subreport per-draw reparse when `Hooks = nil` (`Objects.pas:1816-1821`), image copy duplication + HALFTONE stretching, `W1050` `CharInSet` cleanup (`Objects.pas:1081`), unused-variable hint sweep (`ScriptHost.Adapter` `Cmd_*` templates), `PropertyBridge` enum/-1 guard.
+
+**2026-11-24 external review intake** (findings re-verified against the working tree; details in report §5, "2026-11-24 external static review"):
+
+- **R-10 `[fix]` — XLSX invalid XML characters (P1, ✅ done 2026-11-24):** `EscapeXMLAttr` (`source/Vittix.Report.Export.XLSX.pas:106-113`) handles only `& < > " '`; control characters invalid in XML 1.0 (#0-#8, #11, #12, #14-#31) and lone surrogates reached cell text as-is → Excel prompts to repair the file. Fixed red→green (`9ae752c` test / `564fc2d` fix): `SanitizeXmlText` (fast-path no-op on clean text; keeps tab/LF/CR and valid surrogate pairs) folded into `EscapeXMLAttr` and applied at every cell write site; the two duplicated inline escape blocks now call the shared function. Gate 973 found / 946 passed / 0 leaked at both checkpoints (pre-existing Firebird + PDFSave env failures identical).
+- **R-11 `[fix]` — XLSX Excel limit guards (P2, ✅ done; red `20b9b9c`):** no 32,767-char cell limit, no 1,048,576-row / 16,384-col guards; oversized data produced repair-prompting files. Decision: **clamp text, fail loudly on grid size.** Cell text (plain, and rich text clamped cumulatively across runs, line breaks counting as one char) is truncated to 32,767 chars without splitting a surrogate pair; more than 1,048,576 rows or 16,384 columns raises the new `EXlsxLimitExceeded` (checked early, before the O(cells×columns) mapping and sheet assembly). Public additions: `EXlsxLimitExceeded`, `XLSX_MAX_*` constants, `TReportXLSXExporter.ValidateGridLimits`. Tests: over-limit text (plain/rich), at-limit pin, 16,385-column raise, boundary test of `ValidateGridLimits` (the 1,048,577-row case is covered at the validator level only — building a million-command document in a unit test is impractical), surrogate-pair truncation. Gate: 975 passed / 0 leaked (remaining failures = environment-gated Firebird + PDFSave), strict 41/41, GDI Δ8 / USER Δ0, packages/designer/demo build. Note: truncation is silent (no diagnostic); surfacing it belongs with R-16.
+- **R-12 `[refactor]` — XLSX sheet assembly O(n²) (✅ closed 2026-12-10 — not reproduced, no refactor made):** the review flagged `SheetXml := SheetXml + ...` per cell as quadratic. Measured on the current code: 60,000 cells export in ~174 ms and 600,000 cells in ~1,664 ms — 10× the cells took ~9.6× the time, i.e. linear in practice (Delphi's in-place string growth makes the repeated append cheap). A `TStringBuilder` rewrite would risk byte-level output changes for no measurable gain, so none was made. Added instead (`[test]`): a byte-identical characterization of `sheet1.xml` + `styles.xml` (MD5 pins over a mixed doc: bold/italic, rich runs with a line break, numeric/identifier/whitespace text, fill + border, two pages) so any future change to the assembly provably changes no bytes, and a scale guard (60,000 cells must export in < 5 s). Reopen only if a real workload shows the cost; at the 1,048,576-row Excel ceiling the sheet string would be on the order of hundreds of MB regardless of the append strategy.
+- **R-13 `[fix]` — HTML CSS-value escaping (P2, ✅ done; red `94f3956` / fix `adc1132`):** entity-decoded `'` still terminates the `font-family:'...'` CSS string (`Export.HTML.pas:282-283, 303`); CSS-escape (`\27`) before attribute-encoding.
+- **R-14 `[fix]` — atomic HTML/XLSX/text exports (P2, ✅ done; red `32952c1`):** non-PDF file exports wrote in place with `fmCreate`; a mid-export failure left a truncated/partial target. Fixed with a shared `TReportExportFileWriter.WriteAtomic` (`Export.Commands.pas`: hidden sibling temp file, `ReplaceFile`/move on success, temp deleted on any exception) used by HTML `ExportDocument(file)`, XLSX `ExportToFile` and text `ExportToFile`. `ExportDocumentAtomic` was not reused as-is because it is PDF-specific (PDF validation, test hooks). Tests: two red→green failure-path tests + a success-path pin (HTML fixture; XLSX/text share the helper but have no dedicated failure test yet). Gate: 969 passed / 0 leaked (remaining failures = the environment-gated Firebird + PDFSave set), strict 41/41, GDI Δ8 / USER Δ0, packages/designer/demo build.
+- **R-15 `[API decision]` — image path policy (P2):** `ResolveImageSource` loads any dataset-supplied path (UNC included). Optional `ImageRootPath`/`OnResolveImagePath` on the component; refuse UNC unless the host opts in. Adds public API → needs owner sign-off + docs.
+- **R-16 `[API decision]` — expose swallow diagnostics (P2):** the R-09 counters are engine/test-only; add `OnDiagnostic` (or a diagnostics list) + optional StrictErrors mode on `TVittixReport`, legacy default unchanged. Adds public API → needs owner sign-off + docs.
+- **R-17 `[chore]` — deprecated MAPI exporter still compiled (✅ done):** resolved by keeping the class compiled and marking it with Delphi's `deprecated` directive (message points at `TReportVectorPDFExporter.ExportDocumentAtomic`). Rationale (owner-approved option): the v1.0.1 release notes and `docs/ADR-Export-PDF.md` §10.1 already commit to retaining `TReportEmailExporter` as a source-compatibility API, so gating it behind an IFDEF or moving it to a compat package would be a breaking change against that commitment. Finding that lowered the urgency: `Winapi.Mapi` resolves `MAPISendMail` dynamically (`GetProcAddress`), so the runtime package has no load-time MAPI32 dependency; only the package and `Test.Vittix.Report.Export.Email` reference the unit (no designer/component call site). The legacy tests silence the deprecation warning locally (`{$WARN SYMBOL_DEPRECATED OFF}`). A hard removal/compat-package move stays a possible v2 decision.
+- **R-18 `[fix]` — `CreateEngine` leak guard (✅ done 2026-11-24, `2facf3d`):** `BuildNamedUserDataSets` now runs inside the guarded region with its own try/finally for `NamedUDS`; `NamedDS` releases in the outer finally.
+
+**Same-day post-v1.0.0 refactors from the 2026-11-24 review (report §12 items 4 and long-term 2):**
+- Component export dedup — done (`1fec6fa`), see report §12 item 4.
+- `RunRuntimeEventCallbackDemo` (2,610 lines) extracted from `Frm.Main.pas`
+  into `Frm.Main.RuntimeDemoUI.pas` (`cb61819`; form state injected via
+  `TProc`/`TFunc`/`TFunc<string>`/`TNotifyEvent` callbacks, demo output and
+  clipboard handler live in the demo unit; `Frm.Main.pas` 7,648 → 5,058
+  lines). Manual follow-up for the owner: run the shipped "Run Runtime Event
+  Callback Demo" menu item once and confirm the dialog and Copy button behave
+  as before. The remainder of the Frm.Main decomposition (dead
+  `Vittix.Designer.RuntimeDemo.pas` twin, duplicated command classes, the
+  non-compilable `Frm.Main.PropertyEditHelpers.pas`) stays parked in Wave 5.
 
 ---
 
@@ -433,6 +468,7 @@ From report §12 long-term + unscheduled Lows (each needs its own analysis-first
 | Lows (hygiene, docs, packaging) | DP-01…DP-07 | 0 |
 | Lows (behavioral, unscheduled) | Wave 5 | 5 |
 | §12 long-term program | Wave 5 | 5 |
+| R-10…R-18 (2026-11-24 external review) | Wave 5 intake (R-10 scheduled next as `[fix]`) | 5 |
 
 ---
 
