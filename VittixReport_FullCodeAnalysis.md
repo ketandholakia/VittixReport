@@ -360,7 +360,7 @@ Plus a golden test with colored/multi-font HTML memo.
 
 ### Low
 
-- **Dead/duplicated code:** identical command classes in `Frm.Main.Commands.pas` and `Vittix.Designer.Commands.pas` resolved by uses-order shadowing (`Frm.Main.pas:67` vs `:102`); `Frm.Main.PropertyEditHelpers.pas` references two **non-existent units** (`Vittix.Report.Objects.Text`, `Vittix.Report.Commands`) — cannot compile, orphaned; `Frm.Main.pas:7377-7525` duplicates `SampleDataHelpers` verbatim and uses the local copy; `BandTypeName` ×4; `EvalCall2` dead loop (`Evaluator.pas:1430`); ~40 `H2164` unused-variable hints in `ScriptHost.Adapter` `Cmd_*` handlers (copy-paste template residue — visible in the build log).
+- **Dead/duplicated code (cleanup done 2026-12-11: `Vittix.Designer.RuntimeDemo.pas` removed (the `TReportMetadataChangeCommand` duplicate in `Frm.Main.Commands.pas` is kept: a test uses it); `Vittix.Designer.Commands.pas` was already gone; `Frm.Main.PropertyEditorHelpers.pas` is live; further `Frm.Main.pas` / `Frm.Main.RuntimeDemoUI.pas` decomposition stays parked):** identical command classes in `Frm.Main.Commands.pas` and `Vittix.Designer.Commands.pas` resolved by uses-order shadowing (`Frm.Main.pas:67` vs `:102`); `Frm.Main.PropertyEditHelpers.pas` references two **non-existent units** (`Vittix.Report.Objects.Text`, `Vittix.Report.Commands`) — cannot compile, orphaned; `Frm.Main.pas:7377-7525` duplicates `SampleDataHelpers` verbatim and uses the local copy; `BandTypeName` ×4; `EvalCall2` dead loop (`Evaluator.pas:1430`); ~40 `H2164` unused-variable hints in `ScriptHost.Adapter` `Cmd_*` handlers (copy-paste template residue — visible in the build log).
 - **Stale comment:** `Component.pas:582-584` says Render "frees the engine internally" — it does not (`Renderer.pas:186-214` verified); the caller's `finally Engine.Free` is correct.
 - **`TReportTextObject.Draw` overflow:** single-line text is position-clamped but never clipped/ellipsized (`Objects.pas:847-849`) — bleeds onto neighbors.
 - **W1050 warning** `Objects.pas:1081` (WideChar in set — use `CharInSet`); build log shows it on every package build.
@@ -730,11 +730,11 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
 4. M-16: compress PDF content streams; batch glyph `Tj`.
 5. Packaging: `{$RUNONLY}`, move registration to `Reg.pas`, declare the 19 implicit units (or one QR facade unit), sync dproj, drop `adortl`, add `LibSuffix`, repo-relative BPL output; add designer/demo/Win64 to CI; make madExcept conditional (`{$IFDEF USE_MADEXCEPT}`).
 6. M-6/M-23/M-24: group-break `VarSameValue`; parser depth 256; invariant number literals.
-7. Small DUnitX harness for `TCommandManager` and the undo contract (C-1 regression insurance).
+7. Small DUnitX harness for `TCommandManager` and the undo contract (C-1 regression insurance). **Done 2026-12-11** (`tests/Test.Vittix.Report.UndoCommands.pas`, PR #21).
 
 **Long term (months, post-v1.0 — BACKLOG items):**
 1. Replace pointer-based undo commands with model-path identity (the structural fix for C-1).
-2. Split `Frm.Main.pas` (finish the helpers migration; delete dead duplicates; extract the 2,608-line demo harness out of the production form — it already exists as `Vittix.Designer.RuntimeDemo.pas`, currently dead).
+2. Split `Frm.Main.pas` (finish the helpers migration; delete dead duplicates; extract the 2,608-line demo harness out of the production form — the dead twin `Vittix.Designer.RuntimeDemo.pas` was deleted 2026-12-11; broader `Frm.Main.pas` decomposition stays parked).
 3. Background/progressive rendering behind `IReportProgress` with cancellation (M-18), preview thumbnails.
 4. BUG-005 (UDS aggregates) - **done 2026-12-11** for wrapped user datasets (`b5242eb`; event-driven sources stay unsupported and are reported); RTL PDF shaping remains parked.
 5. Aggregate/performance work remains parked post-v1.0. The former optional

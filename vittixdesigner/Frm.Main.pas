@@ -101,7 +101,6 @@ uses
   Frm.TextExpressionEditor,
   Frm.ImageEditor,
   Frm.ExpressionHelper,
-  // Vittix.Designer.RuntimeDemo,
   Vittix.Designer.RegressionRunner;
 
 type
