@@ -819,6 +819,7 @@ begin
                   'VittixReport: aggregate "%s": row value is not numeric and was skipped (legacy silent fallback)',
                   [Expr])));
 {$ENDIF}
+                EmitReportDiagnostic(Context.Hooks, rdkAggregateValueError, '', Expr);
               end;
             end
             else
@@ -862,6 +863,7 @@ begin
                   'VittixReport: aggregate "%s": row value is not numeric and was skipped (legacy silent fallback)',
                   [Expr])));
 {$ENDIF}
+                EmitReportDiagnostic(Context.Hooks, rdkAggregateValueError, '', Expr);
               end;
             end;
           end;

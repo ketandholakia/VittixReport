@@ -165,10 +165,24 @@ begin
         Band.Children.Add(Sub);
       end;
     dcDataSetNotFound:
-      Band.DataSetName := 'MissingDataSet';
+      begin
+        // Same shape as the R-09 fallback-counter test: a detail band that
+        // names a dataset, with named datasets registered but no match.
+        Band := TReportBand.Create;
+        Band.BandType := btDetail;
+        Band.Height := 25;
+        Band.DataSetName := 'MissingDataSet';
+        Obj := TReportTextObject.Create;
+        Obj.Expression := '[Name]';
+        Obj.Bounds := Rect(10, 4, 150, 20);
+        Band.Children.Add(Obj);
+        AModel.Objects.Add(Band);
+      end;
   end;
 
   AEngine := TReportEngine.Create(AModel, ADS);
+  if ACase = dcDataSetNotFound then
+    AEngine.RegisterDataSet('Other', ADS);
 end;
 
 procedure TDiagnosticsTests.AssertStrictRaises(ACase: TDiagCase;
@@ -400,8 +414,9 @@ begin
     try
       Engine.Prepare;
     except
-      on EAbort do
-        Raised := True;
+      on E: EReportException do
+        // Prepare wraps non-report exceptions; the handler's message survives.
+        Raised := Pos('handler abort', E.Message) > 0;
     end;
     Assert.IsTrue(Raised, 'a raising handler is the host''s way to fail the run');
   finally

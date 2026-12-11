@@ -282,7 +282,7 @@ type
     ///   (failed PrintWhen, non-numeric aggregate value, unparsable subreport,
     ///   unknown band DataSetName) or refuses an image path. Raised once per
     ///   distinct failure per Prepare. An exception raised by the handler
-    ///   propagates.
+    ///   aborts Prepare (reported as EReportException, like any Prepare failure).
     /// </summary>
     property OnDiagnostic: TReportDiagnosticEvent
       read FOnDiagnostic write FOnDiagnostic;

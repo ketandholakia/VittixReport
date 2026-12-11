@@ -1109,6 +1109,7 @@ begin
       'VittixReport: object PrintWhen "%s" raised; the object is skipped (legacy silent fallback)',
       [AObj.PrintWhen])));
 {$ENDIF}
+    EmitReportDiagnostic(Context.Hooks, rdkObjectPrintWhenError, AObj.Name, AObj.PrintWhen);
     Exit(False);
   end;
 

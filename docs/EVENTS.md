@@ -9,6 +9,7 @@
 - [Expected Callback Trace Sample](#expected-callback-trace-sample)
 - [Safe Skip Examples](#safe-skip-examples)
 - [Data-Bound Image Path Policy](#data-bound-image-path-policy)
+- [Diagnostics: OnDiagnostic and StrictErrors](#diagnostics-ondiagnostic-and-stricterrors)
 - [Notes and Limitations](#notes-and-limitations)
 
 ## Event / Script Policy
@@ -305,6 +306,40 @@ end;
 A refused path renders as a blank image, the same as a missing file, in preview, print and every export. Inline base64 / `data:` values and BLOB fields never touch the file system and are not affected by `ImageRootPath`.
 
 Limits: this is a path check, not a sandbox. A junction or symbolic link inside `ImageRootPath` can still point outside it, and the policy applies only to images rendered through the engine (all component preview, print and export paths); code that builds an export document by hand supplies its own file paths.
+
+## Diagnostics: OnDiagnostic and StrictErrors
+
+Some failures are skipped by design so that older templates keep rendering: a band or object whose `PrintWhen` raises is not printed, a non-numeric row is left out of an aggregate, an unparsable subreport is skipped, and a band whose `DataSetName` is not registered uses the primary dataset. Until now these were only counted in a process-wide record that nothing outside the engine read. They can now be observed, or turned into errors, on `TVittixReport` (copied to every engine) and `TReportEngine`:
+
+| Member | Default | Effect |
+|---|---|---|
+| `OnDiagnostic` | `nil` | `procedure(Sender: TObject; const ADiagnostic: TReportDiagnostic)`. Called for each skipped failure and for each image path refused by the image path policy. |
+| `StrictErrors` | `False` | When `True`, error-class failures raise `EReportDiagnostic` (its `Diagnostic` property holds the record) instead of being skipped. |
+
+`TReportDiagnostic` has `Kind`, `Severity` (`rdsError` or `rdsWarning`), `SourceName` (band or object name, when known), `Subject` (the offending expression, dataset name or path) and a readable `Message`.
+
+| Kind | Severity | Meaning |
+|---|---|---|
+| `rdkBandPrintWhenError` | error | band `PrintWhen` raised; band not printed |
+| `rdkObjectPrintWhenError` | error | object `PrintWhen` raised; object not printed |
+| `rdkAggregateValueError` | error | a row value was not numeric and was left out of the aggregate |
+| `rdkSubReportParseError` | error | subreport JSON did not parse; object skipped |
+| `rdkBandDataSetNotFound` | error | band `DataSetName` not registered; primary dataset used |
+| `rdkImagePathRefused` | warning | an image path was refused (see Data-Bound Image Path Policy) |
+
+A failure is reported **once per distinct source per `Prepare`**, not once per row or per pass. The handler is called before `StrictErrors` raises, so a host that only logs and a host that also fails both see it. Warnings never raise. An exception raised by the handler aborts `Prepare` and reaches the caller as `EReportException`; `EReportDiagnostic` itself is passed through unwrapped.
+
+```pascal
+Report.OnDiagnostic := ReportDiagnostic;  // log; leave StrictErrors False
+
+procedure TMyHost.ReportDiagnostic(Sender: TObject;
+  const ADiagnostic: TReportDiagnostic);
+begin
+  Log.Add(ADiagnostic.Message);
+end;
+```
+
+With the defaults (no handler, `StrictErrors = False`) behavior is exactly as before and the internal counters keep counting. Not reported here: legacy `[Dataset.Field]` qualifier use, row-stream alignment refusals, and XLSX cell clamping; these stay in the internal counters or in the exporter's own limits.
 
 ## Notes and Limitations
 - Runtime callbacks fire in final render pass only.
