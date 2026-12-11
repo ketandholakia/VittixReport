@@ -15,14 +15,13 @@ unit Test.Vittix.Report.UndoCommands;
   There is now a single class (Frm.Main.Commands.pas, TEdit-bound); the
   form-bound duplicate in Frm.Main.pas was removed and the form uses it.
 
-  Characterization tests (pin CURRENT behavior, production code unchanged)
-  ------------------------------------------------------------------------
-  - TMacroCommand does not roll back on partial failure: when a later child
-    raises, earlier children stay applied.
-  - TMacroCommand does not propagate InvalidatesObjectRefs of its children.
-  - TMultiMoveCommand and TPropertyChangeCommand have no nil/length guards
-    (a nil target raises EAccessViolation).
-  If any of these is later fixed on purpose, update the matching test.
+  Characterization / hardening
+  ----------------------------
+  - Pinned current behavior: TMacroCommand does not roll back on partial
+    failure (when a later child raises, earlier children stay applied).
+  - Hardened (undo hardening fix): TMacroCommand reports InvalidatesObjectRefs
+    when any child does; TMultiMoveCommand skips nil items and tolerates short
+    bounds arrays; TPropertyChangeCommand is a no-op for a nil target.
 *)
 
 interface
@@ -53,7 +52,7 @@ type
     [Test] procedure Test_Names_IndexOrder_AndOutOfRange;
     [Test] procedure Test_EmptyStacks_UndoRedoAreNoOps;
     [Test] procedure Test_Macro_SecondRaises_FirstStaysApplied_NoRollback;
-    [Test] procedure Test_Macro_DoesNotPropagateInvalidates;
+    [Test] procedure Test_Macro_PropagatesInvalidates;
   end;
 
   [TestFixture]
@@ -63,10 +62,10 @@ type
     [Test] procedure Test_Insert_ManagerFreedWhileUndone_FreesObject;
     [Test] procedure Test_Delete_TwoLists_OrderAndOwnership;
     [Test] procedure Test_MoveAndMultiMove_MultiStep;
-    [Test] procedure Test_MultiMove_NilItem_Raises_CurrentBehavior;
+    [Test] procedure Test_MultiMove_NilItemAndShortArrays_AreSafe;
     [Test] procedure Test_BandResize_AndDeleteBand;
     [Test] procedure Test_PropertyChange_RoundTrip_UnknownNameNoOp;
-    [Test] procedure Test_PropertyChange_NilTarget_Raises_CurrentBehavior;
+    [Test] procedure Test_PropertyChange_NilTarget_IsNoOp;
     [Test] procedure Test_EndToEnd_InsertMoveEditDelete_UndoAllRedoAll;
   end;
 
@@ -304,22 +303,31 @@ begin
   end;
 end;
 
-procedure TTestCommandManagerContract.Test_Macro_DoesNotPropagateInvalidates;
+procedure TTestCommandManagerContract.Test_Macro_PropagatesInvalidates;
 var
   Mgr: TCommandManager;
   Log: TStringList;
-  Macro: TMacroCommand;
+  Plain, Inval: TMacroCommand;
 begin
   Log := TStringList.Create;
   Mgr := TCommandManager.Create;
   try
+    Plain := TMacroCommand.Create;
+    try
+      Plain.Add(TLogAction.Create(Log, 'x'));
+      Assert.IsFalse(Plain.InvalidatesObjectRefs, 'plain children: false');
+    finally
+      Plain.Free;
+    end;
+
     Mgr.DoCommand(TLogAction.Create(Log, 'old'));
-    Macro := TMacroCommand.Create;
-    Macro.Add(TInvalidatingLogAction.Create(Log, 'snap'));
-    Assert.IsFalse(Macro.InvalidatesObjectRefs,
-      'current behavior: a macro does not report its children');
-    Mgr.DoCommand(Macro);
-    Assert.AreEqual(2, Mgr.UndoCount, 'older history is NOT dropped (pinned)');
+    Inval := TMacroCommand.Create;
+    Inval.Add(TLogAction.Create(Log, 'plain'));
+    Inval.Add(TInvalidatingLogAction.Create(Log, 'snap'));
+    Assert.IsTrue(Inval.InvalidatesObjectRefs,
+      'a macro must report when any child invalidates object refs');
+    Mgr.DoCommand(Inval);
+    Assert.AreEqual(1, Mgr.UndoCount, 'older history dropped, macro kept');
   finally
     Mgr.Free;
     Log.Free;
@@ -457,19 +465,41 @@ begin
   end;
 end;
 
-procedure TTestLibraryCommandRoundTrips.Test_MultiMove_NilItem_Raises_CurrentBehavior;
+procedure TTestLibraryCommandRoundTrips.Test_MultiMove_NilItemAndShortArrays_AreSafe;
 var
   Cmd: TMultiMoveCommand;
+  O: TReportTextObject;
 begin
-  Cmd := TMultiMoveCommand.Create(
-    TArray<TReportObject>.Create(nil),
-    TArray<TRect>.Create(Rect(0, 0, 1, 1)),
-    TArray<TRect>.Create(Rect(1, 1, 2, 2)));
+  O := TReportTextObject.Create;
   try
-    Assert.WillRaise(procedure begin Cmd.Execute; end, EAccessViolation,
-      'no nil guard today (pinned)');
+    O.Bounds := Rect(0, 0, 1, 1);
+    // nil item is skipped; the real item still moves
+    Cmd := TMultiMoveCommand.Create(
+      TArray<TReportObject>.Create(nil, O),
+      TArray<TRect>.Create(Rect(0, 0, 1, 1), Rect(0, 0, 1, 1)),
+      TArray<TRect>.Create(Rect(5, 5, 6, 6), Rect(7, 7, 8, 8)));
+    try
+      Cmd.Execute;
+      Assert.AreEqual(Rect(7, 7, 8, 8), O.Bounds);
+      Cmd.Rollback;
+      Assert.AreEqual(Rect(0, 0, 1, 1), O.Bounds);
+    finally
+      Cmd.Free;
+    end;
+
+    // bounds arrays shorter than the item array: extra items are left alone
+    Cmd := TMultiMoveCommand.Create(
+      TArray<TReportObject>.Create(O, O),
+      TArray<TRect>.Create(Rect(0, 0, 1, 1)),
+      TArray<TRect>.Create(Rect(3, 3, 4, 4)));
+    try
+      Cmd.Execute;
+      Assert.AreEqual(Rect(3, 3, 4, 4), O.Bounds);
+    finally
+      Cmd.Free;
+    end;
   finally
-    Cmd.Free;
+    O.Free;
   end;
 end;
 
@@ -536,15 +566,16 @@ begin
   end;
 end;
 
-procedure TTestLibraryCommandRoundTrips.Test_PropertyChange_NilTarget_Raises_CurrentBehavior;
+procedure TTestLibraryCommandRoundTrips.Test_PropertyChange_NilTarget_IsNoOp;
 var
   Cmd: TPropertyChangeCommand;
 begin
   Cmd := TPropertyChangeCommand.Create(nil, 'Text',
     TValue.From<string>('a'), TValue.From<string>('b'));
   try
-    Assert.WillRaise(procedure begin Cmd.Execute; end, EAccessViolation,
-      'no nil guard today (pinned)');
+    Cmd.Execute;
+    Cmd.Rollback;
+    Assert.Pass('nil target is a safe no-op');
   finally
     Cmd.Free;
   end;

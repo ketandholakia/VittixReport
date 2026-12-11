@@ -69,6 +69,9 @@ type
     constructor Create; override;
     destructor Destroy; override;
     procedure Add(ACmd: TUndoableAction);
+    { True when any child invalidates object refs, so the manager clears the
+      history around a macro that contains (for example) a snapshot. }
+    function InvalidatesObjectRefs: Boolean; override;
     procedure Execute; override;
     procedure Rollback; override;
   end;
@@ -238,6 +241,15 @@ end;
 procedure TMacroCommand.Add(ACmd: TUndoableAction);
 begin
   FCommands.Add(ACmd);
+end;
+
+function TMacroCommand.InvalidatesObjectRefs: Boolean;
+var I: Integer;
+begin
+  for I := 0 to FCommands.Count - 1 do
+    if FCommands[I].InvalidatesObjectRefs then
+      Exit(True);
+  Result := False;
 end;
 
 procedure TMacroCommand.Execute;
@@ -453,11 +465,20 @@ end;
 
 procedure TMultiMoveCommand.Execute;
 var i: Integer;
-begin for i := 0 to High(FItems) do FItems[i].Bounds := FNew[i]; end;
+begin
+  // Skip nil items and never read past the bounds arrays.
+  for i := 0 to High(FItems) do
+    if (FItems[i] <> nil) and (i <= High(FNew)) then
+      FItems[i].Bounds := FNew[i];
+end;
 
 procedure TMultiMoveCommand.Rollback;
 var i: Integer;
-begin for i := 0 to High(FItems) do FItems[i].Bounds := FOld[i]; end;
+begin
+  for i := 0 to High(FItems) do
+    if (FItems[i] <> nil) and (i <= High(FOld)) then
+      FItems[i].Bounds := FOld[i];
+end;
 
 // ===========================================================================
 // TInsertObjectCommand
@@ -668,6 +689,7 @@ end;
 procedure TPropertyChangeCommand.Execute;
 var ctx: TRttiContext; p: TRttiProperty;
 begin
+  if not Assigned(FObj) then Exit;
   ctx := TRttiContext.Create;
   p   := ctx.GetType(FObj.ClassType).GetProperty(FPropName);
   if Assigned(p) then p.SetValue(FObj, FNewValue);
@@ -676,6 +698,7 @@ end;
 procedure TPropertyChangeCommand.Rollback;
 var ctx: TRttiContext; p: TRttiProperty;
 begin
+  if not Assigned(FObj) then Exit;
   ctx := TRttiContext.Create;
   p   := ctx.GetType(FObj.ClassType).GetProperty(FPropName);
   if Assigned(p) then p.SetValue(FObj, FOldValue);
