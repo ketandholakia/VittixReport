@@ -1097,6 +1097,43 @@ var
     end;
   end;
 
+  { Writes a stream object body: "<< /Length n [/Filter /FlateDecode] extra >>
+    stream ... endstream".  M-16: the data is Flate-compressed only when that
+    makes it smaller (empty and tiny streams stay as they are), and any
+    compression failure falls back to the raw bytes.  /Length is the stored
+    byte count; AExtraDict entries such as /Length1 describe the
+    uncompressed data and are passed through unchanged. }
+  procedure WriteStreamObject(const AExtraDict, AData: AnsiString);
+  var
+    Raw, Deflated: TBytes;
+    UseFlate: Boolean;
+  begin
+    UseFlate := False;
+    if AData <> '' then
+    try
+      Raw := BytesOf(AData);
+      Deflated := CompressBytes(Raw);
+      UseFlate := (Length(Deflated) > 0) and (Length(Deflated) < Length(Raw));
+    except
+      UseFlate := False;
+    end;
+    if UseFlate then
+    begin
+      WriteAnsi('<< /Length ' + AnsiString(IntToStr(Length(Deflated))) +
+        ' /Filter /FlateDecode' + AExtraDict + ' >>' + #10);
+      WriteAnsi('stream' + #10);
+      WriteAnsi(BytesToAnsiString(Deflated));
+    end
+    else
+    begin
+      WriteAnsi('<< /Length ' + AnsiString(IntToStr(Length(AData))) +
+        AExtraDict + ' >>' + #10);
+      WriteAnsi('stream' + #10);
+      WriteAnsi(AData);
+    end;
+    WriteAnsi(#10 + 'endstream' + #10);
+  end;
+
   // Format hint for a command's Bytes: the explicit SourceFormat when set,
   // otherwise sniffed from the magic bytes (lower-case, no dot; '' when the
   // bytes are absent or unrecognized).
@@ -2291,10 +2328,7 @@ begin
 
       BeginObject(PageContentObjNos[PageIndex]);
       Content := PageContents[PageIndex];
-      WriteAnsi(AnsiString('<< /Length ' + IntToStr(Length(Content)) + ' >>' + #10));
-      WriteAnsi('stream' + #10);
-      WriteAnsi(Content);
-      WriteAnsi('endstream' + #10);
+      WriteStreamObject('', Content);
       EndObject;
 
       for I := 0 to High(PageImages[PageIndex]) do
@@ -2383,27 +2417,19 @@ begin
         UnicodeFonts[I].FontName,
         fsBold in UnicodeFonts[I].FontStyle,
         fsItalic in UnicodeFonts[I].FontStyle);
-      WriteAnsi('<< /Length ' + AnsiString(IntToStr(Length(SubsetFontBytes))) +
-        ' /Length1 ' + AnsiString(IntToStr(Length(SubsetFontBytes))) + ' >>' + #10);
-      WriteAnsi('stream' + #10);
-      WriteAnsi(BytesToAnsiString(SubsetFontBytes));
-      WriteAnsi(#10 + 'endstream' + #10);
+      WriteStreamObject(
+        ' /Length1 ' + AnsiString(IntToStr(Length(SubsetFontBytes))),
+        BytesToAnsiString(SubsetFontBytes));
       EndObject;
 
       Content := BytesToAnsiString(BuildIdentityCIDToGIDMap(UnicodeFonts[I]));
       BeginObject(UnicodeFonts[I].CIDToGIDMapObjectNo);
-      WriteAnsi('<< /Length ' + AnsiString(IntToStr(Length(Content))) + ' >>' + #10);
-      WriteAnsi('stream' + #10);
-      WriteAnsi(Content);
-      WriteAnsi(#10 + 'endstream' + #10);
+      WriteStreamObject('', Content);
       EndObject;
 
       Content := BuildToUnicodeCMap(UnicodeFonts[I]);
       BeginObject(UnicodeFonts[I].ToUnicodeObjectNo);
-      WriteAnsi('<< /Length ' + AnsiString(IntToStr(Length(Content))) + ' >>' + #10);
-      WriteAnsi('stream' + #10);
-      WriteAnsi(Content);
-      WriteAnsi(#10 + 'endstream' + #10);
+      WriteStreamObject('', Content);
       EndObject;
     end;
 

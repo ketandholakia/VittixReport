@@ -41,6 +41,12 @@
         <DelphiCompile Include="Test.Vittix.Report.PropertyBridge.pas">
             <DCCReference>MainSource</DCCReference>
         </DelphiCompile>
+        <DelphiCompile Include="Test.Vittix.Report.PdfHelpers.pas">
+            <DCCReference>MainSource</DCCReference>
+        </DelphiCompile>
+        <DelphiCompile Include="Test.Vittix.Report.PdfStreamCompression.pas">
+            <DCCReference>MainSource</DCCReference>
+        </DelphiCompile>
         <DelphiCompile Include="Test.Vittix.Report.Objects.Chart.pas">
             <DCCReference>MainSource</DCCReference>
         </DelphiCompile>

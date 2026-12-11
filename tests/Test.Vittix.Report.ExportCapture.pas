@@ -116,6 +116,7 @@ type
 implementation
 
 uses
+  Test.Vittix.Report.PdfHelpers,
   System.Types,
   System.StrUtils,
   System.UITypes,
@@ -1419,7 +1420,7 @@ begin
     Ms := TStringStream.Create('', TEncoding.UTF8);
     try
       TReportVectorPDFExporter.ExportDocument(Doc, Ms);
-      Pdf := Ms.DataString;
+      Pdf := PdfExpandedText(Copy(Ms.Bytes, 0, Ms.Size));
       // Structural content-stream assertions: an ellipse is drawn as a
       // closed path of four cubic Bezier arcs (m/c/h) with fill+stroke
       // (B) — no rasterized image fallback.
@@ -1462,7 +1463,7 @@ begin
     Ms := TStringStream.Create('', TEncoding.UTF8);
     try
       TReportVectorPDFExporter.ExportDocument(Doc, Ms);
-      Pdf := Ms.DataString;
+      Pdf := PdfExpandedText(Copy(Ms.Bytes, 0, Ms.Size));
       Assert.Contains(Pdf, '1 0 0 rg' + #10,
         'red fill must use normalized RGB values');
       Assert.Contains(Pdf, '0 0 1 RG' + #10,
@@ -1622,9 +1623,7 @@ begin
       TReportVectorPDFExporter.ExportDocument(Doc, Ms);
       // PDF content is binary (compressed streams): convert bytes to
       // characters losslessly instead of strict UTF-8 decoding.
-      SetLength(Result, Ms.Size);
-      for I := 0 to Ms.Size - 1 do
-        Result[I + 1] := Chr(Ms.Bytes[I]);
+      Result := PdfExpandedText(Copy(Ms.Bytes, 0, Ms.Size));
     finally
       Ms.Free;
     end;
@@ -1978,9 +1977,7 @@ procedure TExportCaptureTests.Test_TextVAlign_VectorPDF_Distinct;
       Ms := TBytesStream.Create;
       try
         TReportVectorPDFExporter.ExportDocument(Doc, Ms);
-        SetLength(Result, Ms.Size);
-        for I := 0 to Ms.Size - 1 do
-          Result[I + 1] := Chr(Ms.Bytes[I]);
+        Result := PdfExpandedText(Copy(Ms.Bytes, 0, Ms.Size));
       finally
         Ms.Free;
       end;
@@ -2077,9 +2074,7 @@ begin
   Ms := TBytesStream.Create;
   try
     TReportVectorPDFExporter.ExportDocument(ADoc, Ms);
-    SetLength(Result, Ms.Size);
-    for I := 0 to Ms.Size - 1 do
-      Result[I + 1] := Chr(Ms.Bytes[I]);
+    Result := PdfExpandedText(Copy(Ms.Bytes, 0, Ms.Size));
   finally
     Ms.Free;
   end;
@@ -2697,9 +2692,7 @@ begin
       Ms := TBytesStream.Create;
       try
         TReportVectorPDFExporter.ExportDocument(Doc, Ms);
-        SetLength(Pdf, Ms.Size);
-        if Ms.Size > 0 then
-          Move(Ms.Bytes[0], Pdf[1], Ms.Size);
+        Pdf := PdfExpandedAnsi(Copy(Ms.Bytes, 0, Ms.Size));
       finally
         Ms.Free;
       end;

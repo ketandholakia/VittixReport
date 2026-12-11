@@ -62,6 +62,7 @@ type
 implementation
 
 uses
+  Test.Vittix.Report.PdfHelpers,
   System.SysUtils,
   System.Classes,
   System.Types,
@@ -551,7 +552,7 @@ begin
       Ms := TBytesStream.Create;
       try
         TReportVectorPDFExporter.ExportDocument(Doc, Ms);
-        Result := BytesToAnsi(Copy(Ms.Bytes, 0, Ms.Size));
+        Result := PdfExpandedAnsi(Copy(Ms.Bytes, 0, Ms.Size));
       finally
         Ms.Free;
       end;
@@ -585,7 +586,7 @@ begin
       Ms := TBytesStream.Create;
       try
         TReportVectorPDFExporter.ExportDocument(Doc, Ms);
-        Result := BytesToAnsi(Copy(Ms.Bytes, 0, Ms.Size));
+        Result := PdfExpandedAnsi(Copy(Ms.Bytes, 0, Ms.Size));
       finally
         Ms.Free;
       end;

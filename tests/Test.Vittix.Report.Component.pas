@@ -106,6 +106,7 @@ type
 implementation
 
 uses
+  Test.Vittix.Report.PdfHelpers,
   System.Classes,
   System.SysUtils,
   System.Types,
@@ -385,7 +386,7 @@ begin
   Rpt := MakeReport(BuildTinyReportJSON);
   try
     Rpt.ExportToPDF(FileName);
-    Pdf := BytesToAnsi(ReadFileBytes(FileName));
+    Pdf := PdfExpandedAnsi(ReadFileBytes(FileName));
     // DP-30 / M-14: the title renders through the embedded-font pipeline
     // now; verify through the embedded font + its ToUnicode map, and ensure
     // it is no longer emitted as a Helvetica literal.
@@ -415,7 +416,7 @@ begin
   Rpt := MakeReport(TFile.ReadAllText(Fixture));
   try
     Rpt.ExportToPDF(FileName);
-    Pdf := BytesToAnsi(ReadFileBytes(FileName));
+    Pdf := PdfExpandedAnsi(ReadFileBytes(FileName));
     Assert.IsTrue(Pos('/Type0', string(Pdf)) > 0,
       'Indic report must export an embedded Type0 font through the default path');
     Assert.IsTrue(Pos('/FontFile2', string(Pdf)) > 0, 'expected an embedded font file');
@@ -438,7 +439,7 @@ begin
   Rpt := MakeReport(TFile.ReadAllText(Fixture));
   try
     Rpt.ExportToPDF(FileName);
-    Pdf := BytesToAnsi(ReadFileBytes(FileName));
+    Pdf := PdfExpandedAnsi(ReadFileBytes(FileName));
     // DP-30 / M-14: rich ANSI segments now embed the report font as well;
     // the literal-text check becomes an embedded-pipeline check.
     Assert.IsTrue(Pos('/Type0', string(Pdf)) > 0,
