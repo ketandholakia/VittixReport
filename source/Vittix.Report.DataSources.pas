@@ -47,6 +47,11 @@ type
     property DataSet: TDataSet read FDataSet;
   end;
 
+  { Scaffolds: JSON, CSV and REST have no provider logic yet. They follow the
+    same contract as an inactive TDataSetReportDataSource - Active=False,
+    EOF=True, RecordCount=0, FieldExists=False, FieldAsString='', First/Next do
+    nothing - so wiring one up yields an empty report instead of an exception.
+    A real provider overrides all members. }
   TJsonReportDataSource = class(TCustomReportDataSource)
   public
     procedure First; override;
@@ -81,11 +86,6 @@ type
   end;
 
 implementation
-
-procedure NotImplemented(const ASourceName: string);
-begin
-  raise EReportDataSourceError.CreateFmt('%s is a scaffold. Add concrete provider logic.', [ASourceName]);
-end;
 
 constructor TDataSetReportDataSource.Create(ADataSet: TDataSet);
 begin
@@ -146,121 +146,121 @@ end;
 
 procedure TJsonReportDataSource.First;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so there is nothing to move through.
 end;
 
 procedure TJsonReportDataSource.Next;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so there is nothing to move through.
 end;
 
 function TJsonReportDataSource.EOF: Boolean;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := True;
 end;
 
 function TJsonReportDataSource.Active: Boolean;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := False;
 end;
 
 function TJsonReportDataSource.FieldExists(const AFieldName: string): Boolean;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := False;
 end;
 
 function TJsonReportDataSource.FieldAsString(const AFieldName: string): string;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := '';
 end;
 
 function TJsonReportDataSource.RecordCount: Integer;
 begin
-  NotImplemented('JSON data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := 0;
 end;
 
 procedure TCsvReportDataSource.First;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so there is nothing to move through.
 end;
 
 procedure TCsvReportDataSource.Next;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so there is nothing to move through.
 end;
 
 function TCsvReportDataSource.EOF: Boolean;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := True;
 end;
 
 function TCsvReportDataSource.Active: Boolean;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := False;
 end;
 
 function TCsvReportDataSource.FieldExists(const AFieldName: string): Boolean;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := False;
 end;
 
 function TCsvReportDataSource.FieldAsString(const AFieldName: string): string;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := '';
 end;
 
 function TCsvReportDataSource.RecordCount: Integer;
 begin
-  NotImplemented('CSV data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := 0;
 end;
 
 procedure TRestReportDataSource.First;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so there is nothing to move through.
 end;
 
 procedure TRestReportDataSource.Next;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so there is nothing to move through.
 end;
 
 function TRestReportDataSource.EOF: Boolean;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := True;
 end;
 
 function TRestReportDataSource.Active: Boolean;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := False;
 end;
 
 function TRestReportDataSource.FieldExists(const AFieldName: string): Boolean;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := False;
 end;
 
 function TRestReportDataSource.FieldAsString(const AFieldName: string): string;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := '';
 end;
 
 function TRestReportDataSource.RecordCount: Integer;
 begin
-  NotImplemented('REST data source');
+  // Scaffold: no provider, so the source is inert (see TDataSetReportDataSource).
   Result := 0;
 end;
 

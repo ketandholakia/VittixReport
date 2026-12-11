@@ -744,7 +744,8 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
 6. Schema: reject `Version > 2`, then introduce real migration hooks when v3 semantics arrive.
 
 **Parked 2026-10-25 (identified during the R-06–R-09 fixes; post-v1.0.0 backlog candidates):**
-1. `TJsonReportDataSource.Active/EOF/First/Next` raise `ENotImplemented`
+1. **DONE 2026-12-11 (`[fix]`, branch `fix/datasource-stubs`):** the JSON, CSV and REST scaffold sources now follow the inactive-`TDataSetReportDataSource` contract (`Active=False`, `EOF=True`, `RecordCount=0`, `FieldExists=False`, `FieldAsString=''`, `First`/`Next` no-ops, no exceptions); tests in `Test.Vittix.Report.DataSources`. The classes stay on the public surface (nothing in the repo uses them; removal would be an API break needing sign-off). Original finding follows.
+   `TJsonReportDataSource.Active/EOF/First/Next` raise `ENotImplemented`
    (`Vittix.Report.DataSources.pas`): either make `Active` return False so a
    dead data source never crashes a report, or remove the class from the
    public surface entirely. Same question applies to the CSV stub beside it.
