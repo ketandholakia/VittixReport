@@ -261,12 +261,13 @@ begin
 {$ENDIF}
 end;
 
-{ DP-36 / BUG-005: aggregates read a TDataSet only (TReportAggregates
-  requires an active Context.DataSet); UDS-driven bands render with DataSet
-  = nil, so the aggregate prefix matches but evaluation fails and the caller
-  falls back to printing the expression text.  The semantics stay parked
-  (the real fix is evaluator work deferred with Phase4I-20), but count the
-  occurrence (and log it in DEBUG) so the silent fallback becomes visible. }
+{ DP-36 / BUG-005: aggregates read a TDataSet.  A user dataset that merely
+  wraps an active, bidirectional TDataSet is now evaluated over that dataset
+  (TReportAggregates.EffectiveDataSet).  What remains unsupported - an
+  event-driven user dataset, or a wrapped dataset that is nil, inactive or
+  unidirectional - still falls back to printing the expression text (frozen
+  output); count the occurrence, log it in DEBUG and report the warning
+  rdkAggregateUnsupportedSource so the silent fallback is visible. }
 procedure NoteAggregateOverUserDataSet(const Expr: string;
   const Context: TExpressionContext);
 begin
@@ -274,8 +275,12 @@ begin
     Exit;                     // not a user-dataset context: nothing to flag
   if Assigned(Context.DataSet) and Context.DataSet.Active then
     Exit;                     // TDataSet-backed: the failure has another cause
+  if Assigned(TReportAggregates.EffectiveDataSet(Context)) then
+    Exit;                     // BUG-005: wrapped dataset is supported; the
+                              // failure (e.g. a bad expression) is something else
 
   TReportTraversalDiagnostics.LegacyAggregateOverUserDataSet;
+  EmitReportDiagnostic(Context.Hooks, rdkAggregateUnsupportedSource, '', Expr);
 {$IFDEF DEBUG}
   OutputDebugString(PChar(Format(
     'VittixReport legacy expression: aggregate "%s" cannot read a user ' +

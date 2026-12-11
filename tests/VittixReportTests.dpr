@@ -70,6 +70,7 @@ uses
   Test.Vittix.Report.ImagePathPolicy in 'Test.Vittix.Report.ImagePathPolicy.pas',
   Test.Vittix.Report.Diagnostics in 'Test.Vittix.Report.Diagnostics.pas',
   Test.Vittix.Report.DataSources in 'Test.Vittix.Report.DataSources.pas',
+  Test.Vittix.Report.UDSAggregates in 'Test.Vittix.Report.UDSAggregates.pas',
   Test.Vittix.Report.VectorPDF.JPEG in 'Test.Vittix.Report.VectorPDF.JPEG.pas',
   Test.Vittix.Report.FirebirdIntegration in 'Test.Vittix.Report.FirebirdIntegration.pas',
   Test.Vittix.Report.Export.HTML in 'Test.Vittix.Report.Export.HTML.pas',

@@ -121,6 +121,15 @@ function ConditionVariantToBool(const V: Variant): Boolean;
 function ApplyImagePathPolicy(const APath, ARoot: string; ABlockUnc: Boolean;
   out AResolved: string): Boolean;
 
+/// <summary>
+///   BUG-005: the TDataSet behind a TVittixUserDataSet that merely WRAPS it
+///   (DataSet assigned and none of OnFirst/OnNext/OnEof/OnGetValue assigned,
+///   so reading the dataset directly is equivalent to going through the user
+///   dataset). nil for any other object, including event-driven user datasets.
+///   Does not check Active or IsUniDirectional: callers decide what they need.
+/// </summary>
+function WrappedUserDataSet(AUserDataSet: TObject): TDataSet;
+
 // ---------------------------------------------------------------------------
 // String helpers
 // ---------------------------------------------------------------------------
@@ -524,6 +533,20 @@ begin
     AResolved := APath;
     Result := False;
   end;
+end;
+
+function WrappedUserDataSet(AUserDataSet: TObject): TDataSet;
+var
+  UDS: TVittixUserDataSet;
+begin
+  Result := nil;
+  if not (AUserDataSet is TVittixUserDataSet) then
+    Exit;
+  UDS := TVittixUserDataSet(AUserDataSet);
+  if Assigned(UDS.OnFirst) or Assigned(UDS.OnNext) or Assigned(UDS.OnEof) or
+     Assigned(UDS.OnGetValue) then
+    Exit;
+  Result := UDS.DataSet;
 end;
 
 end.

@@ -37,6 +37,12 @@ exactly as in v1.0.1.
   controls are protected during master loops and supported by `ExportToText`;
   `FitPage` is called directly.
 - **PDF:** font subsetting handles TrueType collections.
+- **Aggregates over user datasets (BUG-005):** `SUM`/`COUNT`/`AVG`/`MIN`/`MAX` in a
+  band driven by a `TVittixUserDataSet` that wraps a `TDataSet` now return the
+  real totals, including in group footers. **Output change:** these used to print
+  the fallback text (for example `SUM(10)`). Event-driven user datasets are still
+  unsupported: they keep the old output and now report the warning
+  `rdkAggregateUnsupportedSource` through `OnDiagnostic`.
 - **Data sources:** the JSON, CSV and REST scaffold data sources no longer raise
   from every member (including `Active` and `EOF`). They now behave like an
   inactive dataset source: `Active=False`, `EOF=True`, `RecordCount=0`, no

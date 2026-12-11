@@ -62,7 +62,8 @@ type
     rdkAggregateValueError,   // aggregate row value not numeric; row skipped
     rdkSubReportParseError,   // subreport JSON did not parse; object skipped
     rdkBandDataSetNotFound,   // band DataSetName not registered; primary used
-    rdkImagePathRefused       // image path refused by the R-15 policy
+    rdkImagePathRefused,      // image path refused by the R-15 policy
+    rdkAggregateUnsupportedSource // BUG-005: aggregate over an unsupported user dataset
   );
 
   TReportDiagnosticSeverity = (rdsWarning, rdsError);
@@ -247,6 +248,13 @@ begin
     rdkImagePathRefused:
       begin
         What := 'image path was refused by the image path policy';
+        Result.Severity := rdsWarning;
+      end;
+    rdkAggregateUnsupportedSource:
+      begin
+        What := 'aggregate needs a TDataSet or a TVittixUserDataSet that wraps ' +
+          'an active, bidirectional TDataSet; event-driven user datasets are ' +
+          'not supported, so the legacy fallback text was printed';
         Result.Severity := rdsWarning;
       end;
   end;
