@@ -35,6 +35,9 @@
         <DelphiCompile Include="Test.Vittix.Report.Undo.pas">
             <DCCReference>MainSource</DCCReference>
         </DelphiCompile>
+        <DelphiCompile Include="Test.Vittix.Report.UndoCommands.pas">
+            <DCCReference>MainSource</DCCReference>
+        </DelphiCompile>
         <DelphiCompile Include="Test.Vittix.Report.Objects.Chart.pas">
             <DCCReference>MainSource</DCCReference>
         </DelphiCompile>
