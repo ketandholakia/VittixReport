@@ -250,6 +250,13 @@ begin
         What := 'image path was refused by the image path policy';
         Result.Severity := rdsWarning;
       end;
+    rdkAggregateUnsupportedSource:
+      begin
+        What := 'aggregate needs a TDataSet or a TVittixUserDataSet that wraps ' +
+          'an active, bidirectional TDataSet; event-driven user datasets are ' +
+          'not supported, so the legacy fallback text was printed';
+        Result.Severity := rdsWarning;
+      end;
   end;
   Result.Message := What;
   if ASourceName <> '' then

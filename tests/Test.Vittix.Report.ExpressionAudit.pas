@@ -52,7 +52,7 @@ type
     [Test] procedure Audit_AggregateComposition_OnePlusSum_DiscardsAggregate_CurrentBehavior;
     [Test] procedure Audit_AggregateComposition_SumPlusSum_DiscardsSecond_CurrentBehavior;
 
-    [Test] procedure Audit_Aggregate_UserDataSet_ReturnsLiteralText_CurrentBehavior;
+    [Test] procedure Audit_Aggregate_WrappedUserDataSet_EvaluatesOverWrappedDataSet;
 
     [Test] procedure Audit_NULL_Literal_IsString_CurrentBehavior;
     [Test] procedure Audit_NULL_Plus_One_IsZero_CurrentBehavior;
@@ -197,21 +197,21 @@ end;
 
 // --- §7 Aggregates over TVittixUserDataSet --------------------------------
 
-procedure TExpressionAuditTests.Audit_Aggregate_UserDataSet_ReturnsLiteralText_CurrentBehavior;
+procedure TExpressionAuditTests.Audit_Aggregate_WrappedUserDataSet_EvaluatesOverWrappedDataSet;
 var
   UDS: TVittixUserDataSet;
   Ctx: TExpressionContext;
 begin
-  // TReportAggregates.TryEvaluate requires Context.DataSet (TDataSet); with a
-  // UserDataSet-only context it returns False, falls through, [Amount] is
-  // replaced by the CURRENT row value and the literal text is returned.
+  // BUG-005 (fixed): with a UserDataSet-only context whose user dataset
+  // merely wraps an active TDataSet, the aggregate is evaluated over that
+  // dataset (this used to return the literal text 'SUM(100)').
   UDS := TVittixUserDataSet.Create(nil);
   try
     UDS.DataSet := FDataSet;
     Ctx := Default(TExpressionContext);
     Ctx.UserDataSet := UDS;
     FDataSet.First;
-    Assert.AreEqual('SUM(100)',
+    Assert.AreEqual('350',
       VarToStr(TReportExpression.Evaluate('SUM([Amount])', Ctx)));
   finally
     UDS.Free;

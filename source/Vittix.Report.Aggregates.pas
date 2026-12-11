@@ -31,16 +31,26 @@ uses
 type
   TReportAggregates = class
   public
+    { BUG-005: the dataset aggregates read: Context.DataSet when assigned,
+      else the active, bidirectional TDataSet behind a wrapping
+      TVittixUserDataSet; nil when there is nothing aggregates can read. }
+    class function EffectiveDataSet(const Context: TExpressionContext): TDataSet;
     class function TryEvaluate(
       const Expr: string;
       const Context: TExpressionContext;
       out Value: Variant): Boolean;
+  private
+    class function TryEvaluateOver(
+      const Expr: string;
+      const Context: TExpressionContext;
+      out Value: Variant): Boolean; static;
   end;
 
 implementation
 
 uses
-  Winapi.Windows;   // OutputDebugString for the DEBUG-only failure log
+  Winapi.Windows,
+  Vittix.Report.Utils;   // OutputDebugString for the DEBUG-only failure log
 
 type
   TExactDecimal = record
@@ -572,7 +582,36 @@ end;
 
 
 
+class function TReportAggregates.EffectiveDataSet(
+  const Context: TExpressionContext): TDataSet;
+begin
+  Result := Context.DataSet;
+  if Assigned(Result) then
+    Exit;
+  Result := WrappedUserDataSet(Context.UserDataSet);
+  if Assigned(Result) and ((not Result.Active) or Result.IsUniDirectional) then
+    Result := nil;
+end;
+
 class function TReportAggregates.TryEvaluate(
+  const Expr: string;
+  const Context: TExpressionContext;
+  out Value: Variant): Boolean;
+var
+  EffectiveDS: TDataSet;
+  EffectiveCtx: TExpressionContext;
+begin
+  EffectiveDS := EffectiveDataSet(Context);
+  if EffectiveDS = Context.DataSet then
+    Exit(TryEvaluateOver(Expr, Context, Value));
+  // Wrapped user dataset: evaluate over the wrapped TDataSet with the same
+  // aggregate machinery (cache, cursor/controls restore, exact decimals).
+  EffectiveCtx := Context;
+  EffectiveCtx.DataSet := EffectiveDS;
+  Result := TryEvaluateOver(Expr, EffectiveCtx, Value);
+end;
+
+class function TReportAggregates.TryEvaluateOver(
   const Expr: string;
   const Context: TExpressionContext;
   out Value: Variant): Boolean;

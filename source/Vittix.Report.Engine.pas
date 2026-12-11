@@ -317,6 +317,7 @@ type
     function  ResolveBandDataSet(ABand: TReportBand): TDataSet;
     function  ResolveBandUserDataSet(ABand: TReportBand): TVittixUserDataSet;
     function  PrimarySourceActive: Boolean;
+    function  BookmarkDataSet: TDataSet;
     function  SourceFieldValue(ADataSet: TDataSet; AUserDataSet: TVittixUserDataSet;
       const AFieldName: string): Variant;
     procedure ValidateDetailLinks;
@@ -810,14 +811,14 @@ var
   I: Integer;
   HasGroupLevelBookmarks: Boolean;
 begin
-  if (FDataSet <> nil) and
+  if (BookmarkDataSet <> nil) and
      (FHasGroupStartBookmark or FHasGroupEndBookmark) and
-     DataSetSupportsBookmarks(FDataSet) then
+     DataSetSupportsBookmarks(BookmarkDataSet) then
   begin
     if FHasGroupStartBookmark then
-      FDataSet.FreeBookmark(FGroupStartBookmark);
+      BookmarkDataSet.FreeBookmark(FGroupStartBookmark);
     if FHasGroupEndBookmark then
-      FDataSet.FreeBookmark(FGroupEndBookmark);
+      BookmarkDataSet.FreeBookmark(FGroupEndBookmark);
   end;
 
   FGroupStartBookmark := nil;
@@ -829,15 +830,15 @@ begin
     HasGroupLevelBookmarks := HasGroupLevelBookmarks or FHasGroupStartBookmarks[I];
   for I := 0 to High(FHasGroupEndBookmarks) do
     HasGroupLevelBookmarks := HasGroupLevelBookmarks or FHasGroupEndBookmarks[I];
-  if Assigned(FDataSet) and HasGroupLevelBookmarks and
-     DataSetSupportsBookmarks(FDataSet) then
+  if (BookmarkDataSet <> nil) and HasGroupLevelBookmarks and
+     DataSetSupportsBookmarks(BookmarkDataSet) then
   begin
     for I := 0 to High(FGroupStartBookmarks) do
       if (I <= High(FHasGroupStartBookmarks)) and FHasGroupStartBookmarks[I] then
-        FDataSet.FreeBookmark(FGroupStartBookmarks[I]);
+        BookmarkDataSet.FreeBookmark(FGroupStartBookmarks[I]);
     for I := 0 to High(FGroupEndBookmarks) do
       if (I <= High(FHasGroupEndBookmarks)) and FHasGroupEndBookmarks[I] then
-        FDataSet.FreeBookmark(FGroupEndBookmarks[I]);
+        BookmarkDataSet.FreeBookmark(FGroupEndBookmarks[I]);
   end;
   SetLength(FGroupStartBookmarks, 0);
   SetLength(FGroupEndBookmarks, 0);
@@ -1702,15 +1703,15 @@ begin
     HasGroupLevelBookmarks := HasGroupLevelBookmarks or FHasGroupStartBookmarks[I];
   for I := 0 to High(FHasGroupEndBookmarks) do
     HasGroupLevelBookmarks := HasGroupLevelBookmarks or FHasGroupEndBookmarks[I];
-  if Assigned(FDataSet) and HasGroupLevelBookmarks and
-     DataSetSupportsBookmarks(FDataSet) then
+  if (BookmarkDataSet <> nil) and HasGroupLevelBookmarks and
+     DataSetSupportsBookmarks(BookmarkDataSet) then
   begin
     for I := 0 to High(FGroupStartBookmarks) do
       if (I <= High(FHasGroupStartBookmarks)) and FHasGroupStartBookmarks[I] then
-        FDataSet.FreeBookmark(FGroupStartBookmarks[I]);
+        BookmarkDataSet.FreeBookmark(FGroupStartBookmarks[I]);
     for I := 0 to High(FGroupEndBookmarks) do
       if (I <= High(FHasGroupEndBookmarks)) and FHasGroupEndBookmarks[I] then
-        FDataSet.FreeBookmark(FGroupEndBookmarks[I]);
+        BookmarkDataSet.FreeBookmark(FGroupEndBookmarks[I]);
   end;
   SetLength(FGroupStartBookmarks, 0);
   SetLength(FGroupEndBookmarks, 0);
@@ -1946,11 +1947,11 @@ begin
       SetLength(FGroupStartBookmarks, L + 1);
       SetLength(FHasGroupStartBookmarks, L + 1);
     end;
-    if Assigned(FDataSet) and DataSetSupportsBookmarks(FDataSet) then
+    if (BookmarkDataSet <> nil) and DataSetSupportsBookmarks(BookmarkDataSet) then
     begin
       if FHasGroupStartBookmarks[L] then
-        FDataSet.FreeBookmark(FGroupStartBookmarks[L]);
-      FGroupStartBookmarks[L] := FDataSet.GetBookmark;
+        BookmarkDataSet.FreeBookmark(FGroupStartBookmarks[L]);
+      FGroupStartBookmarks[L] := BookmarkDataSet.GetBookmark;
       FHasGroupStartBookmarks[L] := True;
     end
     else
@@ -1958,11 +1959,11 @@ begin
     Exit;
   end;
 
-  if Assigned(FDataSet) and DataSetSupportsBookmarks(FDataSet) then
+  if (BookmarkDataSet <> nil) and DataSetSupportsBookmarks(BookmarkDataSet) then
   begin
     if FHasGroupStartBookmark then
-      FDataSet.FreeBookmark(FGroupStartBookmark);
-    FGroupStartBookmark := FDataSet.GetBookmark;
+      BookmarkDataSet.FreeBookmark(FGroupStartBookmark);
+    FGroupStartBookmark := BookmarkDataSet.GetBookmark;
     FHasGroupStartBookmark := True;
   end
   else
@@ -1984,11 +1985,11 @@ begin
       SetLength(FGroupEndBookmarks, L + 1);
       SetLength(FHasGroupEndBookmarks, L + 1);
     end;
-    if Assigned(FDataSet) and DataSetSupportsBookmarks(FDataSet) then
+    if (BookmarkDataSet <> nil) and DataSetSupportsBookmarks(BookmarkDataSet) then
     begin
       if FHasGroupEndBookmarks[L] then
-        FDataSet.FreeBookmark(FGroupEndBookmarks[L]);
-      FGroupEndBookmarks[L] := FDataSet.GetBookmark;
+        BookmarkDataSet.FreeBookmark(FGroupEndBookmarks[L]);
+      FGroupEndBookmarks[L] := BookmarkDataSet.GetBookmark;
       FHasGroupEndBookmarks[L] := True;
     end
     else
@@ -1996,11 +1997,11 @@ begin
     Exit;
   end;
 
-  if Assigned(FDataSet) and DataSetSupportsBookmarks(FDataSet) then
+  if (BookmarkDataSet <> nil) and DataSetSupportsBookmarks(BookmarkDataSet) then
   begin
     if FHasGroupEndBookmark then
-      FDataSet.FreeBookmark(FGroupEndBookmark);
-    FGroupEndBookmark := FDataSet.GetBookmark;
+      BookmarkDataSet.FreeBookmark(FGroupEndBookmark);
+    FGroupEndBookmark := BookmarkDataSet.GetBookmark;
     FHasGroupEndBookmark := True;
   end
   else
@@ -2212,14 +2213,23 @@ begin
   Ctx.UserDataSet := AUserDataSet;
   Ctx.GroupStart  := FGroupStartBookmark;
   Ctx.GroupEnd    := FGroupEndBookmark;
+  // BUG-005: group bookmarks come from the primary source's dataset; a band
+  // bound to a different (named) user dataset must not borrow them.
+  if (ADataSet = nil) and (AUserDataSet <> FUserDataSet) then
+  begin
+    Ctx.GroupStart := nil;
+    Ctx.GroupEnd := nil;
+  end;
   GroupLevel := ABand.GroupLevel;
   if ABand.BandType = btGroupFooter then
   begin
     if (GroupLevel >= 0) and (GroupLevel < Length(FGroupStartBookmarks)) and
-       FHasGroupStartBookmarks[GroupLevel] then
+       FHasGroupStartBookmarks[GroupLevel] and
+       not ((ADataSet = nil) and (AUserDataSet <> FUserDataSet)) then
       Ctx.GroupStart := FGroupStartBookmarks[GroupLevel];
     if (GroupLevel >= 0) and (GroupLevel < Length(FGroupEndBookmarks)) and
-       FHasGroupEndBookmarks[GroupLevel] then
+       FHasGroupEndBookmarks[GroupLevel] and
+       not ((ADataSet = nil) and (AUserDataSet <> FUserDataSet)) then
       Ctx.GroupEnd := FGroupEndBookmarks[GroupLevel];
   end;
   Ctx.PageNumber  := FPlanner.PageNumber;
@@ -2447,6 +2457,20 @@ begin
 
   // Fallback to the primary user dataset when the band name is not registered.
   Result := FUserDataSet;
+end;
+
+{ BUG-005: the dataset group bookmarks are taken from. FDataSet, or - when the
+  primary source is a user dataset that merely wraps a TDataSet - that active,
+  bidirectional wrapped dataset, so group-scoped aggregates have a range.
+  nil = no bookmarks (event-driven / inactive / unidirectional sources). }
+function TReportEngine.BookmarkDataSet: TDataSet;
+begin
+  Result := FDataSet;
+  if Assigned(Result) then
+    Exit;
+  Result := WrappedUserDataSet(FUserDataSet);
+  if Assigned(Result) and ((not Result.Active) or Result.IsUniDirectional) then
+    Result := nil;
 end;
 
 function TReportEngine.PrimarySourceActive: Boolean;
