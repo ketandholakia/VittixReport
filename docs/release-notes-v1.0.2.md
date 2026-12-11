@@ -37,6 +37,10 @@ exactly as in v1.0.1.
   controls are protected during master loops and supported by `ExportToText`;
   `FitPage` is called directly.
 - **PDF:** font subsetting handles TrueType collections.
+- **Data sources:** the JSON, CSV and REST scaffold data sources no longer raise
+  from every member (including `Active` and `EOF`). They now behave like an
+  inactive dataset source: `Active=False`, `EOF=True`, `RecordCount=0`, no
+  exceptions. The classes remain public; nothing in the library uses them.
 - **Component editor:** edits are preserved when saving the output fails.
 
 ## New opt-in API
@@ -85,7 +89,7 @@ All defaults keep the previous behavior. Details and examples are in
 
 ## Verification evidence
 
-Local run on 2026-12-11 against the R-16 merge (`4bb6599`), Win32:
+Local run on 2026-12-11 (R-16 merge `4bb6599`; data-source fix `df1dc6f` re-run: 1023 passed), Win32:
 
 - DUnitX: **1018 passed**, 0 leaked. The only failures are environment-gated:
   the Firebird integration tests (need `VITTIX_FB_DATABASE`) and three
