@@ -118,7 +118,7 @@ end;
 
 // XML 1.0 permits #x9 (tab), #xA (LF), #xD (CR) and #x20..#xD7FF plus
 // #xE000..#xFFFD. Everything below #32 except tab/LF/CR is invalid, as are
-// UTF-16 surrogate halves (invalid unless they form a valid pair — the pair
+// UTF-16 surrogate halves (invalid unless they form a valid pair - the pair
 // case is handled by SanitizeXmlText) and #xFFFE/#xFFFF. Characters above
 // #xFFFF cannot occur in a Char.
 function IsInvalidXmlChar(const C: Char): Boolean;

@@ -3,7 +3,7 @@ unit Frm.Main.RuntimeDemoUI;
 { UI driver for "Run Runtime Event Callback Demo" (post-v1.0 extraction).
 
   This is the former TfrmMain.RunRuntimeEventCallbackDemo method moved out of
-  the production form verbatim (report §12: split Frm.Main.pas). The
+  the production form verbatim (report sec.12: split Frm.Main.pas). The
   designer's sample-data state is injected through callbacks
   (AUseSampleDataSet / AGetSampleDataSet) so this unit never references the
   main form unit. The demo result text and its clipboard handler live here.
