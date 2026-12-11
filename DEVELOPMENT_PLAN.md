@@ -15,8 +15,9 @@
 > no longer blocked by the tag, but each item still needs an analysis-first pass and
 > owner approval. Remaining owner-owned checks: scaled-display (125%/150%) DPI
 > re-probe, clean-machine package/install pass, Firebird recovery/access checks, and
-> a manual run of the "Runtime Event Callback Demo" menu item. R-06–R-09 are on
-> `post-v1.0/r06-r09` for the next maintenance release (v1.0.1 preparation).
+> a manual run of the "Runtime Event Callback Demo" menu item. R-06–R-09 were merged
+> to `main` via PR #5 (`post-v1.0/r06-r09`), and `main` also already contains
+> `release/v1.0.1-preparation` (PR #7: installer hardening); no `v1.0.1` tag yet.
 
 ---
 
@@ -330,6 +331,8 @@ coverage.
 **R-06–R-09 release chronology:** rows 6–9 were completed AFTER the `v1.0.0`
 release (tagged at `a31dc19`) and are candidates for the next
 maintenance/development release — they are not part of the published tag.
+**Update 2026-12-11:** they have since been merged to `main` (PR #5), so they ship
+with the next release; the branch note below is historical.
 The commit SHAs cited in those rows are from the pre-reconciliation
 development line; the replay onto the released `main` lives on branch
 `post-v1.0/r06-r09`, where the R-06 fix was re-expressed for the released
