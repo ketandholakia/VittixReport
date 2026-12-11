@@ -121,6 +121,9 @@ type
     built-in ImageRootPath / BlockUncImagePaths policy, which still applies to
     the (possibly rewritten) path. An exception raised by the handler denies
     the path (fail closed) and is not propagated. }
+  TReportDiagnosticEvent = procedure(Sender: TObject;
+    const ADiagnostic: TReportDiagnostic) of object;
+
   TReportResolveImagePathEvent = procedure(
     Sender: TObject;
     var APath: string;
@@ -202,7 +205,8 @@ type
   end;
 
   TReportEngine = class(TObject, IInterface, IReportRenderHooks,
-    IReportExportCaptureSink, IReportSubReportRowStream, IReportImagePathPolicy)
+    IReportExportCaptureSink, IReportSubReportRowStream, IReportImagePathPolicy,
+    IReportDiagnosticSink)
   private
     FReport:   TReportModel;
     FDataSet:  TDataSet;
@@ -267,6 +271,8 @@ type
     FImageRootPath: string;
     FBlockUncImagePaths: Boolean;
     FOnResolveImagePath: TReportResolveImagePathEvent;
+    FOnDiagnostic: TReportDiagnosticEvent;
+    FStrictErrors: Boolean;
 
     procedure Initialize(
       AReport:        TReportModel;
@@ -356,6 +362,9 @@ procedure CaptureExportObjectCommand(
     function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
     function _AddRef: Integer; stdcall;
     function _Release: Integer; stdcall;
+
+    // IReportDiagnosticSink implementation (R-16)
+    procedure ReportDiagnostic(const ADiagnostic: TReportDiagnostic);
 
     // IReportImagePathPolicy implementation (R-15)
     function TryResolveImagePath(const APath: string;
@@ -454,6 +463,12 @@ procedure CaptureExportObjectCommand(
     /// <summary>R-15: per-path veto/rewrite hook.</summary>
     property OnResolveImagePath: TReportResolveImagePathEvent
       read FOnResolveImagePath write FOnResolveImagePath;
+    /// <summary>R-16: receives diagnostics for failures that are skipped.</summary>
+    property OnDiagnostic: TReportDiagnosticEvent
+      read FOnDiagnostic write FOnDiagnostic;
+    /// <summary>R-16: raise EReportDiagnostic for error-class failures instead
+    /// of skipping them (default False = legacy behavior).</summary>
+    property StrictErrors: Boolean read FStrictErrors write FStrictErrors;
   end;
 
   { Phase C: per-stream session token handed to TReportSubReportObject. The
@@ -2990,6 +3005,11 @@ begin
     on E: Exception do
       raise EReportException.CreateFmt('Error preparing report: %s', [E.Message]);
   end;
+end;
+
+procedure TReportEngine.ReportDiagnostic(const ADiagnostic: TReportDiagnostic);
+begin
+  // R-16 skeleton: not delivered yet.
 end;
 
 function TReportEngine.TryResolveImagePath(const APath: string;

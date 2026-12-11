@@ -52,6 +52,28 @@ type
   // Phase C: one stream's session token (per subreport Draw invocation).
   IReportNestedRowStream = interface;
   IReportImagePathPolicy = interface;
+  IReportDiagnosticSink = interface;
+
+  { R-16: classes of failure the engine used to swallow silently (or, for
+    rdkImagePathRefused, the R-15 policy refusing a path). }
+  TReportDiagnosticKind = (
+    rdkBandPrintWhenError,    // band PrintWhen raised; band skipped
+    rdkObjectPrintWhenError,  // object PrintWhen raised; object skipped
+    rdkAggregateValueError,   // aggregate row value not numeric; row skipped
+    rdkSubReportParseError,   // subreport JSON did not parse; object skipped
+    rdkBandDataSetNotFound,   // band DataSetName not registered; primary used
+    rdkImagePathRefused       // image path refused by the R-15 policy
+  );
+
+  TReportDiagnosticSeverity = (rdsWarning, rdsError);
+
+  TReportDiagnostic = record
+    Kind: TReportDiagnosticKind;
+    Severity: TReportDiagnosticSeverity;
+    SourceName: string;  // band/object name, or the expression text for aggregates; may be ''
+    Subject: string;     // the offending expression, dataset name or path
+    Message: string;     // human-readable summary
+  end;
 
   TExpressionContext = record
     { Dataset access }
@@ -167,6 +189,81 @@ type
     procedure EndStream;
   end;
 
+  { R-16: receives diagnostics from anywhere a TExpressionContext reaches.
+    Separate interface (queried with Supports on Context.Hooks) so existing
+    IReportRenderHooks implementers keep compiling. }
+  IReportDiagnosticSink = interface
+    ['{5C0E8E7A-6D0B-4B6B-9E1B-3F7A52C1D9A4}']
+    procedure ReportDiagnostic(const ADiagnostic: TReportDiagnostic);
+  end;
+
+  { Raised instead of the legacy silent skip when StrictErrors is enabled and
+    the diagnostic is error-class. }
+  EReportDiagnostic = class(Exception)
+  private
+    FDiagnostic: TReportDiagnostic;
+  public
+    constructor Create(const ADiagnostic: TReportDiagnostic);
+    property Diagnostic: TReportDiagnostic read FDiagnostic;
+  end;
+
+{ Builds a diagnostic (severity and message derived from AKind). }
+function MakeReportDiagnostic(AKind: TReportDiagnosticKind;
+  const ASourceName, ASubject: string): TReportDiagnostic;
+
+{ Delivers a diagnostic to the sink behind AHooks, if any. nil Hooks or hooks
+  that do not implement IReportDiagnosticSink = legacy behavior (nothing). }
+procedure EmitReportDiagnostic(const AHooks: IReportRenderHooks;
+  AKind: TReportDiagnosticKind; const ASourceName, ASubject: string);
+
 implementation
+
+constructor EReportDiagnostic.Create(const ADiagnostic: TReportDiagnostic);
+begin
+  inherited Create(ADiagnostic.Message);
+  FDiagnostic := ADiagnostic;
+end;
+
+function MakeReportDiagnostic(AKind: TReportDiagnosticKind;
+  const ASourceName, ASubject: string): TReportDiagnostic;
+var
+  What: string;
+begin
+  Result.Kind := AKind;
+  Result.SourceName := ASourceName;
+  Result.Subject := ASubject;
+  Result.Severity := rdsError;
+  case AKind of
+    rdkBandPrintWhenError:
+      What := 'band PrintWhen raised; the band was skipped';
+    rdkObjectPrintWhenError:
+      What := 'object PrintWhen raised; the object was skipped';
+    rdkAggregateValueError:
+      What := 'aggregate row value is not numeric; the row was skipped';
+    rdkSubReportParseError:
+      What := 'subreport JSON could not be parsed; the object was skipped';
+    rdkBandDataSetNotFound:
+      What := 'band DataSetName is not registered; the primary dataset was used';
+    rdkImagePathRefused:
+      begin
+        What := 'image path was refused by the image path policy';
+        Result.Severity := rdsWarning;
+      end;
+  end;
+  Result.Message := What;
+  if ASourceName <> '' then
+    Result.Message := Result.Message + ' [' + ASourceName + ']';
+  if ASubject <> '' then
+    Result.Message := Result.Message + ': ' + ASubject;
+end;
+
+procedure EmitReportDiagnostic(const AHooks: IReportRenderHooks;
+  AKind: TReportDiagnosticKind; const ASourceName, ASubject: string);
+var
+  Sink: IReportDiagnosticSink;
+begin
+  if Assigned(AHooks) and Supports(AHooks, IReportDiagnosticSink, Sink) then
+    Sink.ReportDiagnostic(MakeReportDiagnostic(AKind, ASourceName, ASubject));
+end;
 
 end.
