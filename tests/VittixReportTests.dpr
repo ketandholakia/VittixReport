@@ -14,6 +14,7 @@ uses
   Test.Vittix.Report.Engine in 'Test.Vittix.Report.Engine.pas',
   Test.Vittix.Report.Undo in 'Test.Vittix.Report.Undo.pas',
   Test.Vittix.Report.UndoCommands in 'Test.Vittix.Report.UndoCommands.pas',
+  Test.Vittix.Report.PropertyBridge in 'Test.Vittix.Report.PropertyBridge.pas',
   Test.Vittix.Report.Objects.Chart in 'Test.Vittix.Report.Objects.Chart.pas',
   Test.Vittix.Report.Serializer in 'Test.Vittix.Report.Serializer.pas',
   Test.Vittix.Report.Expressions in 'Test.Vittix.Report.Expressions.pas',
