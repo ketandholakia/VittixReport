@@ -10,10 +10,11 @@ unit Test.Vittix.Report.UndoCommands;
 
   Intentionally NOT covered
   -------------------------
-  TReportMetadataChangeCommand.  The live copy (Frm.Main.pas:669) holds a
-  TfrmMain and cannot run headlessly.  The copy in Frm.Main.Commands.pas:90 is
-  an unreferenced duplicate; it is left untouched for the Frm.Main
-  decomposition pass.
+  TReportMetadataChangeCommand.  The live copy (Frm.Main.pas) holds a
+  TfrmMain and cannot run headlessly.  The TEdit-bound copy in
+  Frm.Main.Commands.pas is not used by the designer form, but it is exercised
+  by Test.Vittix.Designer.Preferences (Test_MetadataCommand_ExecuteAndRollback),
+  so it is left untouched.
 
   Characterization tests (pin CURRENT behavior, production code unchanged)
   ------------------------------------------------------------------------
