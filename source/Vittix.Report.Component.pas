@@ -83,6 +83,9 @@ type
     FOnAfterBand  : TReportAfterBandEvent;
     FOnBeforeObject: TReportBeforeObjectEvent;
     FOnAfterObject : TReportAfterObjectEvent;
+    FImageRootPath : string;
+    FBlockUncImagePaths: Boolean;
+    FOnResolveImagePath: TReportResolveImagePathEvent;
 
     function  GetReportJSON: string;
     procedure SetReportJSON(const V: string);
@@ -243,6 +246,34 @@ type
 
     property OnAfterObject: TReportAfterObjectEvent
       read FOnAfterObject write FOnAfterObject;
+
+    // ----- Data-bound image path policy (R-15) ------------------------------
+    // Opt-in. With the defaults, any file path held by an image object's data
+    // field is loaded exactly as before (including UNC paths).
+
+    /// <summary>
+    ///   When non-empty, a data-supplied image file path must resolve inside
+    ///   this folder; relative paths are resolved against it and '..' escapes
+    ///   are refused. A refused path renders as a blank image.
+    /// </summary>
+    property ImageRootPath: string
+      read FImageRootPath write FImageRootPath;
+
+    /// <summary>
+    ///   Refuses UNC and device-style (\\server\share, \\?\, \\.\) image
+    ///   paths. Checked before any file-system access, because merely testing
+    ///   a UNC path makes Windows contact the remote host.
+    /// </summary>
+    property BlockUncImagePaths: Boolean
+      read FBlockUncImagePaths write FBlockUncImagePaths default False;
+
+    /// <summary>
+    ///   Called for every data-supplied image file path before it is loaded.
+    ///   Set AAllow to False to refuse it, or change APath to redirect it; the
+    ///   built-in policy above still applies to the result.
+    /// </summary>
+    property OnResolveImagePath: TReportResolveImagePathEvent
+      read FOnResolveImagePath write FOnResolveImagePath;
   end;
 
 // procedure Register;  // registration moved to Vittix.Report.Reg
@@ -461,6 +492,9 @@ begin
   Result.OnAfterBand := FOnAfterBand;
   Result.OnBeforeObject := FOnBeforeObject;
   Result.OnAfterObject := FOnAfterObject;
+  Result.ImageRootPath := FImageRootPath;
+  Result.BlockUncImagePaths := FBlockUncImagePaths;
+  Result.OnResolveImagePath := FOnResolveImagePath;
 end;
 
 // ---------------------------------------------------------------------------

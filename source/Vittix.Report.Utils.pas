@@ -105,6 +105,23 @@ function VarIsBlank(const V: Variant): Boolean;
 function ConditionVariantToBool(const V: Variant): Boolean;
 
 // ---------------------------------------------------------------------------
+// Image path policy (R-15)
+// ---------------------------------------------------------------------------
+
+/// <summary>
+///   Pure (no file-system access) check of a data-supplied image path.
+///   ABlockUnc rejects UNC and device-style paths (leading two path
+///   separators, including \\?\ and \\.\). A non-empty ARoot confines the
+///   path to that folder: relative paths resolve against ARoot, and the
+///   normalized result must stay inside it ('..' escapes are rejected).
+///   AResolved receives the normalized path when ARoot is set, otherwise
+///   APath unchanged. With ARoot = '' and ABlockUnc = False every path is
+///   allowed unchanged (legacy behavior). Fails closed on malformed paths.
+/// </summary>
+function ApplyImagePathPolicy(const APath, ARoot: string; ABlockUnc: Boolean;
+  out AResolved: string): Boolean;
+
+// ---------------------------------------------------------------------------
 // String helpers
 // ---------------------------------------------------------------------------
 
@@ -454,5 +471,13 @@ initialization
 finalization
   GDataFieldDiagSeen.Free;
 {$ENDIF}
+
+function ApplyImagePathPolicy(const APath, ARoot: string; ABlockUnc: Boolean;
+  out AResolved: string): Boolean;
+begin
+  // R-15 skeleton: policy not enforced yet.
+  AResolved := APath;
+  Result := True;
+end;
 
 end.

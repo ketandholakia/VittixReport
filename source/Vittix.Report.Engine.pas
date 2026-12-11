@@ -117,6 +117,15 @@ type
     AObject: TReportObject;
     const Context: TExpressionContext) of object;
 
+  { R-15: host veto/rewrite of a data-supplied image path. Runs before the
+    built-in ImageRootPath / BlockUncImagePaths policy, which still applies to
+    the (possibly rewritten) path. An exception raised by the handler denies
+    the path (fail closed) and is not propagated. }
+  TReportResolveImagePathEvent = procedure(
+    Sender: TObject;
+    var APath: string;
+    var AAllow: Boolean) of object;
+
 type
   TAggregateCacheEntry = class
   private
@@ -193,7 +202,7 @@ type
   end;
 
   TReportEngine = class(TObject, IInterface, IReportRenderHooks,
-    IReportExportCaptureSink, IReportSubReportRowStream)
+    IReportExportCaptureSink, IReportSubReportRowStream, IReportImagePathPolicy)
   private
     FReport:   TReportModel;
     FDataSet:  TDataSet;
@@ -254,6 +263,10 @@ type
     FOnAfterBand: TReportAfterBandEvent;
     FOnBeforeObject: TReportBeforeObjectEvent;
     FOnAfterObject: TReportAfterObjectEvent;
+    // R-15 image path policy (all defaults = legacy: any path allowed)
+    FImageRootPath: string;
+    FBlockUncImagePaths: Boolean;
+    FOnResolveImagePath: TReportResolveImagePathEvent;
 
     procedure Initialize(
       AReport:        TReportModel;
@@ -344,6 +357,10 @@ procedure CaptureExportObjectCommand(
     function _AddRef: Integer; stdcall;
     function _Release: Integer; stdcall;
 
+    // IReportImagePathPolicy implementation (R-15)
+    function TryResolveImagePath(const APath: string;
+      out AResolved: string): Boolean;
+
     // IReportRenderHooks implementation
     procedure InvokeBeforeObjectPrint(Sender: TObject; const Context: TExpressionContext; var ACanPrint: Boolean);
     procedure InvokeAfterObjectPrint(Sender: TObject; const Context: TExpressionContext);
@@ -426,6 +443,17 @@ procedure CaptureExportObjectCommand(
       read FOnBeforeObject write FOnBeforeObject;
     property OnAfterObject: TReportAfterObjectEvent
       read FOnAfterObject write FOnAfterObject;
+
+    /// <summary>R-15: confine data-supplied image file paths to this folder
+    ///   ('' = no restriction, the default).</summary>
+    property ImageRootPath: string
+      read FImageRootPath write FImageRootPath;
+    /// <summary>R-15: refuse UNC / device-style image paths (default False).</summary>
+    property BlockUncImagePaths: Boolean
+      read FBlockUncImagePaths write FBlockUncImagePaths;
+    /// <summary>R-15: per-path veto/rewrite hook.</summary>
+    property OnResolveImagePath: TReportResolveImagePathEvent
+      read FOnResolveImagePath write FOnResolveImagePath;
   end;
 
   { Phase C: per-stream session token handed to TReportSubReportObject. The
@@ -2962,6 +2990,34 @@ begin
     on E: Exception do
       raise EReportException.CreateFmt('Error preparing report: %s', [E.Message]);
   end;
+end;
+
+function TReportEngine.TryResolveImagePath(const APath: string;
+  out AResolved: string): Boolean;
+var
+  Path: string;
+  Allow: Boolean;
+begin
+  AResolved := APath;
+  // Fast path: nothing configured = exactly the legacy behavior.
+  if (FImageRootPath = '') and (not FBlockUncImagePaths) and
+     (not Assigned(FOnResolveImagePath)) then
+    Exit(True);
+
+  Path := APath;
+  if Assigned(FOnResolveImagePath) then
+  begin
+    Allow := True;
+    try
+      FOnResolveImagePath(Self, Path, Allow);
+    except
+      Exit(False); // fail closed; a faulty policy must not open the gate
+    end;
+    if not Allow then
+      Exit(False);
+  end;
+  Result := ApplyImagePathPolicy(Path, FImageRootPath, FBlockUncImagePaths,
+    AResolved);
 end;
 
 procedure TReportEngine.InvokeBeforeObjectPrint(
