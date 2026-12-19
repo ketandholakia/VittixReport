@@ -772,6 +772,62 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
    `TVittixReport` — both add public API, so both need owner sign-off and a
    docs pass (`DEVELOPER_MANUAL.md`, `docs/EVENTS.md`).
 
+**Parked 2026-12-19 — feature-gap survey (post-v1.0.0 backlog candidates; none is a bug):**
+Source: read-only survey of `source/` and `vittixdesigner/`. Every item below is
+new functionality, so it stays parked until `v1.0.0` is tagged. Per the
+2026-10-07 clarification, tiers P1–P2 (workflow/fidelity of existing features)
+come ahead of P3–P4 (expanding the object palette). Each item needs owner
+sign-off where it adds public API, and must keep `.vrt` backward compatibility.
+
+*P1 — output control and document fidelity*
+1. **Print job options.** `TReportComponent` exposes only `Print`
+   (`Component.pas:170`); `PrintMapping.pas` has no job-options layer. Add page
+   range, copies, collate, duplex, printer-selection dialog, then N-up/booklet.
+2. **Preview export menu.** `Frm.Preview.pas` offers only Print and Save as PDF;
+   add export-to-HTML/XLSX/Text and email from preview (exporters already exist).
+3. **PDF navigation.** Outline/bookmarks and TOC, hyperlinks (note
+   `LayoutBookmarks.pas` is dataset-record bookmarks, not PDF navigation).
+4. **Report parameters.** Typed parameters, defaults, lookup lists and a
+   value-prompt dialog before preview, plus a designer editor (`Parameters:
+   TStrings` and `PARAM()` already exist).
+5. **Preview usability.** Text search, thumbnails, continuous multi-page view,
+   zoom-to-selection, copy-text (overlaps long-term item 3 above).
+
+*P2 — page layout and expression power*
+6. **Page layout.** Multi-column/newspaper (`ColumnCount`), no-data band,
+   different first-page header/footer, odd/even variants.
+7. **Expression functions.** Closed `TExpressionFunction` enum
+   (`Expression.Language.pas:131`) lacks date arithmetic/formatting, string
+   replace/pad/split, DISTINCT/conditional aggregates, median/stddev/variance,
+   running/page/group-scoped totals, cross-dataset lookup, user-defined
+   functions (UDS aggregates = BUG-005 above).
+8. **Conditional formatting.** Multi-rule styles and reusable named
+   styles/themes (today: one expression, two colours per property).
+9. **Designer data access.** Connection dialog is SQLite-only; query builder
+   for other `TDataSet` providers, group-sorting controls, filter UI.
+
+*P3 — new exporters and PDF hardening*
+10. **Formats.** CSV (escaped/typed), JSON data, DOCX, RTF, ODT, PNG/TIFF
+    multipage image export.
+11. **PDF extras.** PDF/A, encryption/permissions, digital signatures,
+    attachments, tagged/accessible output.
+
+*P4 — object palette*
+12. **Chart:** multi-series, stacked, area, scatter, axes/ticks/gridlines, data labels.
+13. **CrossTab:** nested levels, multiple measures, sorting, subtotals, percentages.
+14. **Table:** dataset-bound repeating rows, per-cell styles, merged cells.
+15. **Barcodes:** EAN-8, UPC-A/E, ITF-14, Code93, PDF417, DataMatrix, Aztec, GS1.
+16. **Text:** rich-text editor, rotation/vertical text (today: HTML subset via
+    `AllowHTML` in `MemoExport.pas`).
+
+*P5 — designer authoring aids*
+17. Report wizard, mail-merge/label-sheet generator, snap-to-object guides,
+    object rotation, layers, RTL/BiDi mode, multi-language captions.
+18. `.vrt` password protection; report diff/merge tooling.
+19. Built-in script engine with debugging/sandboxed design-time execution
+    (`Scripting.pas` currently only delegates `OnBeforePrint`/`OnAfterPrint`
+    to host callbacks).
+
 ---
 
 ## 13. Quick Wins
