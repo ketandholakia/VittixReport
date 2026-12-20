@@ -16,6 +16,7 @@ type
     [Test] procedure Test_CollectReportProblems_DetectsZeroHeightBandAndMissingField;
     [Test] procedure Test_WindowBounds_SaveAndLoad;
     [Test] procedure Test_DarkPalette_HasReadableContrast;
+    [Test] procedure Test_TitleBar_UsesRealEmDash_NotMojibake;
   end;
 
 implementation
@@ -34,7 +35,8 @@ uses
   DesignerPreferences,
   Frm.Main.Commands,
   Frm.Main.Problems,
-  Frm.Main.Theme;
+  Frm.Main.Theme,
+  Frm.Main.UiStateHelpers;
 
 procedure TDesignerPreferencesTests.Test_BeginEndSession_BatchesIniWriteUntilEndSession;
 var
@@ -263,6 +265,39 @@ begin
     'Dark theme PanelText must contrast with PanelBackground');
   Assert.AreNotEqual(P.InputBackground, P.InputText,
     'Dark theme InputText must contrast with InputBackground');
+end;
+
+{ The title-bar separator was a literal em dash in a BOM-less UTF-8 source
+  file; Delphi read it as ANSI and the caption showed "a-circumflex, euro,
+  right quote".  Pin the real U+2014 (built from its code point so this test
+  file's own encoding cannot reintroduce the problem). }
+procedure TDesignerPreferencesTests.Test_TitleBar_UsesRealEmDash_NotMojibake;
+var
+  Title: string;
+begin
+  Title := '';
+  UpdateTitleBarText('C:\reports\a.vrt', False, False,
+    procedure(const ATitle: string)
+    begin
+      Title := ATitle;
+    end);
+  Assert.AreEqual('Vittix Report Designer  ' + Char($2014) + '  a.vrt', Title);
+
+  Title := '';
+  UpdateTitleBarText('C:\reports\a.vrt', True, False,
+    procedure(const ATitle: string)
+    begin
+      Title := ATitle;
+    end);
+  Assert.AreEqual('Vittix Report Designer  ' + Char($2014) + '  a.vrt *', Title);
+
+  Title := '';
+  UpdateTitleBarText('', False, False,
+    procedure(const ATitle: string)
+    begin
+      Title := ATitle;
+    end);
+  Assert.AreEqual('Vittix Report Designer', Title);
 end;
 
 initialization
