@@ -41,7 +41,7 @@ var
 begin
   Title := 'Vittix Report Designer';
   if ACurrentFile <> '' then
-    Title := Title + '  —  ' + ExtractFileName(ACurrentFile);
+    Title := Title + '  ' + Char($2014) + '  ' + ExtractFileName(ACurrentFile);
   if AModified or AReportMetadataDirty then
     Title := Title + ' *';
   if Assigned(ACaption) then
