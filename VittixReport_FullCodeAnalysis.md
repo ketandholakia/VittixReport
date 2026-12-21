@@ -847,7 +847,12 @@ and must keep `.vrt` backward compatibility.
 12. **Chart:** multi-series, stacked, area, scatter, axes/ticks/gridlines, data labels.
 13. **CrossTab:** nested levels, multiple measures, sorting, subtotals, percentages.
 14. **Table:** dataset-bound repeating rows, per-cell styles, merged cells.
-15. **Barcodes:** EAN-8, UPC-A/E, ITF-14, Code93, PDF417, DataMatrix, Aztec, GS1.
+15. **Barcodes:** *(EAN-8, UPC-A and ITF-14 DONE 2026-12-21: new `Symbology` values
+    appended after QR, check digit added for a 7- or 11- or 13-digit value, wrong
+    check digit draws nothing.)* Still parked: UPC-E, Code93 (slice 2), PDF417,
+    DataMatrix, Aztec, GS1, ITF-14 bearer bars, EAN/UPC add-ons, EAN-style text
+    placement.
+    (EAN-8 etc. are linear; the engine unit is `Objects.Barcode.pas`.)
 16. **Text:** rich-text editor, rotation/vertical text (today: HTML subset via
     `AllowHTML` in `MemoExport.pas`).
 

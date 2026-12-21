@@ -98,7 +98,8 @@ function UPCACheckDigit(const AElevenDigits: string): Integer;
 function ITF14CheckDigit(const AThirteenDigits: string): Integer;
 
 { Encodes AValue for ASymbology as an element pattern (see above).  Supports
-  bsCode128 and bsEAN13; returns '' for other/invalid inputs. }
+  bsCode128, bsEAN13, bsEAN8, bsUPCA and bsITF14; returns '' for other/invalid
+  inputs. }
 function EncodeBarcodeElements(ASymbology: TReportBarcodeSymbology;
   const AValue: string): string;
 
@@ -808,19 +809,64 @@ begin
   end;
 end;
 
-function EAN8CheckDigit(const ASevenDigits: string): Integer;
+{ GS1 check digit for a body of AExpectedLen digits: weights 3,1,3,... from
+  the RIGHT of the body, i.e. 3 on the odd positions counted from the left
+  when the body length is odd (7, 11 and 13 digits all are). -1 for any other
+  input. }
+function GS1BodyCheckDigit(const ADigits: string; AExpectedLen: Integer): Integer;
+var
+  I, Sum: Integer;
 begin
   Result := -1;
+  if Length(ADigits) <> AExpectedLen then
+    Exit;
+  Sum := 0;
+  for I := 1 to Length(ADigits) do
+  begin
+    if (ADigits[I] < '0') or (ADigits[I] > '9') then
+      Exit;
+    if Odd(I) then
+      Inc(Sum, 3 * (Ord(ADigits[I]) - 48))
+    else
+      Inc(Sum, Ord(ADigits[I]) - 48);
+  end;
+  Result := (10 - Sum mod 10) mod 10;
+end;
+
+function EAN8CheckDigit(const ASevenDigits: string): Integer;
+begin
+  Result := GS1BodyCheckDigit(ASevenDigits, 7);
 end;
 
 function UPCACheckDigit(const AElevenDigits: string): Integer;
 begin
-  Result := -1;
+  Result := GS1BodyCheckDigit(AElevenDigits, 11);
 end;
 
 function ITF14CheckDigit(const AThirteenDigits: string): Integer;
 begin
-  Result := -1;
+  Result := GS1BodyCheckDigit(AThirteenDigits, 13);
+end;
+
+{ Returns the digits of AValue completed with its check digit, or '' when AValue
+  is not all digits, is neither ABodyLen nor ABodyLen+1 long, or carries a wrong
+  check digit. }
+function CompleteGS1Digits(const AValue: string; ABodyLen: Integer): string;
+var
+  Body: string;
+  Check: Integer;
+begin
+  Result := '';
+  if (Length(AValue) <> ABodyLen) and (Length(AValue) <> ABodyLen + 1) then
+    Exit;
+  Body := Copy(AValue, 1, ABodyLen);
+  Check := GS1BodyCheckDigit(Body, ABodyLen);
+  if Check < 0 then
+    Exit; // non-digit in the body
+  if Length(AValue) = ABodyLen then
+    Exit(Body + Chr(48 + Check));
+  if (AValue[ABodyLen + 1] = Chr(48 + Check)) then
+    Result := AValue;
 end;
 
 function EAN13EncodeElements(const AValue: string): string;
@@ -868,6 +914,65 @@ begin
   Result := BitsToElementPattern(Bits);
 end;
 
+function EAN8EncodeElements(const AValue: string): string;
+var
+  Digits, Bits: string;
+  I: Integer;
+begin
+  Digits := CompleteGS1Digits(AValue, 7);
+  if Digits = '' then
+    Exit('');
+  Bits := '101'; // start guard
+  // Naming note: in this unit EAN13GCode holds the standard left-hand
+  // odd-parity ("A" / L) patterns - the EAN-13 left half picks it for parity A.
+  for I := 1 to 4 do
+    Bits := Bits + EAN13GCode(Ord(Digits[I]) - 48);
+  Bits := Bits + '01010'; // center guard
+  for I := 5 to 8 do
+    Bits := Bits + EAN13RCode(Ord(Digits[I]) - 48);
+  Bits := Bits + '101'; // end guard
+  Result := BitsToElementPattern(Bits);
+end;
+
+function UPCAEncodeElements(const AValue: string): string;
+var
+  Digits: string;
+begin
+  // A UPC-A symbol is an EAN-13 symbol whose first digit is 0 (parity AAAAAA).
+  Digits := CompleteGS1Digits(AValue, 11);
+  if Digits = '' then
+    Exit('');
+  Result := EAN13EncodeElements('0' + Digits);
+end;
+
+function ITF14EncodeElements(const AValue: string): string;
+const
+  // Narrow (1) / wide (3) element widths of digits 0..9.
+  Pat: array[0..9] of string = ('11331', '31113', '13113', '33111', '11313',
+    '31311', '13311', '11133', '31131', '13131');
+var
+  Digits: string;
+  P, K: Integer;
+begin
+  Digits := CompleteGS1Digits(AValue, 13);
+  if Digits = '' then
+    Exit('');
+  Result := '1111'; // start: narrow bar, space, bar, space
+  P := 1;
+  while P < Length(Digits) do
+  begin
+    // Interleaved: the first digit of a pair is carried by the bars, the
+    // second by the spaces.
+    for K := 1 to 5 do
+    begin
+      Result := Result + Pat[Ord(Digits[P]) - 48][K];
+      Result := Result + Pat[Ord(Digits[P + 1]) - 48][K];
+    end;
+    Inc(P, 2);
+  end;
+  Result := Result + '311'; // stop: wide bar, narrow space, narrow bar
+end;
+
 { ================= Shared element drawing ================= }
 
 function BarcodeElementTotalUnits(const AElements: string): Integer;
@@ -896,6 +1001,12 @@ begin
       end;
     bsEAN13:
       Result := EAN13EncodeElements(AValue);
+    bsEAN8:
+      Result := EAN8EncodeElements(AValue);
+    bsUPCA:
+      Result := UPCAEncodeElements(AValue);
+    bsITF14:
+      Result := ITF14EncodeElements(AValue);
   else
     Result := '';
   end;
@@ -1037,7 +1148,7 @@ begin
   case FSymbology of
     bsCode39:
       DrawCode39Barcode(C, S, R, BarTop, BarBottom, DrawW);
-    bsCode128, bsEAN13:
+    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14:
       DrawBarcodeElements(C, EncodeBarcodeElements(FSymbology, S),
         R, BarTop, BarBottom, DrawW);
     bsQR:
@@ -1126,7 +1237,7 @@ begin
   case FSymbology of
     bsCode39:
       Rects := LayoutCode39BarRects(S, R, BarTop, BarBottom, DrawW);
-    bsCode128, bsEAN13:
+    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14:
       Rects := LayoutElementBarRects(EncodeBarcodeElements(FSymbology, S),
         R, BarTop, BarBottom, DrawW);
     bsQR:

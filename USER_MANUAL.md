@@ -20,6 +20,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 - **Insert Bands**: Add report sections (title, header, footer, master data, summary).
 - **Insert Objects**: Place visual elements in bands.
 - **Align/Distribute**: Align and space objects with toolbar buttons.
+- **Barcodes**: the barcode object's `Symbology` supports Code 39, Code 128, EAN-13, QR, and (new) **EAN-8**, **UPC-A** and **ITF-14** (GTIN-14). For these, give the digits without the check digit (7, 11 or 13 digits) and it is added; a value that already includes a check digit must have the right one. A wrong check digit, wrong length or a non-digit draws no bars rather than a wrong symbol. Leave generous white space around EAN/UPC symbols (scanners need a quiet zone); the object draws no light margin of its own. Older builds do not know the new symbologies and would draw plain bars instead.
 - **Zoom/View**: Zoom in/out, toggle grid/rulers/margins.
 
 ## Keyboard Shortcuts
