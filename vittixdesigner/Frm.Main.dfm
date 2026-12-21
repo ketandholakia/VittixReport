@@ -930,6 +930,10 @@ object frmMain: TfrmMain
         Caption = 'Pa&rameters...'
         OnClick = mnuParametersClick
       end
+      object mnuStyles: TMenuItem
+        Caption = '&Styles...'
+        OnClick = mnuStylesClick
+      end
       object mnuSep11: TMenuItem
         Caption = '-'
       end

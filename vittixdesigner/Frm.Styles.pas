@@ -1,0 +1,261 @@
+unit Frm.Styles;
+
+{
+  Frm.Styles
+  ==========
+  "Report Styles" dialog: edit the named styles a report defines (name plus
+  font / background / border colour). The form is built in code and holds no
+  report state; the caller loads rows in, reads rows out, and applies them
+  through the designer's snapshot command so the change is undoable.
+
+  A colour cell is empty (not set) or #RRGGBB. Double-click a colour cell to
+  pick a colour; Clear Colour empties the current cell. Validation lives in
+  Frm.Styles.Helpers (pure, unit-tested); the dialog only refuses to close
+  while the rows are invalid.
+}
+
+interface
+
+uses
+  System.Classes,
+  System.SysUtils,
+  System.Types,
+  System.UITypes,
+  Vcl.Controls,
+  Vcl.Dialogs,
+  Vcl.ExtCtrls,
+  Vcl.Forms,
+  Vcl.Graphics,
+  Vcl.Grids,
+  Vcl.StdCtrls,
+  Frm.Styles.Helpers;
+
+type
+  TfrmStyles = class(TForm)
+  private
+    FGrid: TStringGrid;
+    FHint: TLabel;
+    FBtnAdd: TButton;
+    FBtnRemove: TButton;
+    FBtnClear: TButton;
+    FBtnOK: TButton;
+    FBtnCancel: TButton;
+    procedure AddClick(Sender: TObject);
+    procedure RemoveClick(Sender: TObject);
+    procedure ClearClick(Sender: TObject);
+    procedure GridDblClick(Sender: TObject);
+    procedure GridDrawCell(Sender: TObject; ACol, ARow: Integer; Rect: TRect;
+      State: TGridDrawState);
+    procedure FormCloseQueryHandler(Sender: TObject; var CanClose: Boolean);
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure LoadRows(const ARows: TStyleRows);
+    function Rows: TStyleRows;
+  end;
+
+implementation
+
+const
+  COL_NAME = 0;
+  COL_FONT = 1;
+  COL_BACK = 2;
+  COL_BORDER = 3;
+
+constructor TfrmStyles.Create(AOwner: TComponent);
+begin
+  inherited CreateNew(AOwner);
+  Caption := 'Report Styles';
+  BorderStyle := bsDialog;
+  Position := poMainFormCenter;
+  ClientWidth := 560;
+  ClientHeight := 364;
+
+  FHint := TLabel.Create(Self);
+  FHint.Parent := Self;
+  FHint.SetBounds(16, 12, 528, 48);
+  FHint.AutoSize := False;
+  FHint.WordWrap := True;
+  FHint.Caption :=
+    'Named styles a text object can use through its StyleName, or a style ' +
+    'rule can apply. Double-click a colour cell to pick a colour; an empty ' +
+    'colour is left unchanged. Names are not case-sensitive.';
+
+  FGrid := TStringGrid.Create(Self);
+  FGrid.Parent := Self;
+  FGrid.SetBounds(16, 68, 528, 224);
+  FGrid.ColCount := 4;
+  FGrid.RowCount := 2;
+  FGrid.FixedRows := 1;
+  FGrid.FixedCols := 0;
+  FGrid.Options := FGrid.Options + [goEditing, goColSizing, goTabs] -
+    [goRangeSelect];
+  FGrid.DefaultRowHeight := 22;
+  FGrid.DefaultDrawing := True;
+  FGrid.ColWidths[COL_NAME] := 150;
+  FGrid.ColWidths[COL_FONT] := 118;
+  FGrid.ColWidths[COL_BACK] := 118;
+  FGrid.ColWidths[COL_BORDER] := 118;
+  FGrid.Cells[COL_NAME, 0] := 'Name';
+  FGrid.Cells[COL_FONT, 0] := 'Font colour';
+  FGrid.Cells[COL_BACK, 0] := 'Background';
+  FGrid.Cells[COL_BORDER, 0] := 'Border colour';
+  FGrid.OnDblClick := GridDblClick;
+  FGrid.OnDrawCell := GridDrawCell;
+  FGrid.Row := 1;
+  FGrid.Col := COL_NAME;
+
+  FBtnAdd := TButton.Create(Self);
+  FBtnAdd.Parent := Self;
+  FBtnAdd.SetBounds(16, 304, 80, 28);
+  FBtnAdd.Caption := '&Add';
+  FBtnAdd.OnClick := AddClick;
+
+  FBtnRemove := TButton.Create(Self);
+  FBtnRemove.Parent := Self;
+  FBtnRemove.SetBounds(104, 304, 80, 28);
+  FBtnRemove.Caption := '&Remove';
+  FBtnRemove.OnClick := RemoveClick;
+
+  FBtnClear := TButton.Create(Self);
+  FBtnClear.Parent := Self;
+  FBtnClear.SetBounds(192, 304, 104, 28);
+  FBtnClear.Caption := 'Clear &colour';
+  FBtnClear.OnClick := ClearClick;
+
+  FBtnOK := TButton.Create(Self);
+  FBtnOK.Parent := Self;
+  FBtnOK.SetBounds(376, 304, 80, 28);
+  FBtnOK.Caption := 'OK';
+  FBtnOK.Default := True;
+  FBtnOK.ModalResult := mrOk;
+
+  FBtnCancel := TButton.Create(Self);
+  FBtnCancel.Parent := Self;
+  FBtnCancel.SetBounds(464, 304, 80, 28);
+  FBtnCancel.Caption := 'Cancel';
+  FBtnCancel.Cancel := True;
+  FBtnCancel.ModalResult := mrCancel;
+
+  OnCloseQuery := FormCloseQueryHandler;
+end;
+
+procedure TfrmStyles.LoadRows(const ARows: TStyleRows);
+var
+  I: Integer;
+begin
+  FGrid.RowCount := Length(ARows) + 1;
+  for I := 0 to High(ARows) do
+  begin
+    FGrid.Cells[COL_NAME, I + 1] := ARows[I].Name;
+    FGrid.Cells[COL_FONT, I + 1] := ARows[I].FontColor;
+    FGrid.Cells[COL_BACK, I + 1] := ARows[I].Background;
+    FGrid.Cells[COL_BORDER, I + 1] := ARows[I].BorderColor;
+  end;
+  if FGrid.RowCount < 2 then
+    FGrid.RowCount := 2; // keep one blank editable row; blank rows are skipped
+end;
+
+function TfrmStyles.Rows: TStyleRows;
+var
+  I, N: Integer;
+  R: TStyleRow;
+begin
+  Result := nil;
+  N := 0;
+  for I := 1 to FGrid.RowCount - 1 do
+  begin
+    R.Name := Trim(FGrid.Cells[COL_NAME, I]);
+    R.FontColor := Trim(FGrid.Cells[COL_FONT, I]);
+    R.Background := Trim(FGrid.Cells[COL_BACK, I]);
+    R.BorderColor := Trim(FGrid.Cells[COL_BORDER, I]);
+    // A completely blank row is just spare grid space, not a style.
+    if (R.Name = '') and (R.FontColor = '') and (R.Background = '') and
+       (R.BorderColor = '') then
+      Continue;
+    SetLength(Result, N + 1);
+    Result[N] := R;
+    Inc(N);
+  end;
+end;
+
+procedure TfrmStyles.AddClick(Sender: TObject);
+begin
+  FGrid.RowCount := FGrid.RowCount + 1;
+  FGrid.Row := FGrid.RowCount - 1;
+  FGrid.Col := COL_NAME;
+  FGrid.SetFocus;
+end;
+
+procedure TfrmStyles.RemoveClick(Sender: TObject);
+var
+  I: Integer;
+begin
+  if FGrid.Row < 1 then Exit;
+  if FGrid.RowCount <= 2 then
+  begin
+    for I := 0 to FGrid.ColCount - 1 do
+      FGrid.Cells[I, 1] := '';
+    Exit;
+  end;
+  for I := FGrid.Row to FGrid.RowCount - 2 do
+    FGrid.Rows[I].Assign(FGrid.Rows[I + 1]);
+  FGrid.RowCount := FGrid.RowCount - 1;
+end;
+
+procedure TfrmStyles.ClearClick(Sender: TObject);
+begin
+  if (FGrid.Row >= 1) and (FGrid.Col > COL_NAME) then
+    FGrid.Cells[FGrid.Col, FGrid.Row] := '';
+end;
+
+procedure TfrmStyles.GridDblClick(Sender: TObject);
+var
+  Dlg: TColorDialog;
+  C: TColor;
+begin
+  if (FGrid.Row < 1) or (FGrid.Col = COL_NAME) then Exit;
+  Dlg := TColorDialog.Create(Self);
+  try
+    if TryStyleTextToColor(FGrid.Cells[FGrid.Col, FGrid.Row], C) and
+       (C <> clNone) then
+      Dlg.Color := C;
+    if Dlg.Execute then
+      FGrid.Cells[FGrid.Col, FGrid.Row] := ColorToStyleText(Dlg.Color);
+  finally
+    Dlg.Free;
+  end;
+end;
+
+procedure TfrmStyles.GridDrawCell(Sender: TObject; ACol, ARow: Integer;
+  Rect: TRect; State: TGridDrawState);
+var
+  C: TColor;
+  Sw: TRect;
+begin
+  if (ARow < 1) or (ACol = COL_NAME) then Exit;
+  // Default drawing has painted the text; add a small swatch at the right edge.
+  if TryStyleTextToColor(FGrid.Cells[ACol, ARow], C) and (C <> clNone) then
+  begin
+    Sw := System.Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
+      Rect.Bottom - 3);
+    FGrid.Canvas.Brush.Color := C;
+    FGrid.Canvas.Pen.Color := clGray;
+    FGrid.Canvas.Rectangle(Sw);
+  end;
+end;
+
+procedure TfrmStyles.FormCloseQueryHandler(Sender: TObject;
+  var CanClose: Boolean);
+var
+  Msg: string;
+begin
+  if ModalResult <> mrOk then Exit;
+  if not ValidateStyleRows(Rows, Msg) then
+  begin
+    MessageDlg(Msg, mtWarning, [mbOK], 0);
+    CanClose := False;
+    ModalResult := mrNone;
+  end;
+end;
+
+end.

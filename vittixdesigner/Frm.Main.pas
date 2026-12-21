@@ -172,6 +172,7 @@ type
       mnuPageSetup  : TMenuItem;
       mnuBandMgr    : TMenuItem;
       mnuParameters : TMenuItem;
+      mnuStyles : TMenuItem;
       mnuSep11      : TMenuItem;
       mnuReportProps: TMenuItem;
     mnuHelp        : TMenuItem;
@@ -325,6 +326,7 @@ type
     procedure mnuPageSetupClick(Sender: TObject);
     procedure mnuBandMgrClick(Sender: TObject);
     procedure mnuParametersClick(Sender: TObject);
+    procedure mnuStylesClick(Sender: TObject);
     procedure mnuReportPropsClick(Sender: TObject);
     procedure mnuCreateSimpleSampleReportClick(Sender: TObject);
     procedure mnuCreateSampleGroupedReportClick(Sender: TObject);
@@ -643,6 +645,8 @@ uses
   Frm.ReportProperties,
   Frm.ParameterDeclarations,
   Frm.ParameterDeclarations.Helpers,
+  Frm.Styles,
+  Frm.Styles.Helpers,
   Frm.ParameterPrompt,
   Frm.Preview,
   Frm.About,
@@ -2476,6 +2480,33 @@ begin
       // OK adds no history, and the change is undoable.
       Staged := TReportSerializer.CloneReport(FDesigner.Report);
       ApplyParameterRowsToModel(Frm.Rows, Staged);
+      AfterJSON := TReportSerializer.SaveToJSON(Staged);
+      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON);
+    end;
+  finally
+    Staged.Free;
+    Frm.Free;
+  end;
+end;
+
+procedure TfrmMain.mnuStylesClick(Sender: TObject);
+var
+  Frm: TfrmStyles;
+  Staged: TReportModel;
+  BeforeJSON: string;
+  AfterJSON: string;
+begin
+  BeforeJSON := TReportSerializer.SaveToJSON(FDesigner.Report);
+  Staged := nil;
+  Frm := TfrmStyles.Create(Application);
+  try
+    Frm.LoadRows(StyleRowsFromModel(FDesigner.Report));
+    if Frm.ShowModal = mrOk then
+    begin
+      // Same staged-clone snapshot path as Parameters: undoable, and a no-op
+      // OK adds no history.
+      Staged := TReportSerializer.CloneReport(FDesigner.Report);
+      ApplyStyleRowsToModel(Frm.Rows, Staged);
       AfterJSON := TReportSerializer.SaveToJSON(Staged);
       ApplyBandManagerSnapshot(BeforeJSON, AfterJSON);
     end;
