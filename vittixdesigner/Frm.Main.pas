@@ -3992,6 +3992,7 @@ begin
   FModified := False;
   FReportMetadataDirty := False;
   UpdateTitleBar;
+  UpdateStatusBar;  // file panel (Panels[2]): new name, no modified marker
   StatusBar1.Panels[1].Text := 'Saved: ' + ExtractFileName(FCurrentFile);
   AddRecentFile(FCurrentFile);
 end;
