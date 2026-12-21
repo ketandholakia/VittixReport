@@ -146,7 +146,37 @@ type
     property Description: string read FDescription write FDescription;
   end;
 
+
+// Persisted/display names of the parameter types ('String', 'Integer', ...).
+function ReportParameterTypeName(AType: TReportParameterType): string;
+function TryParseReportParameterType(const AName: string;
+  out AType: TReportParameterType): Boolean;
+
 implementation
+
+const
+  ParameterTypeNames: array[TReportParameterType] of string =
+    ('String', 'Integer', 'Float', 'Date', 'Boolean');
+
+function ReportParameterTypeName(AType: TReportParameterType): string;
+begin
+  Result := ParameterTypeNames[AType];
+end;
+
+function TryParseReportParameterType(const AName: string;
+  out AType: TReportParameterType): Boolean;
+var
+  T: TReportParameterType;
+begin
+  Result := False;
+  AType := rptString;
+  for T := Low(TReportParameterType) to High(TReportParameterType) do
+    if SameText(ParameterTypeNames[T], AName) then
+    begin
+      AType := T;
+      Exit(True);
+    end;
+end;
 
 { ================= Constructor / Destructor ================= }
 
