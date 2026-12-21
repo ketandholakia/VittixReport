@@ -56,6 +56,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 - Common uses are conditional formatting, `DisplayFormat`/`EditMask` on fields, `PrintWhen` visibility rules, and `SUM()` aggregates in group footers.
 - Runtime `OnBeforePrint` / `OnAfterPrint` callbacks are assigned by the host application in Delphi code; the designer does not execute persisted event text.
 - A report file may declare the runtime parameters it uses (`ParameterDeclarations`: name, type, default, caption). Declared defaults fill any `[Param.Name]` the host application did not supply; a value set in `Parameters` always wins. Edit them with **Report > Parameters...** (name, type, default, caption; changes can be undone). There is no value prompt before preview yet.
+- Group header bands have an optional **BookmarkExpression** property (for example `[Region]`). When set, the PDF export adds one bookmark per printed group header, nested by group level, so the PDF viewer shows a navigable outline. Leave it empty for no bookmarks; other band types ignore it. Hyperlinks and a table of contents are not available yet.
 - See the demo templates and the report events reference for working examples.
 
 ## Troubleshooting

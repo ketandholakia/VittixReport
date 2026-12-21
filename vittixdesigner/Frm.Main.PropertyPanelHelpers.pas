@@ -56,6 +56,8 @@ begin
     Exit('Allow control height to shrink when content is empty')
   else if SameText(AKey, 'GroupField') then
     Exit('Field used for grouping band sections')
+  else if SameText(AKey, 'BookmarkExpression') then
+    Exit('Group header only: expression for the PDF bookmark title (e.g. [Region]); empty = no bookmark')
   else if SameText(AKey, 'MasterField') then
     Exit('Field from the master dataset used to link detail records')
   else if SameText(AKey, 'DetailField') then
@@ -102,9 +104,9 @@ end;
 
 procedure PromoteImportantProperties(APropEditor: TValueListEditor; AObj: TReportObject);
 const
-  BandKeys: array[0..16] of string = (
+  BandKeys: array[0..17] of string = (
     'BandType', 'Height', 'DataSetName', 'MasterField', 'DetailField',
-    'GroupField', 'GroupLevel',
+    'GroupField', 'GroupLevel', 'BookmarkExpression',
     'CanGrow', 'CanShrink', 'StartNewPage', 'Visible', 'PrintWhen',
     'BackColor', 'BackColorTransparent', 'BackColorCondition',
     'OnBeforePrint', 'OnAfterPrint'
@@ -234,7 +236,7 @@ begin
   if AObj is TReportBand then
   begin
     if APropEditor.Strings.IndexOfName('[Data]') < 0 then
-      InsertGroupAt('Data', FindFirstExistingIndex(['DataSetName', 'MasterField', 'DetailField', 'GroupField', 'GroupLevel']));
+      InsertGroupAt('Data', FindFirstExistingIndex(['DataSetName', 'MasterField', 'DetailField', 'GroupField', 'GroupLevel', 'BookmarkExpression']));
     if APropEditor.Strings.IndexOfName('[Behavior]') < 0 then
       InsertGroupAt('Behavior', FindFirstExistingIndex(['CanGrow', 'CanShrink', 'StartNewPage']));
   end;

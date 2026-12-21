@@ -859,6 +859,9 @@ begin
   JSON.AddPair('PageSettings',        PageSettingsToJSON(Band.PageSettings));
   JSON.AddPair('OnBeforePrint',       Band.OnBeforePrint);
   JSON.AddPair('OnAfterPrint',        Band.OnAfterPrint);
+  // Optional: omitted when empty so existing bands serialise exactly as before.
+  if Band.BookmarkExpression <> '' then
+    JSON.AddPair('BookmarkExpression', Band.BookmarkExpression);
 
   ChildArr := TJSONArray.Create;
   for Child in Band.Children do
@@ -893,6 +896,7 @@ begin
     JSONToPageSettings(JSON.GetValue('PageSettings') as TJSONObject, Band.PageSettings);
   Band.OnBeforePrint        := JSON.GetValue<string>('OnBeforePrint', '');
   Band.OnAfterPrint         := JSON.GetValue<string>('OnAfterPrint',  '');
+  Band.BookmarkExpression   := JSON.GetValue<string>('BookmarkExpression', '');
 
   // In v1, there was no Children array persisted.
   // We're loading v2+ here, but gracefully missing.  A present but non-array

@@ -307,6 +307,8 @@ type
     procedure CloseRemainingGroups(const AActiveGroupHeader: TBooleanDynArray; AHasAnyActiveGroup: Boolean; AHasOpenedGroups: Boolean);
     procedure PrintSummaryWithSpaceCheck;
     function FinalizePass(const AActiveGroupHeader: TBooleanDynArray; AHasAnyActiveGroup, AHasOpenedGroups: Boolean): Integer;
+    procedure AddGroupBookmark(ABand: TReportBand;
+      const AContext: TExpressionContext);
     procedure PrintBand(ABand: TReportBand; ADataSet: TDataSet = nil;
       AEffectiveHeight: Integer = -1; AUserDataSet: TVittixUserDataSet = nil);
     procedure PrintBandWithSpaceCheck(ABand: TReportBand; ADataSet: TDataSet = nil;
@@ -1653,7 +1655,10 @@ var
 begin
   FPages.Clear;
   if AReportProgress and Assigned(FExportDocument) then
+  begin
     FExportDocument.Pages.Clear;
+    FExportDocument.Bookmarks.Clear;
+  end;
   FPlanner.ResetSession;
   // Phase C: never leak stream state into the next pass/report.
   ReleaseStreamsAbove(0);
@@ -2129,6 +2134,23 @@ end;
 
 { ================= Band Printing ================= }
 
+procedure TReportEngine.AddGroupBookmark(ABand: TReportBand;
+  const AContext: TExpressionContext);
+var
+  Title: string;
+begin
+  try
+    Title := Trim(VarToStr(
+      TReportExpression.Evaluate(ABand.BookmarkExpression, AContext)));
+  except
+    // An unusable expression adds no bookmark; the report still renders.
+    Exit;
+  end;
+  if Title = '' then Exit;
+  FExportDocument.AddBookmark(Title, ABand.GroupLevel + 1,
+    FPlanner.PageNumber - 1, FPlanner.CursorY);
+end;
+
 procedure TReportEngine.PrintBand(ABand: TReportBand; ADataSet: TDataSet;
   AEffectiveHeight: Integer; AUserDataSet: TVittixUserDataSet);
 var
@@ -2254,6 +2276,12 @@ begin
     FOnBeforeBand(Self, Self, ABand, Ctx, CanPrintBand);
   if not CanPrintBand then
     Exit;
+
+  // PDF bookmark for a group header (final render pass only). The band's page
+  // and top are final here: page-break and space checks have already run.
+  if (ABand.BandType = btGroupHeader) and (ABand.BookmarkExpression <> '') and
+     IsCapturingExportCommands then
+    AddGroupBookmark(ABand, Ctx);
 
   // CanGrow / CanShrink — compute effective height using MeasuredBottom
   // (TReportMemoObject overrides MeasuredBottom to compute dynamic text height)
