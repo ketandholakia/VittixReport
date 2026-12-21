@@ -213,7 +213,7 @@ var
   D: TReportExportDocument;
   Pdf, Root: string;
 begin
-  D := NewDoc(2);
+  D := NewDoc(3);
   try
     D.AddBookmark('Ch1', 1, 0, 10);
     D.AddBookmark('Ch1.1', 2, 0, 50);
@@ -250,8 +250,8 @@ begin
   Kids := Trim(Copy(Pdf, P + 7, Q - P - 7));     // "a 0 R b 0 R c 0 R"
   Parts := SplitString(Kids, ' ');
   PageObj := StrToInt(Parts[3]);                   // the second page object
-  Assert.IsTrue(Pos(Format('/Dest [%d 0 R /XYZ 0 700 null]', [PageObj]), Pdf) > 0,
-    'destination = page 2 object, y = 792 - 92 = 700');
+  Assert.IsTrue(Pos(Format('/Dest [%d 0 R /XYZ 0 525 null]', [PageObj]), Pdf) > 0,
+    'destination = page 2 object, y = (792 - 92) px * 0.75 pt/px = 525');
 end;
 
 procedure TPdfOutlineTests.Test_Xref_StaysValidWithOutline;
@@ -293,7 +293,7 @@ var
   D: TReportExportDocument;
   Pdf: string;
 begin
-  D := NewDoc(1);
+  D := NewDoc(2);
   try
     D.AddBookmark('Top', 1, 0, 10);
     D.AddBookmark('Deep', 4, 0, 20);   // jumps 1 -> 4: must nest under Top

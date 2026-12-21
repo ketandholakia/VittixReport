@@ -790,6 +790,11 @@ and must keep `.vrt` backward compatibility.
    add export-to-HTML/XLSX/Text and email from preview (exporters already exist).
 3. **PDF navigation.** Outline/bookmarks and TOC, hyperlinks (note
    `LayoutBookmarks.pas` is dataset-record bookmarks, not PDF navigation).
+   **Slice A DONE (post-1.0):** `TReportExportDocument.Bookmarks` + the vector PDF
+   writer emit the /Outlines tree (no producer yet). Slices B (engine producer
+   + `.vrt` property + designer), C (hyperlinks) and D (TOC) remain parked.
+   Separate finding: the writer pads xref entries to 21 bytes (spec: 20);
+   strict readers repair it, not yet fixed.
 4. **Report parameters.** Typed parameters, defaults, lookup lists and a
    value-prompt dialog before preview, plus a designer editor (`Parameters:
    TStrings` and `PARAM()` already exist).
