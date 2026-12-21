@@ -15,6 +15,7 @@ interface
 
 uses
   System.SysUtils,
+  System.Character,
   Vittix.Report.Model;
 
 type
@@ -45,25 +46,125 @@ procedure ApplyParameterRowsToModel(const ARows: TParameterRows;
 implementation
 
 function IsValidParameterName(const AName: string): Boolean;
+var
+  I: Integer;
+  C: Char;
 begin
-  Result := False;
+  Result := AName <> '';
+  if not Result then Exit;
+  for I := 1 to Length(AName) do
+  begin
+    C := AName[I];
+    if not (C.IsLetter or (C = '_') or ((I > 1) and C.IsDigit)) then
+      Exit(False);
+  end;
+end;
+
+{ Empty defaults are always allowed (the parameter then has no default). }
+function DefaultMatchesType(AType: TReportParameterType;
+  const AValue: string): Boolean;
+var
+  I: Integer;
+  F: Double;
+  D: TDateTime;
+  FS: TFormatSettings;
+begin
+  if AValue = '' then Exit(True);
+  case AType of
+    rptInteger:
+      Result := TryStrToInt(AValue, I);
+    rptFloat:
+      Result := TryStrToFloat(AValue, F, TFormatSettings.Invariant);
+    rptDate:
+      begin
+        FS := TFormatSettings.Invariant;
+        FS.ShortDateFormat := 'yyyy-mm-dd';
+        FS.DateSeparator := '-';
+        Result := (Length(AValue) = 10) and TryStrToDate(AValue, D, FS);
+      end;
+    rptBoolean:
+      Result := SameText(AValue, 'true') or SameText(AValue, 'false');
+  else
+    Result := True; // rptString: anything goes
+  end;
 end;
 
 function ValidateParameterRows(const ARows: TParameterRows;
   out AMessage: string): Boolean;
+var
+  I, J: Integer;
+  T: TReportParameterType;
 begin
   AMessage := '';
+  for I := 0 to High(ARows) do
+  begin
+    if not IsValidParameterName(ARows[I].Name) then
+    begin
+      AMessage := Format(
+        'Row %d: "%s" is not a valid parameter name (letters, digits and ' +
+        'underscore; must not start with a digit).', [I + 1, ARows[I].Name]);
+      Exit(False);
+    end;
+    for J := 0 to I - 1 do
+      if SameText(ARows[J].Name, ARows[I].Name) then
+      begin
+        AMessage := Format('Row %d: the parameter name "%s" is already used in row %d.',
+          [I + 1, ARows[J].Name, J + 1]);
+        Exit(False);
+      end;
+    if not TryParseReportParameterType(ARows[I].TypeName, T) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a known type.',
+        [I + 1, ARows[I].TypeName]);
+      Exit(False);
+    end;
+    if not DefaultMatchesType(T, ARows[I].DefaultValue) then
+    begin
+      AMessage := Format(
+        'Row %d: the default "%s" is not a valid %s value.',
+        [I + 1, ARows[I].DefaultValue, ARows[I].TypeName]);
+      Exit(False);
+    end;
+  end;
   Result := True;
 end;
 
 function ParameterRowsFromModel(AModel: TReportModel): TParameterRows;
+var
+  I: Integer;
+  D: TReportParameterDecl;
 begin
   Result := nil;
+  if not Assigned(AModel) then Exit;
+  SetLength(Result, AModel.ParameterDeclarations.Count);
+  for I := 0 to AModel.ParameterDeclarations.Count - 1 do
+  begin
+    D := AModel.ParameterDeclarations[I];
+    Result[I].Name := D.Name;
+    Result[I].TypeName := ReportParameterTypeName(D.DataType);
+    Result[I].DefaultValue := D.DefaultValue;
+    Result[I].Caption := D.Caption;
+  end;
 end;
 
 procedure ApplyParameterRowsToModel(const ARows: TParameterRows;
   AModel: TReportModel);
+var
+  I: Integer;
+  D: TReportParameterDecl;
+  T: TReportParameterType;
 begin
+  AModel.ParameterDeclarations.Clear;
+  for I := 0 to High(ARows) do
+  begin
+    D := TReportParameterDecl.Create;
+    D.Name := Trim(ARows[I].Name);
+    if TryParseReportParameterType(ARows[I].TypeName, T) then
+      D.DataType := T;
+    D.DefaultValue := ARows[I].DefaultValue;
+    D.Caption := ARows[I].Caption;
+    AModel.ParameterDeclarations.Add(D);
+  end;
 end;
 
 end.

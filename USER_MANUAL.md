@@ -55,7 +55,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 - Text objects can embed field and variable references such as `[Name]`.
 - Common uses are conditional formatting, `DisplayFormat`/`EditMask` on fields, `PrintWhen` visibility rules, and `SUM()` aggregates in group footers.
 - Runtime `OnBeforePrint` / `OnAfterPrint` callbacks are assigned by the host application in Delphi code; the designer does not execute persisted event text.
-- A report file may declare the runtime parameters it uses (`ParameterDeclarations`: name, type, default, caption). Declared defaults fill any `[Param.Name]` the host application did not supply; a value set in `Parameters` always wins. There is no designer editor or prompt for declarations yet, so they are edited in the `.vrt` file.
+- A report file may declare the runtime parameters it uses (`ParameterDeclarations`: name, type, default, caption). Declared defaults fill any `[Param.Name]` the host application did not supply; a value set in `Parameters` always wins. Edit them with **Report > Parameters...** (name, type, default, caption; changes can be undone). There is no value prompt before preview yet.
 - See the demo templates and the report events reference for working examples.
 
 ## Troubleshooting

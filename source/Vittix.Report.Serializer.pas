@@ -1194,10 +1194,6 @@ begin
     AList.Add(Arr.Items[i].Value);
 end;
 
-const
-  ParamTypeNames: array[TReportParameterType] of string =
-    ('String', 'Integer', 'Float', 'Date', 'Boolean');
-
 function ParameterDeclsToJSON(R: TReportModel): TJSONArray;
 var
   D: TReportParameterDecl;
@@ -1208,7 +1204,7 @@ begin
   begin
     O := TJSONObject.Create;
     O.AddPair('Name', D.Name);
-    O.AddPair('Type', ParamTypeNames[D.DataType]);
+    O.AddPair('Type', ReportParameterTypeName(D.DataType));
     O.AddPair('Default', D.DefaultValue);
     if D.Caption <> '' then
       O.AddPair('Caption', D.Caption);
@@ -1277,15 +1273,10 @@ begin
         TypeName := 'String';
         F := O.GetValue('Type');
         if F is TJSONString then TypeName := F.Value;
-        Found := False;
-        for T := Low(TReportParameterType) to High(TReportParameterType) do
-          if SameText(ParamTypeNames[T], TypeName) then
-          begin
-            D.DataType := T;
-            Found := True;
-            Break;
-          end;
-        if not Found then
+        Found := TryParseReportParameterType(TypeName, T);
+        if Found then
+          D.DataType := T
+        else
         begin
           AResult.AddError(
             Format('Unknown parameter type ''%s'' for ''%s''', [TypeName, D.Name]),

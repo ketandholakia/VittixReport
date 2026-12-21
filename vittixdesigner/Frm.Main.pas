@@ -171,6 +171,7 @@ type
       mnuPreview    : TMenuItem;
       mnuPageSetup  : TMenuItem;
       mnuBandMgr    : TMenuItem;
+      mnuParameters : TMenuItem;
       mnuSep11      : TMenuItem;
       mnuReportProps: TMenuItem;
     mnuHelp        : TMenuItem;
@@ -323,6 +324,7 @@ type
     procedure mnuPreviewClick(Sender: TObject);
     procedure mnuPageSetupClick(Sender: TObject);
     procedure mnuBandMgrClick(Sender: TObject);
+    procedure mnuParametersClick(Sender: TObject);
     procedure mnuReportPropsClick(Sender: TObject);
     procedure mnuCreateSimpleSampleReportClick(Sender: TObject);
     procedure mnuCreateSampleGroupedReportClick(Sender: TObject);
@@ -639,6 +641,8 @@ uses
   Frm.BandManager,
   Frm.PageSettings,
   Frm.ReportProperties,
+  Frm.ParameterDeclarations,
+  Frm.ParameterDeclarations.Helpers,
   Frm.Preview,
   Frm.About,
   Frm.Main.RuntimeDemoUI,
@@ -2437,6 +2441,34 @@ begin
     end;
   finally
     StagedReport.Free;
+    Frm.Free;
+  end;
+end;
+
+procedure TfrmMain.mnuParametersClick(Sender: TObject);
+var
+  Frm: TfrmParameterDeclarations;
+  Staged: TReportModel;
+  BeforeJSON: string;
+  AfterJSON: string;
+begin
+  BeforeJSON := TReportSerializer.SaveToJSON(FDesigner.Report);
+  Staged := nil;
+  Frm := TfrmParameterDeclarations.Create(Application);
+  try
+    Frm.LoadRows(ParameterRowsFromModel(FDesigner.Report));
+    if Frm.ShowModal = mrOk then
+    begin
+      // Edit a clone and apply it as a snapshot command, like the Band
+      // Manager: the live model is not touched until the command runs, a no-op
+      // OK adds no history, and the change is undoable.
+      Staged := TReportSerializer.CloneReport(FDesigner.Report);
+      ApplyParameterRowsToModel(Frm.Rows, Staged);
+      AfterJSON := TReportSerializer.SaveToJSON(Staged);
+      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON);
+    end;
+  finally
+    Staged.Free;
     Frm.Free;
   end;
 end;

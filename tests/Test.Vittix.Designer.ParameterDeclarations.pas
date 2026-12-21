@@ -40,6 +40,7 @@ type
     [Test] procedure Test_Apply_ReplacesExistingDeclarations;
     [Test] procedure Test_Apply_OutputSurvivesJsonRoundTrip;
     [Test] procedure Test_MainForm_HasParametersMenuUsingSnapshotUndo;
+    [Test] procedure Test_Dialog_StartsOnFirstDataRowNotTheHeader;
   end;
 
 implementation
@@ -225,6 +226,17 @@ begin
   Assert.IsTrue(Pos('ApplyBandManagerSnapshot',
     Copy(Pas, P, 2500)) > 0,
     'edits must go through the snapshot command so they can be undone');
+end;
+
+procedure TDesignerParameterDeclarationTests.Test_Dialog_StartsOnFirstDataRowNotTheHeader;
+var
+  Src: string;
+begin
+  // Found in the live check: the grid starts with row 0 current, so the first
+  // click/typing edited the fixed header cell.
+  Src := ReadSource('vittixdesigner' + PathDelim + 'Frm.ParameterDeclarations.pas');
+  Assert.IsTrue(Pos('FGrid.Row := 1', Src) > 0,
+    'the dialog must move the grid off the fixed header row');
 end;
 
 initialization
