@@ -25,7 +25,8 @@ type
     // --- appended after v1; ordinals 7+ safe to add ---
     btColumnHeader,   // 7 — Below PageHeader; repeats after every group header
     btDetail,         // 8 — Detail rows; can bind to a secondary dataset
-    btOverlay         // 9 — Drawn last over the full page (watermark / stamp)
+    btOverlay,         // 9 — Drawn last over the full page (watermark / stamp)
+    btNoData          // 10 - Prints once, after the page header, only when the data source has no rows
   );
 
 type

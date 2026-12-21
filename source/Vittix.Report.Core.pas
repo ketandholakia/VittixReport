@@ -37,6 +37,7 @@ const
   btColumnHeader  = Vittix.Report.Bands.btColumnHeader;
   btDetail        = Vittix.Report.Bands.btDetail;
   btOverlay       = Vittix.Report.Bands.btOverlay;
+  btNoData        = Vittix.Report.Bands.btNoData;
 
   stRectangle = Vittix.Report.Objects.stRectangle;
   stRoundRect = Vittix.Report.Objects.stRoundRect;

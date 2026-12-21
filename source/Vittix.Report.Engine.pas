@@ -246,6 +246,7 @@ type
     FFooterBand:        TReportBand;
     FSummaryBand:       TReportBand;
     FOverlayBand:       TReportBand;   // btOverlay — drawn last over the full page
+    FNoDataBand:        TReportBand;   // btNoData - printed once when the source has no rows
     FPrintingFooter:    Boolean;       // guards against recursive page breaks inside footer rendering
 
     FGroupStartBookmark:    TBookmark;
@@ -862,6 +863,7 @@ begin
     FFooterBand,
     FSummaryBand,
     FOverlayBand,
+    FNoDataBand,
     FGroupHeaders,
     FGroupFooters,
     FDetailBands);

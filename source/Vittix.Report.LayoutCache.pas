@@ -19,6 +19,7 @@ procedure CacheReportBands(
   out AFooterBand: TReportBand;
   out ASummaryBand: TReportBand;
   out AOverlayBand: TReportBand;
+  out ANoDataBand: TReportBand;
   AGroupHeaders: TObjectList<TReportBand>;
   AGroupFooters: TObjectList<TReportBand>;
   ADetailBands: TObjectList<TReportBand>);
@@ -34,6 +35,7 @@ procedure CacheReportBands(
   out AFooterBand: TReportBand;
   out ASummaryBand: TReportBand;
   out AOverlayBand: TReportBand;
+  out ANoDataBand: TReportBand;
   AGroupHeaders: TObjectList<TReportBand>;
   AGroupFooters: TObjectList<TReportBand>;
   ADetailBands: TObjectList<TReportBand>);
@@ -48,6 +50,7 @@ begin
   AFooterBand       := nil;
   ASummaryBand      := nil;
   AOverlayBand      := nil;
+  ANoDataBand       := nil;
 
   AGroupHeaders.Clear;
   AGroupFooters.Clear;
@@ -67,6 +70,8 @@ begin
         btPageFooter:    AFooterBand       := TReportBand(Obj);
         btReportSummary: ASummaryBand      := TReportBand(Obj);
         btOverlay:       AOverlayBand      := TReportBand(Obj);
+        btNoData:        if not Assigned(ANoDataBand) then
+                           ANoDataBand := TReportBand(Obj);
         btGroupHeader:   AGroupHeaders.Add(TReportBand(Obj));
         btGroupFooter:   AGroupFooters.Add(TReportBand(Obj));
       end;

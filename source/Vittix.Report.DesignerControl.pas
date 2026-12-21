@@ -429,7 +429,8 @@ const
     $00F0FFF0,  // btGroupFooter   pale green
     $00E0F4FF,  // btColumnHeader  pale cyan
     $00FFFFFF,  // btDetail        white (same as MasterData)
-    $00ECE8FF   // btOverlay       pale lavender
+    $00ECE8FF,   // btOverlay       pale lavender
+    $00E8F0FF    // btNoData        pale apricot
   );
 
   BAND_LABEL_COLORS: array[TReportBandType] of TColor = (
@@ -442,7 +443,8 @@ const
     $0080B080,  // btGroupFooter
     $00609898,  // btColumnHeader  teal
     $00909090,  // btDetail
-    $007878A0   // btOverlay       slate
+    $007878A0,   // btOverlay       slate
+    $006090C0    // btNoData        amber
   );
 
   BAND_LABELS: array[TReportBandType] of string = (
@@ -450,7 +452,8 @@ const
     'Master Data',   'Page Footer',
     'Summary',       'Group Header',
     'Group Footer',  'Column Header',
-    'Detail',        'Overlay'
+    'Detail',        'Overlay',
+    'No Data'
   );
 
   BAND_ORDER: array[TReportBandType] of Integer = (
@@ -463,7 +466,8 @@ const
     40,  // btGroupFooter
     2,   // btColumnHeader  â€” sorted just below PageHeader
     20,  // btDetail        â€” same sort order as MasterData
-    70   // btOverlay       â€” after everything
+    70,   // btOverlay       â€” after everything
+    25   // btNoData        - after the master rows
   );
 
 { -- Register ---------------------------------------------------------------- }
