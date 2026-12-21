@@ -1206,6 +1206,8 @@ function ParameterDeclsToJSON(R: TReportModel): TJSONArray;
 var
   D: TReportParameterDecl;
   O: TJSONObject;
+  ChoiceArr: TJSONArray;
+  Choice: string;
 begin
   Result := TJSONArray.Create;
   for D in R.ParameterDeclarations do
@@ -1216,6 +1218,13 @@ begin
     O.AddPair('Default', D.DefaultValue);
     if D.Caption <> '' then
       O.AddPair('Caption', D.Caption);
+    if Length(D.Choices) > 0 then
+    begin
+      ChoiceArr := TJSONArray.Create;
+      for Choice in D.Choices do
+        ChoiceArr.Add(Choice);
+      O.AddPair('Choices', ChoiceArr);
+    end;
     Result.AddElement(O);
   end;
 end;
@@ -1236,6 +1245,9 @@ var
   TypeName, Path: string;
   Found: Boolean;
   Seen: TStringList;
+  Choices: TArray<string>;
+  ChoicesOk: Boolean;
+  K: Integer;
 begin
   V := Root.GetValue('ParameterDeclarations');
   if not Assigned(V) then Exit;
@@ -1296,6 +1308,37 @@ begin
         if F is TJSONString then D.DefaultValue := F.Value;
         F := O.GetValue('Caption');
         if F is TJSONString then D.Caption := F.Value;
+
+        F := O.GetValue('Choices');
+        if Assigned(F) then
+        begin
+          if not (F is TJSONArray) then
+          begin
+            AResult.AddError(
+              Format('''%s.Choices'' must be an array of strings', [Path]),
+              Path + '.Choices', '', 'INVALID_PARAMETERDECLARATIONS');
+            Continue;
+          end;
+          SetLength(Choices, 0);
+          ChoicesOk := True;
+          for K := 0 to TJSONArray(F).Count - 1 do
+            if (TJSONArray(F).Items[K] is TJSONString) and
+               not (TJSONArray(F).Items[K] is TJSONNumber) then
+            begin
+              SetLength(Choices, Length(Choices) + 1);
+              Choices[High(Choices)] := TJSONArray(F).Items[K].Value;
+            end
+            else
+              ChoicesOk := False;
+          if not ChoicesOk then
+          begin
+            AResult.AddError(
+              Format('''%s.Choices'' must contain only strings', [Path]),
+              Path + '.Choices', '', 'INVALID_PARAMETERDECLARATIONS');
+            Continue;
+          end;
+          D.Choices := Choices;
+        end;
 
         AModel.ParameterDeclarations.Add(D);
         D := nil; // owned by the model

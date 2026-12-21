@@ -62,6 +62,8 @@ var
   Lbl: TLabel;
   Edit: TEdit;
   Check: TCheckBox;
+  Combo: TComboBox;
+  C: string;
 begin
   inherited CreateNew(AOwner);
   FRows := ARows;
@@ -99,6 +101,20 @@ begin
       Check.Caption := '';
       Check.Checked := SameText(ARows[I].Value, 'true');
       FEdits[I] := Check;
+    end
+    else if Length(ARows[I].Choices) > 0 then
+    begin
+      Combo := TComboBox.Create(Self);
+      Combo.Parent := FScroll;
+      Combo.SetBounds(188, 6 + I * ROW_H, 210, 22);
+      Combo.Style := csDropDownList;
+      for C in ARows[I].Choices do
+        Combo.Items.Add(C);
+      Combo.ItemIndex := Combo.Items.IndexOf(ARows[I].Value);
+      if (Combo.ItemIndex < 0) and (Combo.Items.Count > 0) and
+         (ARows[I].Value = '') then
+        Combo.ItemIndex := 0;
+      FEdits[I] := Combo;
     end
     else
     begin
@@ -143,6 +159,13 @@ begin
         Result[I].Value := 'true'
       else
         Result[I].Value := 'false';
+    end
+    else if FEdits[I] is TComboBox then
+    begin
+      if TComboBox(FEdits[I]).ItemIndex >= 0 then
+        Result[I].Value := TComboBox(FEdits[I]).Items[TComboBox(FEdits[I]).ItemIndex]
+      else
+        Result[I].Value := '';
     end
     else
       Result[I].Value := Trim(TEdit(FEdits[I]).Text);

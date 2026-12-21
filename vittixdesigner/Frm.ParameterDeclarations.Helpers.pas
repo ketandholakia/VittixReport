@@ -57,13 +57,30 @@ procedure ApplyParameterRowsToModel(const ARows: TParameterRows;
 implementation
 
 function SplitChoices(const AText: string): TArray<string>;
+var
+  Part: string;
+  T: string;
 begin
   Result := nil;
+  for Part in AText.Split([';']) do
+  begin
+    T := Trim(Part);
+    if T = '' then Continue;
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := T;
+  end;
 end;
 
 function JoinChoices(const AChoices: TArray<string>): string;
+var
+  C: string;
 begin
   Result := '';
+  for C in AChoices do
+  begin
+    if Result <> '' then Result := Result + '; ';
+    Result := Result + C;
+  end;
 end;
 
 function IsValidParameterName(const AName: string): Boolean;
@@ -115,6 +132,9 @@ function ValidateParameterRows(const ARows: TParameterRows;
 var
   I, J: Integer;
   T: TReportParameterType;
+  Choices: TArray<string>;
+  K: Integer;
+  Found: Boolean;
 begin
   AMessage := '';
   for I := 0 to High(ARows) do
@@ -146,6 +166,46 @@ begin
         [I + 1, ARows[I].DefaultValue, ARows[I].TypeName]);
       Exit(False);
     end;
+    Choices := SplitChoices(ARows[I].Choices);
+    if Length(Choices) > 0 then
+    begin
+      if T = rptBoolean then
+      begin
+        AMessage := Format(
+          'Row %d: a Boolean parameter cannot have a list of choices.', [I + 1]);
+        Exit(False);
+      end;
+      for K := 0 to High(Choices) do
+      begin
+        if not DefaultMatchesType(T, Choices[K]) then
+        begin
+          AMessage := Format('Row %d: the choice "%s" is not a valid %s value.',
+            [I + 1, Choices[K], ARows[I].TypeName]);
+          Exit(False);
+        end;
+        for J := 0 to K - 1 do
+          if SameText(Choices[J], Choices[K]) then
+          begin
+            AMessage := Format('Row %d: the choice "%s" appears more than once.',
+              [I + 1, Choices[K]]);
+            Exit(False);
+          end;
+      end;
+      if ARows[I].DefaultValue <> '' then
+      begin
+        Found := False;
+        for K := 0 to High(Choices) do
+          if SameText(Choices[K], ARows[I].DefaultValue) then
+            Found := True;
+        if not Found then
+        begin
+          AMessage := Format(
+            'Row %d: the default "%s" is not one of the choices.',
+            [I + 1, ARows[I].DefaultValue]);
+          Exit(False);
+        end;
+      end;
+    end;
   end;
   Result := True;
 end;
@@ -165,6 +225,7 @@ begin
     Result[I].TypeName := ReportParameterTypeName(D.DataType);
     Result[I].DefaultValue := D.DefaultValue;
     Result[I].Caption := D.Caption;
+    Result[I].Choices := JoinChoices(D.Choices);
   end;
 end;
 
@@ -184,6 +245,7 @@ begin
       D.DataType := T;
     D.DefaultValue := ARows[I].DefaultValue;
     D.Caption := ARows[I].Caption;
+    D.Choices := SplitChoices(ARows[I].Choices);
     AModel.ParameterDeclarations.Add(D);
   end;
 end;

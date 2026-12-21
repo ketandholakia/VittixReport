@@ -55,6 +55,7 @@ const
   COL_TYPE = 1;
   COL_DEFAULT = 2;
   COL_CAPTION = 3;
+  COL_CHOICES = 4;
 
 constructor TfrmParameterDeclarations.Create(AOwner: TComponent);
 begin
@@ -63,35 +64,39 @@ begin
   BorderStyle := bsDialog;
   Position := poMainFormCenter;
   ClientWidth := 560;
-  ClientHeight := 340;
+  ClientHeight := 364;
 
   FHint := TLabel.Create(Self);
   FHint.Parent := Self;
-  FHint.SetBounds(16, 12, 528, 32);
+  FHint.SetBounds(16, 12, 528, 48);
   FHint.AutoSize := False;
   FHint.WordWrap := True;
   FHint.Caption :=
     'Parameters this report uses as [Param.Name]. The default is used when the ' +
-    'application does not supply a value. Double-click a Type cell to change it.';
+    'application does not supply a value. Double-click a Type cell to change it. Choices ' +
+    'is an optional list of allowed values separated by semicolons (e.g. ' +
+    'North; South); the preview then offers a drop-down.';
 
   FGrid := TStringGrid.Create(Self);
   FGrid.Parent := Self;
-  FGrid.SetBounds(16, 52, 528, 224);
-  FGrid.ColCount := 4;
+  FGrid.SetBounds(16, 68, 528, 224);
+  FGrid.ColCount := 5;
   FGrid.RowCount := 2;
   FGrid.FixedRows := 1;
   FGrid.FixedCols := 0;
   FGrid.Options := FGrid.Options + [goEditing, goColSizing, goTabs] -
     [goRangeSelect];
   FGrid.DefaultRowHeight := 22;
-  FGrid.ColWidths[COL_NAME] := 130;
-  FGrid.ColWidths[COL_TYPE] := 80;
-  FGrid.ColWidths[COL_DEFAULT] := 130;
-  FGrid.ColWidths[COL_CAPTION] := 170;
+  FGrid.ColWidths[COL_NAME] := 100;
+  FGrid.ColWidths[COL_TYPE] := 66;
+  FGrid.ColWidths[COL_DEFAULT] := 96;
+  FGrid.ColWidths[COL_CAPTION] := 110;
+  FGrid.ColWidths[COL_CHOICES] := 136;
   FGrid.Cells[COL_NAME, 0] := 'Name';
   FGrid.Cells[COL_TYPE, 0] := 'Type';
   FGrid.Cells[COL_DEFAULT, 0] := 'Default';
   FGrid.Cells[COL_CAPTION, 0] := 'Caption';
+  FGrid.Cells[COL_CHOICES, 0] := 'Choices';
   FGrid.OnDblClick := GridDblClick;
   // The grid is created with row 0 current; a fixed header must never be the
   // editable cell, so start on the first data row.
@@ -100,26 +105,26 @@ begin
 
   FBtnAdd := TButton.Create(Self);
   FBtnAdd.Parent := Self;
-  FBtnAdd.SetBounds(16, 288, 80, 28);
+  FBtnAdd.SetBounds(16, 304, 80, 28);
   FBtnAdd.Caption := '&Add';
   FBtnAdd.OnClick := AddClick;
 
   FBtnRemove := TButton.Create(Self);
   FBtnRemove.Parent := Self;
-  FBtnRemove.SetBounds(104, 288, 80, 28);
+  FBtnRemove.SetBounds(104, 304, 80, 28);
   FBtnRemove.Caption := '&Remove';
   FBtnRemove.OnClick := RemoveClick;
 
   FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := Self;
-  FBtnOK.SetBounds(376, 288, 80, 28);
+  FBtnOK.SetBounds(376, 304, 80, 28);
   FBtnOK.Caption := 'OK';
   FBtnOK.Default := True;
   FBtnOK.ModalResult := mrOk;
 
   FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := Self;
-  FBtnCancel.SetBounds(464, 288, 80, 28);
+  FBtnCancel.SetBounds(464, 304, 80, 28);
   FBtnCancel.Caption := 'Cancel';
   FBtnCancel.Cancel := True;
   FBtnCancel.ModalResult := mrCancel;
@@ -138,6 +143,7 @@ begin
     FGrid.Cells[COL_TYPE, I + 1] := ARows[I].TypeName;
     FGrid.Cells[COL_DEFAULT, I + 1] := ARows[I].DefaultValue;
     FGrid.Cells[COL_CAPTION, I + 1] := ARows[I].Caption;
+    FGrid.Cells[COL_CHOICES, I + 1] := ARows[I].Choices;
   end;
   if FGrid.RowCount < 2 then
     FGrid.RowCount := 2; // keep one blank editable row; blank rows are skipped
@@ -156,8 +162,10 @@ begin
     R.TypeName := Trim(FGrid.Cells[COL_TYPE, I]);
     R.DefaultValue := FGrid.Cells[COL_DEFAULT, I];
     R.Caption := FGrid.Cells[COL_CAPTION, I];
+    R.Choices := Trim(FGrid.Cells[COL_CHOICES, I]);
     // A completely blank row is just spare grid space, not a parameter.
-    if (R.Name = '') and (R.DefaultValue = '') and (R.Caption = '') then
+    if (R.Name = '') and (R.DefaultValue = '') and (R.Caption = '') and
+       (R.Choices = '') then
       Continue;
     if R.TypeName = '' then
       R.TypeName := ReportParameterTypeName(rptString);

@@ -51,6 +51,16 @@ uses
 
 // TStrings.Values[Name] := '' would delete the entry; an empty value must stay
 // present so it still counts as "supplied" (and beats a declared default).
+function IsAChoice(const AChoices: TArray<string>;
+  const AValue: string): Boolean;
+var
+  C: string;
+begin
+  for C in AChoices do
+    if SameText(C, AValue) then Exit(True);
+  Result := False;
+end;
+
 procedure SetNameValue(AList: TStrings; const AName, AValue: string);
 var
   Idx: Integer;
@@ -82,7 +92,10 @@ begin
     else
       Result[N].Caption := D.Name;
     Result[N].TypeName := ReportParameterTypeName(D.DataType);
-    if Assigned(ARemembered) and (ARemembered.IndexOfName(D.Name) >= 0) then
+    Result[N].Choices := D.Choices;
+    if Assigned(ARemembered) and (ARemembered.IndexOfName(D.Name) >= 0) and
+       ((Length(D.Choices) = 0) or
+        IsAChoice(D.Choices, ARemembered.Values[D.Name])) then
       Result[N].Value := ARemembered.Values[D.Name]
     else
       Result[N].Value := D.DefaultValue;
@@ -106,6 +119,15 @@ begin
       ABadRow := I;
       AMessage := Format('"%s" is not a valid %s value for %s.',
         [ARows[I].Value, ARows[I].TypeName, ARows[I].Caption]);
+      Exit(False);
+    end;
+  for I := 0 to High(ARows) do
+    if (Length(ARows[I].Choices) > 0) and (ARows[I].Value <> '') and
+       not IsAChoice(ARows[I].Choices, ARows[I].Value) then
+    begin
+      ABadRow := I;
+      AMessage := Format('"%s" is not one of the allowed values for %s.',
+        [ARows[I].Value, ARows[I].Caption]);
       Exit(False);
     end;
   Result := True;
