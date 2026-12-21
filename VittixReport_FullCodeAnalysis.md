@@ -814,8 +814,10 @@ and must keep `.vrt` backward compatibility.
    zoom-to-selection, drag-selection copy (overlaps long-term item 3 above).
 
 *P2 — page layout and expression power*
-6. **Page layout.** Multi-column/newspaper (`ColumnCount`), no-data band,
-   different first-page header/footer, odd/even variants.
+6. **Page layout.** Multi-column/newspaper (`ColumnCount`), different first-page
+   header/footer, odd/even variants. *(No-data band: DONE 2026-12-21, `btNoData`,
+   regression report `46_no_data_band.vrt`. Remaining parts parked; multi-column
+   needs its own analysis, the header/footer variants share one selection mechanism.)*
 7. **Expression functions.** Closed `TExpressionFunction` enum
    (`Expression.Language.pas:131`) lacks date arithmetic/formatting, string
    replace/pad/split, DISTINCT/conditional aggregates, median/stddev/variance,

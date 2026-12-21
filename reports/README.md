@@ -1,10 +1,10 @@
 # Reports Catalog
 
-Fixture inventory: this directory contains **42** `.vrt` reports. The runner
-discovers 42 (`Reports discovered : 42`), of which 41 execute and
+Fixture inventory: this directory contains **43** `.vrt` reports. The runner
+discovers 43 (`Reports discovered : 43`), of which 42 execute and
 `16_large_preview_warning.vrt` is skipped by design; `regression_baselines.json`
-holds the 41 expected page counts. (An early Phase 1 brief referenced 45
-fixtures; 42 is the intended, locked inventory — see
+holds the 42 expected page counts. (An early Phase 1 brief referenced 45
+fixtures; 43 is the intended, locked inventory — see
 `docs/Phase5-Quality-Benchmark-CI.md` §5.)
 
 ## Automatic Regression Reports
@@ -38,6 +38,7 @@ They are lightweight, non-interactive, and expected to render deterministically 
 - `32_image_binding_values.vrt` - supplied logo/signature paths and missing-image safety
 - `33_invoice_multipage_contract.vrt` - invoice items with repeated page header/footer output
 - `34_reportdata_contract.vrt` - general-report `ReportData` alias and filter parameter binding
+- `46_no_data_band.vrt` - no-data band: an empty source prints the band between the page header and the summary
 
 ## Manual-only Reports
 

@@ -37,6 +37,11 @@ procedure BuildDetailBandsData(out APrimaryDataSet: TVittixUserDataSet;
   out ADataSets: TObjectList<TFDMemTable>;
   out AUserDataSets: TObjectList<TVittixUserDataSet>);
 
+procedure BuildEmptyReportData(out APrimaryDataSet: TVittixUserDataSet;
+  out ANamedDataSets: TDictionary<string, TVittixUserDataSet>;
+  out ADataSets: TObjectList<TFDMemTable>;
+  out AUserDataSets: TObjectList<TVittixUserDataSet>);
+
 implementation
 
 function CreateInvoiceContractTable(const AValueField, AValue: string): TFDMemTable;
@@ -165,6 +170,30 @@ begin
     DataSet.Post;
   end;
   DataSet.First;
+  ADataSets.Add(DataSet);
+
+  APrimaryDataSet := TVittixUserDataSet.Create(nil);
+  APrimaryDataSet.Name := 'ReportData';
+  APrimaryDataSet.DataSet := DataSet;
+  AUserDataSets.Add(APrimaryDataSet);
+  ANamedDataSets.Add('ReportData', APrimaryDataSet);
+end;
+
+{ An active data source with no rows: the no-data band's regression input. }
+procedure BuildEmptyReportData(out APrimaryDataSet: TVittixUserDataSet;
+  out ANamedDataSets: TDictionary<string, TVittixUserDataSet>;
+  out ADataSets: TObjectList<TFDMemTable>;
+  out AUserDataSets: TObjectList<TVittixUserDataSet>);
+var
+  DataSet: TFDMemTable;
+begin
+  ANamedDataSets := TDictionary<string, TVittixUserDataSet>.Create;
+  ADataSets := TObjectList<TFDMemTable>.Create(True);
+  AUserDataSets := TObjectList<TVittixUserDataSet>.Create(True);
+
+  DataSet := TFDMemTable.Create(nil);
+  DataSet.FieldDefs.Add('PARTY_NAME', ftString, 80);
+  DataSet.CreateDataSet;
   ADataSets.Add(DataSet);
 
   APrimaryDataSet := TVittixUserDataSet.Create(nil);

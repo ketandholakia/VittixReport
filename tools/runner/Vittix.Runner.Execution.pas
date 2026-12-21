@@ -240,6 +240,7 @@ var
   IsReportDataContractReport: Boolean;
   IsExportXLSXReport: Boolean;
   IsDetailBandsReport: Boolean;
+  IsNoDataBandReport: Boolean;
   IsTwoPassReport: Boolean;
   IsExportHTMLReport: Boolean;
   InvoicePrimaryDataSet: TVittixUserDataSet;
@@ -289,6 +290,7 @@ begin
   IsReportDataContractReport := SameText(AConfig.ReportName, '34_reportdata_contract.vrt');
   IsExportXLSXReport := SameText(AConfig.ReportName, '40_export_xlsx.vrt');
   IsDetailBandsReport := SameText(AConfig.ReportName, '39_detail_bands.vrt');
+  IsNoDataBandReport := SameText(AConfig.ReportName, '46_no_data_band.vrt');
   IsTwoPassReport := SameText(AConfig.ReportName, '41_twopass_totalpages.vrt');
   IsExportHTMLReport := IsHtmlSmokeReport(AConfig.ReportName);
 
@@ -313,6 +315,13 @@ begin
       else if IsReportDataContractReport then
       begin
         BuildReportDataContractData(InvoicePrimaryDataSet, InvoiceNamedDataSets,
+          InvoiceDataSets, InvoiceUserDataSets);
+        Engine := TReportEngine.Create(Report, InvoicePrimaryDataSet,
+          InvoiceNamedDataSets, nil);
+      end
+      else if IsNoDataBandReport then
+      begin
+        BuildEmptyReportData(InvoicePrimaryDataSet, InvoiceNamedDataSets,
           InvoiceDataSets, InvoiceUserDataSets);
         Engine := TReportEngine.Create(Report, InvoicePrimaryDataSet,
           InvoiceNamedDataSets, nil);
@@ -423,6 +432,15 @@ begin
           RequireExportText(ExportDoc, 'VX-REPORTDATA-PARTY-A');
           RequireExportText(ExportDoc, 'VX-REPORTDATA-PARTY-C');
           RequireExportText(ExportDoc, 'VX-BALANCE-3');
+        end;
+
+        if IsNoDataBandReport then
+        begin
+          RequireExportText(ExportDoc, 'VX-NODATA-PAGE-HEADER');
+          RequireExportText(ExportDoc, 'VX-NODATA-MESSAGE');
+          RequireExportText(ExportDoc, 'VX-NODATA-SUMMARY');
+          if ExportDocumentContainsText(ExportDoc, 'VX-NODATA-MASTER-ROW') then
+            raise Exception.Create('Empty source unexpectedly printed a master row');
         end;
 
         if IsTwoPassReport then

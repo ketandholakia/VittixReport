@@ -24,6 +24,7 @@ begin
     btColumnHeader:  Result := 'Column Header';
     btDetail:        Result := 'Detail';
     btOverlay:       Result := 'Overlay';
+    btNoData:        Result := 'No Data';
   else
     Result := 'Band';
   end;

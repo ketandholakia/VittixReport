@@ -62,6 +62,7 @@ begin
     btDetail:        BaseCaption := 'Detail Band';
     btReportSummary: BaseCaption := 'Report Summary Band';
     btOverlay:       BaseCaption := 'Overlay Band';
+    btNoData:        BaseCaption := 'No Data Band';
   else
     BaseCaption := 'Band';
   end;

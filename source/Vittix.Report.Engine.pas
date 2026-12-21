@@ -300,6 +300,7 @@ type
     function ProcessCurrentMasterRecord(AReportProgress: Boolean; var ARowNumber: Integer): Boolean;
     function HasMasterLinkedDetailFor(AMasterDS: TDataSet): Boolean;
     procedure ProcessMasterDataLoop(const AActiveGroupHeader: TBooleanDynArray; AReportProgress: Boolean; var ARowNumber: Integer; var AHasOpenedGroups: Boolean);
+    procedure PrintNoDataBandIfEmpty(ARowsProcessed: Integer);
     procedure CaptureGroupStartBookmark(ALevel: Integer = -1);
     procedure CaptureGroupEndBookmark(ALevel: Integer = -1);
     function IsGroupLevelActive(const AActiveGroupHeader: TBooleanDynArray; ALevel: Integer): Boolean;
@@ -2112,6 +2113,17 @@ begin
     end;
 end;
 
+{ No-data band: printed once, after the page header and before the summary,
+  only when a master band exists and the primary source produced no rows.
+  Reports with rows (or without the band) take no new path. }
+procedure TReportEngine.PrintNoDataBandIfEmpty(ARowsProcessed: Integer);
+begin
+  if (ARowsProcessed > 0) or not Assigned(FNoDataBand) or
+     not Assigned(FMasterBand) then
+    Exit;
+  PrintBandWithSpaceCheck(FNoDataBand, FDataSet, FUserDataSet);
+end;
+
 procedure TReportEngine.PrintSummaryWithSpaceCheck;
 var
   EffH: Integer;
@@ -2978,6 +2990,7 @@ try
     HasAnyActiveGroup := InitializeActiveGroupHeaders(ActiveGroupHeader);
     HasOpenedGroups := False;
     ProcessMasterDataLoop(ActiveGroupHeader, AReportProgress, RowNumber, HasOpenedGroups);
+    PrintNoDataBandIfEmpty(RowNumber);
     Result := FinalizePass(ActiveGroupHeader, HasAnyActiveGroup, HasOpenedGroups);
   finally
     FIsRenderingPass := False;
