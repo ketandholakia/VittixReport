@@ -803,8 +803,10 @@ and must keep `.vrt` backward compatibility.
    **Slices A-D DONE (post-1.0):** typed declarations with defaults (`.vrt`,
    engine), the designer editor (Report > Parameters...), and the value prompt
    before designer Preview. Slice D DONE: fixed lookup lists (`Choices`, drop-down in the prompt); dataset-backed lists remain parked.
-5. **Preview usability.** Text search, thumbnails, continuous multi-page view,
-   zoom-to-selection, copy-text (overlaps long-term item 3 above).
+5. **Preview usability.** **Text search DONE (post-1.0):** Ctrl+F find bar in the
+   designer preview (case option, F3 stepping, object highlight via the new
+   `TVittixReportPreview.SetHighlights`). Still parked: thumbnails, continuous
+   multi-page view, zoom-to-selection, copy-text (overlaps long-term item 3 above).
 
 *P2 — page layout and expression power*
 6. **Page layout.** Multi-column/newspaper (`ColumnCount`), no-data band,

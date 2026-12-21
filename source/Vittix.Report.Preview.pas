@@ -53,6 +53,8 @@ type
     FShowMarginOverlay: Boolean;
     FScrollX: Integer;
     FScrollY: Integer;
+    FHighlights: TArray<TPreviewHighlight>;
+    FHighlightCurrent: Integer;
 
     procedure SetPageIndex(const Value: Integer);
     function  GetHighlightCount: Integer;
@@ -75,6 +77,7 @@ type
     procedure CreateParams(var Params: TCreateParams); override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
       MousePos: TPoint): Boolean; override;
+    procedure PaintHighlights(const APageRect: TRect; AScale: Double);
     procedure Paint; override;
 
   public
@@ -168,6 +171,7 @@ begin
   FZoomPercent   := 100;
   FMetafilePages := TObjectList<Vcl.Graphics.TMetafile>.Create(True); // owns vector pages
   FMargins       := TReportMargins.Default;
+  FHighlightCurrent := -1;
   FShowMarginOverlay := True;
 end;
 
@@ -233,6 +237,8 @@ end;
 procedure TVittixReportPreview.Clear;
 begin
   FMetafilePages.Clear;
+  FHighlights := nil;
+  FHighlightCurrent := -1;
   FPageIndex := 0;
   SetScrollOffset(0, 0);
   UpdateScrollBars;
@@ -490,6 +496,48 @@ end;
 
 { ================= Paint ================= }
 
+procedure TVittixReportPreview.PaintHighlights(const APageRect: TRect;
+  AScale: Double);
+var
+  I: Integer;
+  HR: TRect;
+  Bmp: Vcl.Graphics.TBitmap;
+  Blend: TBlendFunction;
+begin
+  if Length(FHighlights) = 0 then
+    Exit;
+  Blend.BlendOp := AC_SRC_OVER;
+  Blend.BlendFlags := 0;
+  Blend.SourceConstantAlpha := 110;
+  Blend.AlphaFormat := 0;
+  Bmp := Vcl.Graphics.TBitmap.Create;
+  try
+    Bmp.PixelFormat := pf24bit;
+    for I := 0 to High(FHighlights) do
+    begin
+      if FHighlights[I].PageIndex <> FPageIndex then
+        Continue;
+      HR := Rect(
+        APageRect.Left + Round(FHighlights[I].Bounds.Left * AScale),
+        APageRect.Top + Round(FHighlights[I].Bounds.Top * AScale),
+        APageRect.Left + Round(FHighlights[I].Bounds.Right * AScale),
+        APageRect.Top + Round(FHighlights[I].Bounds.Bottom * AScale));
+      if (HR.Right <= HR.Left) or (HR.Bottom <= HR.Top) then
+        Continue;
+      Bmp.SetSize(HR.Right - HR.Left, HR.Bottom - HR.Top);
+      if I = FHighlightCurrent then
+        Bmp.Canvas.Brush.Color := TColor($0050A0FF)   // orange: the current match
+      else
+        Bmp.Canvas.Brush.Color := TColor($0000E0FF);  // yellow: other matches
+      Bmp.Canvas.FillRect(Rect(0, 0, Bmp.Width, Bmp.Height));
+      Winapi.Windows.AlphaBlend(Canvas.Handle, HR.Left, HR.Top, Bmp.Width,
+        Bmp.Height, Bmp.Canvas.Handle, 0, 0, Bmp.Width, Bmp.Height, Blend);
+    end;
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TVittixReportPreview.Paint;
 var
   PageMeta: Vcl.Graphics.TMetafile;
@@ -542,6 +590,8 @@ begin
     end;
   end;
 
+  PaintHighlights(R, Scale);
+
   Canvas.Pen.Color   := clSilver;
   Canvas.Brush.Style := bsClear;
   Canvas.Rectangle(R);
@@ -550,25 +600,56 @@ end;
 procedure TVittixReportPreview.SetHighlights(const AItems: TArray<TPreviewHighlight>;
   ACurrent: Integer);
 begin
+  FHighlights := Copy(AItems);
+  if (ACurrent >= 0) and (ACurrent < Length(FHighlights)) then
+    FHighlightCurrent := ACurrent
+  else
+    FHighlightCurrent := -1;
+  if HandleAllocated then
+    Invalidate;
 end;
 
 procedure TVittixReportPreview.ClearHighlights;
 begin
+  FHighlights := nil;
+  FHighlightCurrent := -1;
+  if HandleAllocated then
+    Invalidate;
 end;
 
 function TVittixReportPreview.GetHighlightCount: Integer;
 begin
-  Result := -1;
-end;
-
-procedure TVittixReportPreview.ScrollToPageRect(const ABounds: TRect);
-begin
+  Result := Length(FHighlights);
 end;
 
 class function TVittixReportPreview.ScrollYToReveal(ATop, ABottom, AScrollY,
   AViewH: Integer): Integer;
+const
+  MARGIN = 20;
 begin
   Result := AScrollY;
+  if (ATop >= AScrollY) and (ABottom <= AScrollY + AViewH) then
+    Exit;
+  if (ATop < AScrollY) or ((ABottom - ATop) + MARGIN >= AViewH) then
+    Result := ATop - MARGIN
+  else
+    Result := ABottom - AViewH + MARGIN;
+  if Result < 0 then
+    Result := 0;
+end;
+
+procedure TVittixReportPreview.ScrollToPageRect(const ABounds: TRect);
+var
+  Scale: Double;
+  NewY: Integer;
+begin
+  if (PageCount = 0) or not HandleAllocated then
+    Exit;
+  Scale := FZoomPercent / 100;
+  // Page content starts 10px below the top of the scrollable area (see Paint).
+  NewY := ScrollYToReveal(10 + Round(ABounds.Top * Scale),
+    10 + Round(ABounds.Bottom * Scale), FScrollY, ViewClientHeight);
+  SetScrollOffset(FScrollX, NewY);
 end;
 
 { ================= Navigation aliases ================= }

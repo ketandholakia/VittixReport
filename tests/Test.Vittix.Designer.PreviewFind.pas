@@ -50,6 +50,7 @@ type
     // guards
     [Test] procedure Test_Form_WiresFindShortcuts;
     [Test] procedure Test_Form_HighlightsMatchesOnTheControl;
+    [Test] procedure Test_Form_EscapeClosesFindBarBeforeThePreview;
   end;
 
 implementation
@@ -334,6 +335,16 @@ begin
   Src := ReadSource('vittixdesigner' + PathDelim + 'Frm.Preview.pas');
   Assert.IsTrue(Pos('FindInDocument', Src) > 0);
   Assert.IsTrue(Pos('SetHighlights', Src) > 0);
+end;
+
+procedure TPreviewFindTests.Test_Form_EscapeClosesFindBarBeforeThePreview;
+var
+  Src: string;
+begin
+  // btnClosePreview is the form's Cancel button: Escape is consumed as its click
+  // via CM_DIALOGKEY before OnKeyDown, so the form must intercept it there.
+  Src := ReadSource('vittixdesigner' + PathDelim + 'Frm.Preview.pas');
+  Assert.IsTrue(Pos('CM_DIALOGKEY', Src) > 0);
 end;
 
 initialization

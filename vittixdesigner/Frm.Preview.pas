@@ -45,7 +45,8 @@ uses
   Vittix.Report.Export.Commands,
   Vittix.Report.Model,
   Vittix.Report.Renderer,
-  Vittix.Report.Preview;
+  Vittix.Report.Preview,
+  Frm.Preview.Find;
 
 type
   { Page-navigation glyphs drawn at runtime, because the shared designer icon
@@ -130,6 +131,16 @@ type
     FReportTitle : string;
     FExportDocument: TReportExportDocument;
     FLastExportDir : string;
+    // Find bar (built in code; shown with Ctrl+F)
+    FFindBar    : TPanel;
+    FFindEdit   : TEdit;
+    FFindCase   : TCheckBox;
+    FFindCounter: TLabel;
+    FMatches    : TFindMatches;
+    FMatchIndex : Integer;
+    FMatchTruncated: Boolean;
+    FSearchedText: string;
+    FSearchedCase: Boolean;
 
     procedure ApplyChrome;
     procedure ApplyPendingFit;
@@ -139,6 +150,21 @@ type
     procedure UpdateDocTitle;
     procedure SetStatusText(const AText: string);
     procedure PaintMarginsSwitch;
+    procedure BuildFindBar;
+    procedure ShowFindBar;
+    procedure HideFindBar;
+    procedure ClearFind;
+    procedure RunFind;
+    procedure GoToMatch(AIndex: Integer);
+    procedure FindStep(AForward: Boolean);
+    procedure FindEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FindEditChange(Sender: TObject);
+    procedure FindNextClick(Sender: TObject);
+    procedure FindPrevClick(Sender: TObject);
+    procedure FindCloseClick(Sender: TObject);
+    // Close Preview is the form's Cancel button, so VCL turns Escape into a
+    // click before OnKeyDown runs; intercept it while the find bar is open.
+    procedure CMDialogKey(var Message: TCMDialogKey); message CM_DIALOGKEY;
 
     function  CreateNavGlyph(AKind: TVittixPreviewNavGlyph): Vcl.Graphics.TBitmap;
     function  AddNavGlyph(AKind: TVittixPreviewNavGlyph): Integer;
@@ -197,6 +223,8 @@ begin
   FDataSet      := nil;
   FReportTitle  := '';
   FExportDocument := nil;
+  FMatchIndex   := -1;
+  BuildFindBar;
 
   ApplyChrome;
   SetupIcons;
@@ -656,6 +684,7 @@ var
 begin
   FReport := AReport;
   FDataSet := ADataSet;
+  ClearFind;
   FreeAndNil(FExportDocument);
   if Assigned(AReport) then
     FReportTitle := AReport.Title
@@ -1017,7 +1046,24 @@ begin
     VK_ESCAPE:
       begin
         Key := 0;
-        Close;
+        if Assigned(FFindBar) and FFindBar.Visible then
+          HideFindBar
+        else
+          Close;
+      end;
+    Ord('F'):
+      if ssCtrl in Shift then
+      begin
+        Key := 0;
+        ShowFindBar;
+      end;
+    VK_F3:
+      begin
+        Key := 0;
+        if Length(FMatches) > 0 then
+          FindStep(not (ssShift in Shift))
+        else
+          ShowFindBar;
       end;
     VK_HOME:
       begin
@@ -1062,6 +1108,196 @@ begin
         UpdateZoomUI;
       end;
   end;
+end;
+
+{ =========================================================================== }
+{  Find in preview                                                             }
+{ =========================================================================== }
+
+procedure TfrmPreview.BuildFindBar;
+
+  function AddButton(const ACaption: string; ALeft, AWidth: Integer;
+    AHandler: TNotifyEvent): TButton;
+  begin
+    Result := TButton.Create(Self);
+    Result.Parent := FFindBar;
+    Result.SetBounds(ALeft, 5, AWidth, 24);
+    Result.Caption := ACaption;
+    Result.OnClick := AHandler;
+    Result.TabStop := True;
+  end;
+
+var
+  Lbl: TLabel;
+begin
+  FFindBar := TPanel.Create(Self);
+  FFindBar.Parent := Self;
+  FFindBar.Align := alTop;
+  FFindBar.Height := 34;
+  FFindBar.BevelOuter := bvNone;
+  FFindBar.ParentBackground := False;
+  FFindBar.Color := clBtnFace;
+  FFindBar.Visible := False;
+  FFindBar.Top := pnlToolbar.Top + pnlToolbar.Height;
+
+  Lbl := TLabel.Create(Self);
+  Lbl.Parent := FFindBar;
+  Lbl.SetBounds(14, 9, 30, 17);
+  Lbl.Caption := 'Find';
+
+  FFindEdit := TEdit.Create(Self);
+  FFindEdit.Parent := FFindBar;
+  FFindEdit.SetBounds(48, 5, 240, 24);
+  FFindEdit.OnKeyDown := FindEditKeyDown;
+  FFindEdit.OnChange := FindEditChange;
+  FFindEdit.TextHint := 'Text to find (Enter = next)';
+
+  AddButton('Previous', 296, 70, FindPrevClick);
+  AddButton('Next', 370, 56, FindNextClick);
+
+  FFindCase := TCheckBox.Create(Self);
+  FFindCase.Parent := FFindBar;
+  FFindCase.SetBounds(438, 8, 100, 19);
+  FFindCase.Caption := 'Match case';
+  FFindCase.OnClick := FindEditChange;
+
+  FFindCounter := TLabel.Create(Self);
+  FFindCounter.Parent := FFindBar;
+  FFindCounter.SetBounds(548, 9, 150, 17);
+  FFindCounter.Caption := '';
+
+  AddButton('Close', 706, 56, FindCloseClick);
+end;
+
+procedure TfrmPreview.ShowFindBar;
+begin
+  if not FFindBar.Visible then
+  begin
+    FFindBar.Visible := True;
+    ApplyPendingFit;
+  end;
+  FFindEdit.SetFocus;
+  FFindEdit.SelectAll;
+end;
+
+procedure TfrmPreview.HideFindBar;
+begin
+  ClearFind;
+  FFindBar.Visible := False;
+  ApplyPendingFit;
+end;
+
+procedure TfrmPreview.ClearFind;
+begin
+  FMatches := nil;
+  FMatchIndex := -1;
+  FMatchTruncated := False;
+  FSearchedText := '';
+  if Assigned(Preview) then
+    Preview.ClearHighlights;
+  if Assigned(FFindCounter) then
+    FFindCounter.Caption := '';
+end;
+
+procedure TfrmPreview.RunFind;
+var
+  H: TArray<TPreviewHighlight>;
+  I: Integer;
+begin
+  FSearchedText := FFindEdit.Text;
+  FSearchedCase := FFindCase.Checked;
+  FMatches := FindInDocument(FExportDocument, FSearchedText, FSearchedCase,
+    FIND_MAX_MATCHES, FMatchTruncated);
+  SetLength(H, Length(FMatches));
+  for I := 0 to High(FMatches) do
+  begin
+    H[I].PageIndex := FMatches[I].PageIndex;
+    H[I].Bounds := FMatches[I].Bounds;
+  end;
+  Preview.SetHighlights(H, -1);
+  FMatchIndex := -1;
+end;
+
+procedure TfrmPreview.GoToMatch(AIndex: Integer);
+var
+  H: TArray<TPreviewHighlight>;
+  I: Integer;
+begin
+  FMatchIndex := AIndex;
+  FFindCounter.Caption := FindCounterText(FMatchIndex, Length(FMatches),
+    FMatchTruncated);
+  if (AIndex < 0) or (AIndex >= Length(FMatches)) then
+  begin
+    Preview.ClearHighlights;
+    Exit;
+  end;
+  SetLength(H, Length(FMatches));
+  for I := 0 to High(FMatches) do
+  begin
+    H[I].PageIndex := FMatches[I].PageIndex;
+    H[I].Bounds := FMatches[I].Bounds;
+  end;
+  Preview.SetHighlights(H, AIndex);
+  if Preview.CurrentPage <> FMatches[AIndex].PageIndex then
+    Preview.PageIndex := FMatches[AIndex].PageIndex;
+  Preview.ScrollToPageRect(FMatches[AIndex].Bounds);
+end;
+
+procedure TfrmPreview.FindStep(AForward: Boolean);
+begin
+  if (FFindEdit.Text <> FSearchedText) or (FFindCase.Checked <> FSearchedCase) or
+     (FSearchedText = '') then
+    RunFind;
+  if Length(FMatches) = 0 then
+  begin
+    FFindCounter.Caption := FindCounterText(-1, 0, False);
+    Exit;
+  end;
+  GoToMatch(StepMatchIndex(FMatchIndex, Length(FMatches), AForward));
+end;
+
+procedure TfrmPreview.FindEditKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    Key := 0;
+    FindStep(not (ssShift in Shift));
+  end;
+end;
+
+procedure TfrmPreview.FindEditChange(Sender: TObject);
+begin
+  // Results belong to the text that was searched; drop them until the next search.
+  if (FFindEdit.Text <> FSearchedText) or (FFindCase.Checked <> FSearchedCase) then
+    ClearFind;
+end;
+
+procedure TfrmPreview.FindNextClick(Sender: TObject);
+begin
+  FindStep(True);
+end;
+
+procedure TfrmPreview.FindPrevClick(Sender: TObject);
+begin
+  FindStep(False);
+end;
+
+procedure TfrmPreview.FindCloseClick(Sender: TObject);
+begin
+  HideFindBar;
+end;
+
+procedure TfrmPreview.CMDialogKey(var Message: TCMDialogKey);
+begin
+  if (Message.CharCode = VK_ESCAPE) and Assigned(FFindBar) and
+     FFindBar.Visible then
+  begin
+    HideFindBar;
+    Message.Result := 1;
+    Exit;
+  end;
+  inherited;
 end;
 
 { =========================================================================== }
