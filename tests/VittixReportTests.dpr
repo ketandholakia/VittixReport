@@ -120,7 +120,8 @@ uses
   Test.Vittix.Report.NamedStyles in 'Test.Vittix.Report.NamedStyles.pas',
   Test.Vittix.Designer.StyleRows in 'Test.Vittix.Designer.StyleRows.pas',
   Test.Vittix.Designer.StyleRuleRows in 'Test.Vittix.Designer.StyleRuleRows.pas',
-  Test.Vittix.Designer.StyleCosmetics in 'Test.Vittix.Designer.StyleCosmetics.pas';
+  Test.Vittix.Designer.StyleCosmetics in 'Test.Vittix.Designer.StyleCosmetics.pas',
+  Test.Vittix.Designer.StyleRename in 'Test.Vittix.Designer.StyleRename.pas';
 
 var
   runner : ITestRunner;

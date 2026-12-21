@@ -27,6 +27,9 @@ type
     FontColor: string;
     Background: string;
     BorderColor: string;
+    { Name the style had when the dialog opened ('' for a new row). When it
+      differs from Name the row was renamed. }
+    OriginalName: string;
   end;
 
   TStyleRows = TArray<TStyleRow>;
