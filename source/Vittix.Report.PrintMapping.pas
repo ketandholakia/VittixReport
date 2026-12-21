@@ -24,6 +24,7 @@
 interface
 
 uses
+  System.SysUtils,
   System.Types;
 
 type
@@ -37,11 +38,20 @@ type
 type
   { Print job options (slice 1): page range, copies, collate. FromPage/ToPage are
     1-based and inclusive; 0 means "open ended". }
+  { Slice 2 adds PrinterName and Duplex. Zero/empty means "leave the printer as
+    it is", so a record that was only zero-initialised is the default job. }
+  TPrintDuplex = (pdDefault, pdSimplex, pdLongEdge, pdShortEdge);
+
   TPrintJobOptions = record
     FromPage: Integer;
     ToPage: Integer;
     Copies: Integer;
     Collate: Boolean;
+    /// <summary>Printer to use, by name (case-insensitive). Empty = the current
+    /// printer. An unknown name raises EReportPrintJob before anything prints.</summary>
+    PrinterName: string;
+    /// <summary>pdDefault leaves the printer's own duplex setting alone.</summary>
+    Duplex: TPrintDuplex;
   end;
 
 function DefaultPrintJobOptions: TPrintJobOptions;
@@ -54,10 +64,43 @@ function NormalizePrintCopies(ACopies: Integer): Integer;
   Restore in a finally so a failed job never leaves copies/collate changed for
   the next job in the host application. }
 type
+  EReportPrintJob = class(Exception);
+
+  { The printer operations the job options need. The real implementation wraps
+    the global TPrinter; tests supply a recording fake. }
+  IPrintJobDevice = interface
+    function GetPrinterNames: TArray<string>;
+    function GetPrinterIndex: Integer;
+    procedure SetPrinterIndex(AIndex: Integer);
+    function GetCopies: Integer;
+    procedure SetCopies(AValue: Integer);
+    procedure SetCollate(AValue: Boolean);
+    function SupportsDuplex: Boolean;
+    function GetDuplex: Integer;
+    procedure SetDuplex(AValue: Integer);
+  end;
+
   TPrintJobDeviceState = record
     Copies: Integer;
-    Valid: Boolean;
+    Valid: Boolean;          // copies/collate were changed
+    PrinterChanged: Boolean;
+    PrinterIndex: Integer;
+    DuplexChanged: Boolean;
+    Duplex: Integer;
   end;
+
+/// <summary>dmDuplex value for a duplex choice (DMDUP_SIMPLEX=1, VERTICAL=2 for
+/// long edge, HORIZONTAL=3 for short edge); 0 for pdDefault.</summary>
+function DuplexToDevMode(ADuplex: TPrintDuplex): Integer;
+
+/// <summary>Index of a printer by name (case-insensitive, trimmed); -1 when the
+/// name is empty or unknown.</summary>
+function FindPrinterIndex(const ANames: TArray<string>; const AName: string): Integer;
+
+function ApplyPrintJobOptionsTo(const ADevice: IPrintJobDevice;
+  const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+procedure RestorePrintJobOptionsTo(const ADevice: IPrintJobDevice;
+  const AState: TPrintJobDeviceState);
 
 function ApplyPrintJobOptions(const AOptions: TPrintJobOptions): TPrintJobDeviceState;
 procedure RestorePrintJobOptions(const AState: TPrintJobDeviceState);
@@ -94,6 +137,29 @@ begin
   Result.ToPage := 0;
   Result.Copies := 1;
   Result.Collate := False;
+  Result.PrinterName := '';
+  Result.Duplex := pdDefault;
+end;
+
+function DuplexToDevMode(ADuplex: TPrintDuplex): Integer;
+begin
+  Result := -1;
+end;
+
+function FindPrinterIndex(const ANames: TArray<string>; const AName: string): Integer;
+begin
+  Result := -2;
+end;
+
+function ApplyPrintJobOptionsTo(const ADevice: IPrintJobDevice;
+  const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+begin
+  Result := Default(TPrintJobDeviceState);
+end;
+
+procedure RestorePrintJobOptionsTo(const ADevice: IPrintJobDevice;
+  const AState: TPrintJobDeviceState);
+begin
 end;
 
 function ResolvePrintPages(APageCount: Integer;

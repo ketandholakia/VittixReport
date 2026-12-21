@@ -109,7 +109,8 @@ uses
   Test.Vittix.Report.LoadFromFileDiagnostics in 'Test.Vittix.Report.LoadFromFileDiagnostics.pas',
   Test.Vittix.Report.ParameterChoices in 'Test.Vittix.Report.ParameterChoices.pas',
   Test.Vittix.Designer.PreviewFind in 'Test.Vittix.Designer.PreviewFind.pas',
-  Test.Vittix.Designer.PreviewThumbnails in 'Test.Vittix.Designer.PreviewThumbnails.pas';
+  Test.Vittix.Designer.PreviewThumbnails in 'Test.Vittix.Designer.PreviewThumbnails.pas',
+  Test.Vittix.PrintJobDuplexPrinter in 'Test.Vittix.PrintJobDuplexPrinter.pas';
 
 var
   runner : ITestRunner;
