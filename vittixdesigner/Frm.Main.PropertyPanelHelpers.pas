@@ -56,6 +56,8 @@ begin
     Exit('Allow control height to shrink when content is empty')
   else if SameText(AKey, 'GroupField') then
     Exit('Field used for grouping band sections')
+  else if SameText(AKey, 'Hyperlink') then
+    Exit('Link target for PDF export: a URL (http, https, mailto), which may contain [Field] tokens (e.g. https://x/[Id]); empty = no link')
   else if SameText(AKey, 'BookmarkExpression') then
     Exit('Group header only: expression for the PDF bookmark title (e.g. [Region]); empty = no bookmark')
   else if SameText(AKey, 'MasterField') then
@@ -111,8 +113,8 @@ const
     'BackColor', 'BackColorTransparent', 'BackColorCondition',
     'OnBeforePrint', 'OnAfterPrint'
   );
-  TextKeys: array[0..24] of string = (
-    'Text', 'DataField', 'Expression', 'DisplayFormat', 'EditMask',
+  TextKeys: array[0..25] of string = (
+    'Text', 'DataField', 'Expression', 'Hyperlink', 'DisplayFormat', 'EditMask',
     'Bounds', 'Left', 'Top', 'Width', 'Height',
     'FontName', 'FontSize', 'FontBold', 'FontItalic', 'FontColor',
     'WordWrap', 'AutoSize', 'Transparent', 'Background',

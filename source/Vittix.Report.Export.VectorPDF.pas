@@ -6,6 +6,7 @@ uses
   System.Classes,
   System.IOUtils,
   System.Math,
+  System.StrUtils,
   System.SysUtils,
   System.Types,
   System.ZLib,
@@ -375,6 +376,44 @@ type
     Count: Integer;                            // descendants, all open
   end;
 
+{ Validates a hyperlink target and returns it as the body of a PDF literal
+  string (without the parentheses). Only http, https and mailto links are
+  accepted: report data can drive the value, so file:, javascript: and the
+  like never become link actions. Non-ASCII and space are percent-encoded
+  (UTF-8); parentheses and backslash are escaped. }
+function PdfLinkUriLiteral(const AUri: string; out ALiteral: AnsiString): Boolean;
+var
+  S: string;
+  Bytes: TBytes;
+  B: Byte;
+  I: Integer;
+begin
+  ALiteral := '';
+  S := Trim(AUri);
+  Result := False;
+  if S = '' then Exit;
+  for I := 1 to Length(S) do
+    if (Ord(S[I]) < 32) or (Ord(S[I]) = 127) then Exit;
+  if not (StartsText('http://', S) or StartsText('https://', S) or
+          StartsText('mailto:', S)) then Exit;
+  Bytes := TEncoding.UTF8.GetBytes(S);
+  for B in Bytes do
+    if (B <= $20) or (B >= $7F) then
+      ALiteral := ALiteral + AnsiString(Format('%%%.2X', [B]))
+    else if AnsiChar(B) in ['(', ')', '\'] then
+      ALiteral := ALiteral + '\' + AnsiChar(B)
+    else
+      ALiteral := ALiteral + AnsiChar(B);
+  Result := True;
+end;
+
+type
+  TPdfLinkAnnot = record
+    Bounds: TRect;
+    Literal: AnsiString;
+    ObjectNo: Integer;
+  end;
+
 function BuildPdfOutline(ADocument: TReportExportDocument): TArray<TPdfOutlineItem>;
 var
   I, N, L, LastLevel, LastTop, P: Integer;
@@ -473,6 +512,10 @@ var
   Outline: TArray<TPdfOutlineItem>;
   OutlineRootObjNo: Integer;
   OutlineItemObjNo: Integer;   // object number of outline item 0
+  PageLinks: TArray<TArray<TPdfLinkAnnot>>;
+  LinkCmd: TReportExportCommand;
+  LinkLiteral: AnsiString;
+  LinkAnnot: TPdfLinkAnnot;
 
   procedure WriteAnsi(const S: AnsiString);
   begin
@@ -2385,6 +2428,23 @@ begin
       Inc(NextObjNo, Length(Outline));
     end;
 
+    // Link annotations come last of all, so a document without hyperlinks keeps
+    // every object number it had before.
+    SetLength(PageLinks, ADocument.Pages.Count);
+    for PageIndex := 0 to ADocument.Pages.Count - 1 do
+      for LinkCmd in ADocument.Pages[PageIndex].Commands do
+        if (LinkCmd.Kind = eckText) and
+           PdfLinkUriLiteral(TReportExportTextCommand(LinkCmd).Hyperlink,
+             LinkLiteral) then
+        begin
+          LinkAnnot.Bounds := TReportExportTextCommand(LinkCmd).Bounds;
+          LinkAnnot.Literal := LinkLiteral;
+          LinkAnnot.ObjectNo := NextObjNo;
+          Inc(NextObjNo);
+          SetLength(PageLinks[PageIndex], Length(PageLinks[PageIndex]) + 1);
+          PageLinks[PageIndex][High(PageLinks[PageIndex])] := LinkAnnot;
+        end;
+
     ObjectCount := NextObjNo - 1;
     SetLength(Offsets, ObjectCount + 1);
 
@@ -2433,7 +2493,15 @@ begin
       end;
 
       WriteAnsi(' >> /Contents ' +
-        AnsiString(IntToStr(PageContentObjNos[PageIndex])) + ' 0 R >>' + #10);
+        AnsiString(IntToStr(PageContentObjNos[PageIndex])) + ' 0 R');
+      if Length(PageLinks[PageIndex]) > 0 then
+      begin
+        WriteAnsi(' /Annots [');
+        for I := 0 to High(PageLinks[PageIndex]) do
+          WriteAnsi(AnsiString(IntToStr(PageLinks[PageIndex][I].ObjectNo) + ' 0 R '));
+        WriteAnsi(']');
+      end;
+      WriteAnsi(' >>' + #10);
       EndObject;
 
       BeginObject(PageContentObjNos[PageIndex]);
@@ -2594,6 +2662,21 @@ begin
         EndObject;
       end;
     end;
+
+    for PageIndex := 0 to High(PageLinks) do
+      for I := 0 to High(PageLinks[PageIndex]) do
+      begin
+        LinkAnnot := PageLinks[PageIndex][I];
+        BeginObject(LinkAnnot.ObjectNo);
+        WriteAnsi('<< /Type /Annot /Subtype /Link /Rect [' +
+          PdfNumber(LinkAnnot.Bounds.Left) + ' ' +
+          PdfNumber(ADocument.Pages[PageIndex].Height - LinkAnnot.Bounds.Bottom) + ' ' +
+          PdfNumber(LinkAnnot.Bounds.Right) + ' ' +
+          PdfNumber(ADocument.Pages[PageIndex].Height - LinkAnnot.Bounds.Top) +
+          '] /Border [0 0 0] /A << /S /URI /URI (' + LinkAnnot.Literal +
+          ') >> >>' + #10);
+        EndObject;
+      end;
 
     XRefOffset := AStream.Position;
     WriteAnsi('xref' + #10);

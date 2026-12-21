@@ -173,6 +173,7 @@ type
       const ATextCmd: TReportExportTextCommand); virtual;
   public
     function ResolveDisplayText(const Context: TExpressionContext): string;
+    function ResolveHyperlink(const Context: TExpressionContext): string;
     procedure ResolveTextStyle(
       const Context: TExpressionContext;
       out AFontColor: TColor;
@@ -184,7 +185,7 @@ type
     property Text:          string             read FText          write FText;
     property DataField:     string             read FDataField     write FDataField;
     property Expression:    string             read FExpression    write FExpression;
-    /// <summary>Optional link target (URL, or text with [Field] tokens).
+    /// <summary>Optional link target: a URL, which may contain [Field] tokens (e.g. https://x/[Id]).
     /// The PDF export turns the object into a clickable link. Empty = none.</summary>
     property Hyperlink:     string             read FHyperlink     write FHyperlink;
     property Font:          TFont              read GetFont         write SetFont;
@@ -522,6 +523,7 @@ begin
   TextCmd.HAlign := HAlign;
   TextCmd.VAlign := VAlign;
   TextCmd.WordWrap := WordWrap;
+  TextCmd.Hyperlink := ResolveHyperlink(Context);
 
   ExtendExportTextCommand(Context, TextCmd);
 
@@ -1144,6 +1146,45 @@ begin
     ABackground := FBackgroundOnTrue;
   if EvaluateConditionExpression(FBorderColorCondition, Context) then
     ABorderColor := FBorderColorOnTrue;
+end;
+
+function TReportTextObject.ResolveHyperlink(
+  const Context: TExpressionContext): string;
+var
+  Rest: string;
+  P, Q: Integer;
+begin
+  Result := '';
+  if FHyperlink = '' then
+    Exit;
+  if Pos('[', FHyperlink) = 0 then
+    Exit(FHyperlink);
+  // Template: each [Token] is replaced by its evaluated value; text outside
+  // the brackets is kept as is. (The expression evaluator has no string
+  // concatenation in legacy mode, so the link is not evaluated as a whole.)
+  Rest := FHyperlink;
+  try
+    while Rest <> '' do
+    begin
+      P := Pos('[', Rest);
+      if P = 0 then
+      begin
+        Result := Result + Rest;
+        Break;
+      end;
+      Q := PosEx(']', Rest, P + 1);
+      if Q = 0 then
+      begin
+        Result := Result + Rest;
+        Break;
+      end;
+      Result := Result + Copy(Rest, 1, P - 1) + VarToStr(
+        TReportExpression.Evaluate(Copy(Rest, P, Q - P + 1), Context));
+      Rest := Copy(Rest, Q + 1, MaxInt);
+    end;
+  except
+    Result := '';  // an unusable link target simply adds no link
+  end;
 end;
 
 function TReportTextObject.ResolveDisplayText(

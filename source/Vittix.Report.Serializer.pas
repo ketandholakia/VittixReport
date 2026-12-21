@@ -400,6 +400,9 @@ begin
   JSON.AddPair('Text',          T.Text);
   JSON.AddPair('DataField',      T.DataField);
   JSON.AddPair('Expression',     T.Expression);
+  // Optional: omitted when empty so existing objects serialise as before.
+  if T.Hyperlink <> '' then
+    JSON.AddPair('Hyperlink', T.Hyperlink);
   JSON.AddPair('FontName',       T.Font.Name);
   JSON.AddPair('FontSize',       TJSONNumber.Create(T.Font.Size));
   JSON.AddPair('FontColor',      TJSONNumber.Create(T.Font.Color));
@@ -436,6 +439,7 @@ begin
   T.Text        := JSON.GetValue<string>('Text',       '');
   T.DataField   := JSON.GetValue<string>('DataField',  '');
   T.Expression  := JSON.GetValue<string>('Expression', '');
+  T.Hyperlink   := JSON.GetValue<string>('Hyperlink',  '');
   T.Font.Name   := JSON.GetValue<string>('FontName',   'Tahoma');
   T.Font.Size   := Trunc(JSON.GetValue<Double>('FontSize',  10));
   T.Font.Color  := Trunc(JSON.GetValue<Double>('FontColor', 0));

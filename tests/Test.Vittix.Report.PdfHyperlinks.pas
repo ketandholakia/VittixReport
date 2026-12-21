@@ -46,7 +46,7 @@ type
     [Test] procedure Test_Json_RoundTripKeepsHyperlink;
     [Test] procedure Test_Json_EmptyHyperlinkWritesNoKey;
     [Test] procedure Test_Engine_LiteralLinkReachesTextCommand;
-    [Test] procedure Test_Engine_FieldTemplateIsResolvedPerRow;
+    [Test] procedure Test_Engine_FieldTokenIsResolvedPerRow;
     [Test] procedure Test_Engine_NoHyperlinkLeavesCommandEmpty;
     [Test] procedure Test_Pdf_LinkAnnotationStructure;
     [Test] procedure Test_Pdf_RectUsesPointsAndFlippedY;
@@ -253,11 +253,11 @@ begin
     EngineLinks('https://example.com'));
 end;
 
-procedure TPdfHyperlinkTests.Test_Engine_FieldTemplateIsResolvedPerRow;
+procedure TPdfHyperlinkTests.Test_Engine_FieldTokenIsResolvedPerRow;
 begin
   Assert.AreEqual(
-    'https://s/r1',
-    EngineLinks('https://s/[Id]'));
+    'https://s/r1/x',
+    EngineLinks('https://s/[Id]/x'));
 end;
 
 procedure TPdfHyperlinkTests.Test_Engine_NoHyperlinkLeavesCommandEmpty;
