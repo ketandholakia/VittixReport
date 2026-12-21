@@ -793,8 +793,7 @@ and must keep `.vrt` backward compatibility.
    **Slice A DONE (post-1.0):** `TReportExportDocument.Bookmarks` + the vector PDF
    writer emit the /Outlines tree (no producer yet). Slices B (engine producer
    + `.vrt` property + designer), C (hyperlinks) and D (TOC) remain parked.
-   Separate finding: the writer pads xref entries to 21 bytes (spec: 20);
-   strict readers repair it, not yet fixed.
+   The 21-byte xref entry finding (spec: 20) is FIXED (`fix/pdf-xref-entry-size`).
 4. **Report parameters.** Typed parameters, defaults, lookup lists and a
    value-prompt dialog before preview, plus a designer editor (`Parameters:
    TStrings` and `PARAM()` already exist).

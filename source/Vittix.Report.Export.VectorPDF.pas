@@ -2598,9 +2598,9 @@ begin
     XRefOffset := AStream.Position;
     WriteAnsi('xref' + #10);
     WriteAnsi(AnsiString('0 ' + IntToStr(ObjectCount + 1) + #10));
-    WriteAnsi('0000000000 65535 f ' + PDF_XREF_EOL);
+    WriteAnsi('0000000000 65535 f' + PDF_XREF_EOL);
     for I := 1 to ObjectCount do
-      WriteAnsi(AnsiString(Format('%.10d 00000 n ', [Offsets[I]]) + PDF_XREF_EOL));
+      WriteAnsi(AnsiString(Format('%.10d 00000 n', [Offsets[I]]) + PDF_XREF_EOL));
     WriteAnsi('trailer' + #10);
     WriteAnsi(AnsiString('<< /Size ' + IntToStr(ObjectCount + 1) +
       ' /Root 1 0 R >>' + #10));
