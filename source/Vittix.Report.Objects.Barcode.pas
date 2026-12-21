@@ -1104,8 +1104,35 @@ end;
 function PlanITF14Bearer(const R: TRect; AShowText: Boolean;
   const AElements: string; ADrawW: Integer;
   var ABarTop, ABarBottom: Integer): TArray<TRect>;
+var
+  Total, T, L, Rt, Tp, Bt, NewTop, NewBottom: Integer;
 begin
   Result := nil;
+  Total := BarcodeElementTotalUnits(AElements);
+  if Total <= 0 then
+    Exit;
+  // Thickness: two narrow modules (the standard's minimum), at least 2 px.
+  T := Round(2 * ADrawW / (Total + 2 * BARCODE_QUIET_UNITS));
+  if T < 2 then
+    T := 2;
+  L := R.Left + 2;
+  Rt := R.Right - 2;
+  Tp := R.Top + 2;
+  if AShowText then
+    Bt := R.Bottom - 15   // stop above the 12 px text strip
+  else
+    Bt := R.Bottom - 2;
+  NewTop := Tp + T + 1;
+  NewBottom := Bt - T - 1;
+  if NewBottom - NewTop < 4 then
+    Exit; // too small for a frame: keep the plain bars
+  SetLength(Result, 4);
+  Result[0] := Rect(L, Tp, Rt, Tp + T);          // top
+  Result[1] := Rect(L, Bt - T, Rt, Bt);          // bottom
+  Result[2] := Rect(L, Tp + T, L + T, Bt - T);   // left
+  Result[3] := Rect(Rt - T, Tp + T, Rt, Bt - T); // right
+  ABarTop := NewTop;
+  ABarBottom := NewBottom;
 end;
 
 function Code93FullAsciiExpand(const AData: string): string;
@@ -1395,6 +1422,8 @@ var
   S: string;
   Fld: TField;
   BarTop, BarBottom, DrawW: Integer;
+  Frame: TArray<TRect>;
+  FrameI: Integer;
 begin
   if not ShouldPrintBarcodeObject(Self, Context) then
     Exit;
@@ -1447,6 +1476,12 @@ begin
 
   DrawW := Max(1, R.Right - R.Left - 8);
 
+  // ITF-14 bearer bars: plan the frame first; it moves the bars inward.
+  Frame := nil;
+  if FBearerBar and (FSymbology = bsITF14) then
+    Frame := PlanITF14Bearer(R, FShowText, EncodeBarcodeElements(FSymbology, S),
+      DrawW, BarTop, BarBottom);
+
   C.Pen.Color := FBarColor;
   C.Pen.Width := 1;
 
@@ -1462,6 +1497,10 @@ begin
   else
     DrawLegacyBarcode(C, S, R, BarTop, BarBottom, DrawW);
   end;
+
+  C.Brush.Color := FBarColor;
+  for FrameI := 0 to High(Frame) do
+    C.FillRect(Frame[FrameI]);
 
   if FShowText then
   begin
@@ -1485,6 +1524,7 @@ var
   S: string;
   Fld: TField;
   Rects: TArray<TRect>;
+  Frame: TArray<TRect>;
   I: Integer;
   FillCmd: TReportExportFillRectangleCommand;
   RectCmd: TReportExportRectangleCommand;
@@ -1537,6 +1577,12 @@ begin
 
   DrawW := Max(1, R.Right - R.Left - 8);
 
+  // ITF-14 bearer bars: the same plan as the canvas drawer.
+  Frame := nil;
+  if FBearerBar and (FSymbology = bsITF14) then
+    Frame := PlanITF14Bearer(R, FShowText, EncodeBarcodeElements(FSymbology, S),
+      DrawW, BarTop, BarBottom);
+
   // DP-31 / M-13: one shared layout per symbology (the same functions the
   // canvas drawers use), so the captured bars match the preview exactly.
   case FSymbology of
@@ -1559,6 +1605,14 @@ begin
       Continue;
     FillCmd := TReportExportFillRectangleCommand.Create;
     FillCmd.Bounds := BarRect;
+    FillCmd.FillColor := FBarColor;
+    ASink.AddCommand(FillCmd);
+  end;
+
+  for I := 0 to High(Frame) do
+  begin
+    FillCmd := TReportExportFillRectangleCommand.Create;
+    FillCmd.Bounds := Frame[I];
     FillCmd.FillColor := FBarColor;
     ASink.AddCommand(FillCmd);
   end;

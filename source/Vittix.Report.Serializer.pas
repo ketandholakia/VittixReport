@@ -767,6 +767,8 @@ begin
   JSON.AddPair('Symbology',       TJSONNumber.Create(Ord(Barcode.Symbology)));
   JSON.AddPair('ErrorCorrection', TJSONNumber.Create(Ord(Barcode.ErrorCorrection)));
   JSON.AddPair('ShowText',        TJSONBool.Create(Barcode.ShowText));
+  if Barcode.BearerBar then // only written when used: older files stay identical
+    JSON.AddPair('BearerBar',     TJSONBool.Create(True));
   JSON.AddPair('BarColor',        TJSONNumber.Create(Barcode.BarColor));
   JSON.AddPair('BackgroundColor', TJSONNumber.Create(Barcode.BackgroundColor));
 end;
@@ -782,6 +784,7 @@ begin
   Barcode.Symbology       := TReportBarcodeSymbology(Trunc(JSON.GetValue<Double>('Symbology', 0)));
   Barcode.ErrorCorrection := TReportQRErrorCorrection(Trunc(JSON.GetValue<Double>('ErrorCorrection', Ord(qrMedium))));
   Barcode.ShowText        := JSON.GetValue<Boolean>('ShowText', True);
+  Barcode.BearerBar       := JSON.GetValue<Boolean>('BearerBar', False);
   Barcode.BarColor        := Trunc(JSON.GetValue<Double>('BarColor', Integer(clBlack)));
   Barcode.BackgroundColor := Trunc(JSON.GetValue<Double>('BackgroundColor', Integer(clWhite)));
 end;
