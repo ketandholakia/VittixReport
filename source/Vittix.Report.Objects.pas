@@ -126,8 +126,18 @@ procedure DrawReportObjectWithHooks(
 { ================= Text Object ================= }
 
 type
+  { One conditional style rule of a text object. A colour of clNone means
+    "leave the base / earlier colour alone". }
+  TStyleRule = record
+    Condition: string;
+    FontColor: TColor;
+    Background: TColor;
+    BorderColor: TColor;
+  end;
+
   TReportTextObject = class(TReportObject)
   private
+    FStyleRules:    TArray<TStyleRule>;
     FText:          string;
     FDataField:     string;
     FExpression:    string;
@@ -172,6 +182,9 @@ type
     procedure ExtendExportTextCommand(const Context: TExpressionContext;
       const ATextCmd: TReportExportTextCommand); virtual;
   public
+    { Ordered conditional style rules (colours only). Not published: edited
+      through a dedicated dialog, saved by the serializer only when used. }
+    property StyleRules: TArray<TStyleRule> read FStyleRules write FStyleRules;
     function ResolveDisplayText(const Context: TExpressionContext): string;
     function ResolveHyperlink(const Context: TExpressionContext): string;
     procedure ResolveTextStyle(

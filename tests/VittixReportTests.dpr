@@ -115,7 +115,8 @@ uses
   Test.Vittix.Report.NoDataBand in 'Test.Vittix.Report.NoDataBand.pas',
   Test.Vittix.Report.PageVariants in 'Test.Vittix.Report.PageVariants.pas',
   Test.Vittix.Expression.StringNumberFunctions in 'Test.Vittix.Expression.StringNumberFunctions.pas',
-  Test.Vittix.Expression.DateFunctions in 'Test.Vittix.Expression.DateFunctions.pas';
+  Test.Vittix.Expression.DateFunctions in 'Test.Vittix.Expression.DateFunctions.pas',
+  Test.Vittix.Report.StyleRules in 'Test.Vittix.Report.StyleRules.pas';
 
 var
   runner : ITestRunner;
