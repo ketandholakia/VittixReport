@@ -261,7 +261,7 @@ constructor TReportSnapshotCommand.Create(ADesigner: TVittixReportDesigner;
   const ABeforeJSON, AAfterJSON: string; const AActionName: string);
 begin
   inherited Create;
-  ActionName := 'Band Manager Changes';
+  ActionName := AActionName;
   FDesigner := ADesigner;
   FBeforeJSON := ABeforeJSON;
   FAfterJSON := AAfterJSON;

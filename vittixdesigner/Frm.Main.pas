@@ -592,7 +592,8 @@ type
     function  TryGetPreviewDataSet(out ADataSet: TDataSet): Boolean;
     procedure GetReportPropertiesDialogValues(out ATitle, AAuthor: string);
     function  PageSettingsChanged(const AOldSettings, ANewSettings: TReportPageSettings): Boolean;
-    procedure ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string);
+    procedure ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string;
+      const AActionName: string = 'Band Manager Changes');
     procedure ShowReportPropertiesDialog;
     function  IsTextEditingControlFocused: Boolean;
     procedure SendMessageToFocusedControl(AMsg: Cardinal);
@@ -2485,7 +2486,7 @@ begin
       Staged := TReportSerializer.CloneReport(FDesigner.Report);
       ApplyParameterRowsToModel(Frm.Rows, Staged);
       AfterJSON := TReportSerializer.SaveToJSON(Staged);
-      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON);
+      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON, 'Parameters Change');
     end;
   finally
     Staged.Free;
@@ -2512,7 +2513,7 @@ begin
       Staged := TReportSerializer.CloneReport(FDesigner.Report);
       ApplyStyleRowsToModel(Frm.Rows, Staged);
       AfterJSON := TReportSerializer.SaveToJSON(Staged);
-      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON);
+      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON, 'Styles Change');
     end;
   finally
     Staged.Free;
@@ -2818,14 +2819,16 @@ begin
   Result := not PageSettingsEqual(AOldSettings, ANewSettings);
 end;
 
-procedure TfrmMain.ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string);
+procedure TfrmMain.ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string;
+  const AActionName: string);
 var
   Cmd: TReportSnapshotCommand;
 begin
   if ABeforeJSON = AAfterJSON then
     Exit;
 
-  Cmd := TReportSnapshotCommand.Create(FDesigner, ABeforeJSON, AAfterJSON);
+  Cmd := TReportSnapshotCommand.Create(FDesigner, ABeforeJSON, AAfterJSON,
+    AActionName);
   if Assigned(FDesigner) and Assigned(FDesigner.Commands) then
     FDesigner.Commands.DoCommand(Cmd);
   if Assigned(FDesigner) then
@@ -3745,6 +3748,9 @@ begin
   else
     Exit;   // the marker row itself
 
+  // Same refresh as the Undo/Redo menu: the selected object's values may
+  // have changed (otherwise the property panel shows stale text).
+  RefreshAfterUndoRedo;
   RefreshHistory;
 end;
 
