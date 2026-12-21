@@ -131,6 +131,7 @@ type
     FText:          string;
     FDataField:     string;
     FExpression:    string;
+    FHyperlink:     string;
     FFont:          TFont;
     FHAlign:        TAlignment;
     FVAlign:        TVerticalAlignment;
@@ -183,6 +184,9 @@ type
     property Text:          string             read FText          write FText;
     property DataField:     string             read FDataField     write FDataField;
     property Expression:    string             read FExpression    write FExpression;
+    /// <summary>Optional link target (URL, or text with [Field] tokens).
+    /// The PDF export turns the object into a clickable link. Empty = none.</summary>
+    property Hyperlink:     string             read FHyperlink     write FHyperlink;
     property Font:          TFont              read GetFont         write SetFont;
     property HAlign:        TAlignment         read FHAlign        write FHAlign         default taLeftJustify;
     property VAlign:        TVerticalAlignment read FVAlign        write FVAlign         default taVerticalCenter;

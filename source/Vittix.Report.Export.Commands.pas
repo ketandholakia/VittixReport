@@ -50,6 +50,9 @@ type
     VAlign: TVerticalAlignment;
     WordWrap: Boolean;
     Runs: TArray<TReportExportTextRun>;
+    /// <summary>Resolved link target; empty = no link. Only the vector PDF
+    /// writer uses it.</summary>
+    Hyperlink: string;
     constructor Create;
   end;
 
