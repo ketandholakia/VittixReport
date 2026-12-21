@@ -98,6 +98,20 @@ type
     [Test] procedure Test_Code93Full_Invalid_NoOutput;
     [Test] procedure Test_Object_Draws_Code93Full;
     [Test] procedure Test_Object_Invalid_Code93Full_DrawsNothing;
+    // ITF-14 bearer bars
+    [Test] procedure Test_Bearer_DefaultsToFalse;
+    [Test] procedure Test_Bearer_Plan_ReturnsTopBottomLeftRight;
+    [Test] procedure Test_Bearer_Plan_ThicknessIsTwoModulesMinTwoPixels;
+    [Test] procedure Test_Bearer_Plan_BarsSitInsideTheFrame;
+    [Test] procedure Test_Bearer_Plan_WithText_FrameStopsAboveTheTextStrip;
+    [Test] procedure Test_Bearer_Plan_TinyObject_NoFrameAndBarsUnchanged;
+    [Test] procedure Test_Bearer_Plan_NoElements_NoFrame;
+    [Test] procedure Test_Bearer_Draw_On_PaintsAllFourEdges;
+    [Test] procedure Test_Bearer_Draw_Off_LooksAsBefore;
+    [Test] procedure Test_Bearer_OtherSymbologies_Ignore;
+    [Test] procedure Test_Bearer_Json_KeyOmittedWhenFalse;
+    [Test] procedure Test_Bearer_Json_RoundTrips;
+    [Test] procedure Test_Bearer_Json_MissingKeyLoadsFalse;
     [Test] procedure Test_Object_Draws_NewSymbologies;
     [Test] procedure Test_Object_Invalid_NewSymbologies_DrawNothing;
     // Object integration
@@ -136,6 +150,8 @@ type
     [Test] procedure Test_UPCE_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_Code93_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_Code93Full_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_ITF14_Bearer_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_ITF14_Bearer_CaptureContainsTheFrame;
     [Test] procedure Test_QR_BarsMatchPreview_ColumnParity;
   end;
 
@@ -151,6 +167,7 @@ uses
   Vittix.Report.Objects,
   Vittix.Report.Model,
   Vittix.Report.Engine,
+  Vittix.Report.Serializer,
   Vittix.Report.Bands,
   Vittix.Report.Export.Commands;
 
@@ -1132,6 +1149,272 @@ begin
   end;
 end;
 
+const
+  ITF_VALUE = '10614141000415';
+
+function BearerElements: string;
+begin
+  Result := EncodeBarcodeElements(bsITF14, ITF_VALUE);
+end;
+
+// Thickness the plan must use: twice the narrow module, at least 2 px.
+function ExpectedBearerThickness(const AElements: string; ADrawW: Integer): Integer;
+begin
+  Result := Round(2 * ADrawW / (BarcodeElementTotalUnits(AElements) + 8));
+  if Result < 2 then
+    Result := 2;
+end;
+
+procedure TBarcodeTests.Test_Bearer_DefaultsToFalse;
+var
+  Obj: TReportBarcodeObject;
+begin
+  Obj := TReportBarcodeObject.Create;
+  try
+    Assert.IsFalse(Obj.BearerBar);
+  finally
+    Obj.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Bearer_Plan_ReturnsTopBottomLeftRight;
+var
+  Plan: TArray<TRect>;
+  BT, BB, T: Integer;
+  R: TRect;
+begin
+  R := Rect(10, 10, 310, 74);
+  BT := R.Top + 4;
+  BB := R.Bottom - 4;
+  Plan := PlanITF14Bearer(R, False, BearerElements, 292, BT, BB);
+  T := ExpectedBearerThickness(BearerElements, 292);
+  Assert.AreEqual(4, Integer(Length(Plan)));
+  // The outer edge is 2 px inside the object: Rect(12, 12, 308, 72).
+  Assert.AreEqual(Rect(12, 12, 308, 12 + T), Plan[0], 'top');
+  Assert.AreEqual(Rect(12, 72 - T, 308, 72), Plan[1], 'bottom');
+  Assert.AreEqual(Rect(12, 12 + T, 12 + T, 72 - T), Plan[2], 'left');
+  Assert.AreEqual(Rect(308 - T, 12 + T, 308, 72 - T), Plan[3], 'right');
+end;
+
+procedure TBarcodeTests.Test_Bearer_Plan_ThicknessIsTwoModulesMinTwoPixels;
+var
+  Plan: TArray<TRect>;
+  BT, BB: Integer;
+begin
+  // A wide object has a wide module: the frame follows it.
+  BT := 14; BB := 70;
+  Plan := PlanITF14Bearer(Rect(10, 10, 610, 74), False, BearerElements, 592, BT, BB);
+  Assert.AreEqual(ExpectedBearerThickness(BearerElements, 592),
+    Plan[0].Bottom - Plan[0].Top);
+  Assert.IsTrue(Plan[0].Bottom - Plan[0].Top > 4, 'wider module, thicker frame');
+  // A narrow object never goes below 2 px.
+  BT := 14; BB := 70;
+  Plan := PlanITF14Bearer(Rect(10, 10, 170, 74), False, BearerElements, 152, BT, BB);
+  Assert.AreEqual(2, Plan[0].Bottom - Plan[0].Top);
+end;
+
+procedure TBarcodeTests.Test_Bearer_Plan_BarsSitInsideTheFrame;
+var
+  Plan: TArray<TRect>;
+  BT, BB: Integer;
+begin
+  BT := 14; BB := 70;
+  Plan := PlanITF14Bearer(Rect(10, 10, 310, 74), False, BearerElements, 292, BT, BB);
+  Assert.AreEqual(Plan[0].Bottom + 1, BT, 'bars start one pixel under the top bar');
+  Assert.AreEqual(Plan[1].Top - 1, BB, 'bars end one pixel above the bottom bar');
+  // The first bar starts after the 4-module quiet zone, i.e. to the right of
+  // the left bearer bar (and the last one ends before the right one).
+  Assert.IsTrue(10 + 4 + Round(4 * 292 / (BarcodeElementTotalUnits(BearerElements) + 8))
+    >= Plan[2].Right, 'left quiet zone holds the bearer bar');
+  Assert.IsTrue(10 + 4 + 292 - Round(4 * 292 / (BarcodeElementTotalUnits(BearerElements) + 8))
+    <= Plan[3].Left, 'right quiet zone holds the bearer bar');
+end;
+
+procedure TBarcodeTests.Test_Bearer_Plan_WithText_FrameStopsAboveTheTextStrip;
+var
+  Plan: TArray<TRect>;
+  BT, BB: Integer;
+begin
+  BT := 14; BB := 58;
+  Plan := PlanITF14Bearer(Rect(10, 10, 310, 74), True, BearerElements, 292, BT, BB);
+  Assert.AreEqual(4, Integer(Length(Plan)));
+  Assert.AreEqual(74 - 15, Plan[1].Bottom, 'frame bottom edge');
+  Assert.IsTrue(Plan[1].Bottom <= 74 - 14, 'text strip starts at Bottom - 14');
+end;
+
+procedure TBarcodeTests.Test_Bearer_Plan_TinyObject_NoFrameAndBarsUnchanged;
+var
+  Plan: TArray<TRect>;
+  BT, BB: Integer;
+begin
+  BT := 14; BB := 20;
+  Plan := PlanITF14Bearer(Rect(10, 10, 310, 24), False, BearerElements, 292, BT, BB);
+  Assert.AreEqual(0, Integer(Length(Plan)));
+  Assert.AreEqual(14, BT);
+  Assert.AreEqual(20, BB);
+end;
+
+procedure TBarcodeTests.Test_Bearer_Plan_NoElements_NoFrame;
+var
+  Plan: TArray<TRect>;
+  BT, BB: Integer;
+begin
+  BT := 14; BB := 70;
+  Plan := PlanITF14Bearer(Rect(10, 10, 310, 74), False, '', 292, BT, BB);
+  Assert.AreEqual(0, Integer(Length(Plan)));
+  Assert.AreEqual(14, BT);
+  Assert.AreEqual(70, BB);
+end;
+
+function DrawBearerObject(ASymbology: TReportBarcodeSymbology;
+  const AValue: string; ABearer: Boolean): TBitmap;
+var
+  Obj: TReportBarcodeObject;
+  Ctx: TExpressionContext;
+begin
+  Result := TBitmap.Create;
+  try
+    Result.PixelFormat := pf32bit;
+    Result.SetSize(340, 100);
+    Result.Canvas.Brush.Color := clWhite;
+    Result.Canvas.FillRect(Rect(0, 0, 340, 100));
+    Obj := TReportBarcodeObject.Create;
+    try
+      Obj.Bounds := Rect(10, 10, 310, 74);
+      Obj.Value := AValue;
+      Obj.Symbology := ASymbology;
+      Obj.ShowText := False;
+      Obj.BearerBar := ABearer;
+      Ctx := Default(TExpressionContext);
+      Obj.Draw(Result.Canvas, Ctx);
+    finally
+      Obj.Free;
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Bearer_Draw_On_PaintsAllFourEdges;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBearerObject(bsITF14, ITF_VALUE, True);
+  try
+    Assert.AreEqual(Integer(clBlack), Integer(Bmp.Canvas.Pixels[150, 13]), 'top bar');
+    Assert.AreEqual(Integer(clBlack), Integer(Bmp.Canvas.Pixels[150, 70]), 'bottom bar');
+    Assert.AreEqual(Integer(clBlack), Integer(Bmp.Canvas.Pixels[13, 42]), 'left bar');
+    Assert.AreEqual(Integer(clBlack), Integer(Bmp.Canvas.Pixels[306, 42]), 'right bar');
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Bearer_Draw_Off_LooksAsBefore;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBearerObject(bsITF14, ITF_VALUE, False);
+  try
+    Assert.AreNotEqual(Integer(clBlack), Integer(Bmp.Canvas.Pixels[150, 13]), 'no top bar');
+    Assert.AreNotEqual(Integer(clBlack), Integer(Bmp.Canvas.Pixels[13, 42]), 'no left bar');
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Bearer_OtherSymbologies_Ignore;
+var
+  A, B: TBitmap;
+  X, Y: Integer;
+  Same: Boolean;
+begin
+  A := DrawBearerObject(bsCode128, 'ABC123', False);
+  B := DrawBearerObject(bsCode128, 'ABC123', True);
+  try
+    Same := True;
+    for Y := 0 to A.Height - 1 do
+      for X := 0 to A.Width - 1 do
+        if A.Canvas.Pixels[X, Y] <> B.Canvas.Pixels[X, Y] then
+          Same := False;
+    Assert.IsTrue(Same, 'BearerBar must not change a non-ITF-14 symbol');
+  finally
+    B.Free;
+    A.Free;
+  end;
+end;
+
+function BarcodeModelJSON(ABearer: Boolean): string;
+var
+  M: TReportModel;
+  Band: TReportBand;
+  Obj: TReportBarcodeObject;
+begin
+  M := TReportModel.Create;
+  try
+    Band := TReportBand.Create;
+    Band.BandType := btPageHeader;
+    Band.Height := 100;
+    Obj := TReportBarcodeObject.Create;
+    Obj.Symbology := bsITF14;
+    Obj.BearerBar := ABearer;
+    Band.Children.Add(Obj);
+    M.Objects.Add(Band);
+    Result := TReportSerializer.SaveToJSON(M);
+  finally
+    M.Free;
+  end;
+end;
+
+function LoadedBarcode(const AJSON: string; out AModel: TReportModel): TReportBarcodeObject;
+var
+  I, J: Integer;
+begin
+  Result := nil;
+  AModel := TReportSerializer.LoadFromJSON(AJSON);
+  for I := 0 to AModel.Objects.Count - 1 do
+    if AModel.Objects[I] is TReportBand then
+      for J := 0 to TReportBand(AModel.Objects[I]).Children.Count - 1 do
+        if TReportBand(AModel.Objects[I]).Children[J] is TReportBarcodeObject then
+          Exit(TReportBarcodeObject(TReportBand(AModel.Objects[I]).Children[J]));
+end;
+
+procedure TBarcodeTests.Test_Bearer_Json_KeyOmittedWhenFalse;
+begin
+  Assert.AreEqual(0, Pos('BearerBar', BarcodeModelJSON(False)),
+    'files that do not use it stay exactly as before');
+  Assert.IsTrue(Pos('"BearerBar"', BarcodeModelJSON(True)) > 0);
+end;
+
+procedure TBarcodeTests.Test_Bearer_Json_RoundTrips;
+var
+  M: TReportModel;
+  Obj: TReportBarcodeObject;
+begin
+  Obj := LoadedBarcode(BarcodeModelJSON(True), M);
+  try
+    Assert.IsNotNull(Obj);
+    Assert.IsTrue(Obj.BearerBar);
+  finally
+    M.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Bearer_Json_MissingKeyLoadsFalse;
+var
+  M: TReportModel;
+  Obj: TReportBarcodeObject;
+begin
+  Obj := LoadedBarcode(BarcodeModelJSON(False), M);
+  try
+    Assert.IsNotNull(Obj);
+    Assert.IsFalse(Obj.BearerBar);
+  finally
+    M.Free;
+  end;
+end;
+
 procedure TBarcodeTests.Test_Object_Draws_NewSymbologies;
 var
   Bmp: TBitmap;
@@ -1329,6 +1612,9 @@ end;
 
 { TBarcodeParityTests }
 
+var
+  GParityBearer: Boolean = False;
+
 class function TBarcodeParityTests.CanvasBarColumns(
   ASymbology: TReportBarcodeSymbology; const AValue: string;
   AObjW, AObjH: Integer): TArray<Integer>;
@@ -1354,6 +1640,7 @@ begin
       Obj.Symbology := ASymbology;
       Obj.ShowText := False;
       Obj.BarColor := clBlack;
+      Obj.BearerBar := GParityBearer;
       Ctx := Default(TExpressionContext);
       Obj.Draw(Bmp.Canvas, Ctx);
     finally
@@ -1421,6 +1708,7 @@ begin
       Obj.Symbology := ASymbology;
       Obj.ShowText := False;
       Obj.BarColor := clBlack;
+      Obj.BearerBar := GParityBearer;
 
       Band := TReportBand.Create;
       Band.BandType := btPageHeader;
@@ -1548,6 +1836,93 @@ end;
 procedure TBarcodeParityTests.Test_Code93Full_BarsMatchPreview_ColumnParity;
 begin
   AssertColumnsEqual(bsCode93Full, 'Ab-9' + #9 + 'z', 400, 64);
+end;
+
+procedure TBarcodeParityTests.Test_ITF14_Bearer_BarsMatchPreview_ColumnParity;
+begin
+  GParityBearer := True;
+  try
+    AssertColumnsEqual(bsITF14, '10614141000415', 300, 64);
+  finally
+    GParityBearer := False;
+  end;
+end;
+
+procedure TBarcodeParityTests.Test_ITF14_Bearer_CaptureContainsTheFrame;
+var
+  Plan: TArray<TRect>;
+  Elements: string;
+  BarTop, BarBottom, I, K, Found: Integer;
+  DS: TClientDataSet;
+  Model: TReportModel;
+  Band: TReportBand;
+  Obj: TReportBarcodeObject;
+  Doc: TReportExportDocument;
+  Engine: TReportEngine;
+  Cmd: TReportExportCommand;
+  Fill: TReportExportFillRectangleCommand;
+begin
+  Elements := EncodeBarcodeElements(bsITF14, '10614141000415');
+  BarTop := 14;
+  BarBottom := 70;
+  Plan := PlanITF14Bearer(Rect(10, 10, 310, 74), False, Elements, 292,
+    BarTop, BarBottom);
+  Assert.AreEqual(4, Integer(Length(Plan)), 'the plan must have a frame');
+
+  DS := TClientDataSet.Create(nil);
+  try
+    DS.FieldDefs.Add('Name', ftString, 20);
+    DS.CreateDataSet;
+    DS.AppendRecord(['row1']);
+    DS.First;
+    Model := TReportModel.Create;
+    try
+      Obj := TReportBarcodeObject.Create;
+      Obj.Bounds := Rect(10, 10, 310, 74);
+      Obj.Value := '10614141000415';
+      Obj.Symbology := bsITF14;
+      Obj.ShowText := False;
+      Obj.BarColor := clBlack;
+      Obj.BearerBar := True;
+      Band := TReportBand.Create;
+      Band.BandType := btPageHeader;
+      Band.Height := 200;
+      Band.Children.Add(Obj);
+      Model.Objects.Add(Band);
+      Doc := TReportExportDocument.Create;
+      try
+        Engine := TReportEngine.Create(Model, DS, nil, nil);
+        try
+          Engine.ExportDocument := Doc;
+          Engine.Prepare;
+          Found := 0;
+          for I := 0 to High(Plan) do
+            for Cmd in Doc.Pages[0].Commands do
+              if Cmd is TReportExportFillRectangleCommand then
+              begin
+                Fill := TReportExportFillRectangleCommand(Cmd);
+                if (Fill.FillColor = clBlack) and
+                   (Fill.Bounds.Width = Plan[I].Width) and
+                   (Fill.Bounds.Height = Plan[I].Height) then
+                begin
+                  Inc(Found);
+                  Break;
+                end;
+              end;
+          K := Found;
+          Assert.AreEqual(4, K, 'export must carry all four frame rectangles');
+        finally
+          Engine.Free;
+        end;
+      finally
+        Doc.Free;
+      end;
+    finally
+      Model.Free;
+    end;
+  finally
+    DS.Free;
+  end;
 end;
 
 procedure TBarcodeParityTests.Test_QR_BarsMatchPreview_ColumnParity;

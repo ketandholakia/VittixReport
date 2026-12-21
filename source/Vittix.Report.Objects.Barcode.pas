@@ -47,6 +47,7 @@ type
     FSymbology: TReportBarcodeSymbology;
     FErrorCorrection: TReportQRErrorCorrection;
     FShowText: Boolean;
+    FBearerBar: Boolean;
     FBarColor: TColor;
     FBackgroundColor: TColor;
   public
@@ -67,6 +68,9 @@ type
     property ErrorCorrection: TReportQRErrorCorrection
       read FErrorCorrection write FErrorCorrection default qrMedium;
     property ShowText: Boolean read FShowText write FShowText default True;
+    { ITF-14 only: draws a bearer-bar frame around the bars (ignored for other
+      symbologies). Written to the file only when True. }
+    property BearerBar: Boolean read FBearerBar write FBearerBar default False;
     property BarColor: TColor read FBarColor write FBarColor default clBlack;
     property BackgroundColor: TColor read FBackgroundColor write FBackgroundColor default clWhite;
   end;
@@ -105,6 +109,15 @@ function UPCEExpandToUPCA(const ASixDigits: string;
 { Code 93: the 9-module bar/space pattern ('1' = bar) of one of the 43
   standard characters or of '*' (start/stop); '' for anything else. }
 function Code93PatternBits(AChar: Char): string;
+
+{ ITF-14 bearer bars. Plans the four frame rectangles (top, bottom, left,
+  right) around the bars for the object rectangle R and moves ABarTop /
+  ABarBottom inside the frame. Returns no rectangles, and leaves ABarTop /
+  ABarBottom untouched, when the elements are empty or the object is too
+  small for a frame. Shared by the canvas drawer and the export capture. }
+function PlanITF14Bearer(const R: TRect; AShowText: Boolean;
+  const AElements: string; ADrawW: Integer;
+  var ABarTop, ABarBottom: Integer): TArray<TRect>;
 
 { Code 93 Full ASCII: expands every character of AData (ASCII 0..127) to its
   one- or two-symbol sequence, written in the notation used by
@@ -1086,6 +1099,13 @@ begin
     AValues[I - 1] := P - 1;
   end;
   Result := True;
+end;
+
+function PlanITF14Bearer(const R: TRect; AShowText: Boolean;
+  const AElements: string; ADrawW: Integer;
+  var ABarTop, ABarBottom: Integer): TArray<TRect>;
+begin
+  Result := nil;
 end;
 
 function Code93FullAsciiExpand(const AData: string): string;
