@@ -35,6 +35,13 @@ uses
   Vittix.Report.Renderer;
 
 type
+  /// <summary>A rectangle (page units, top-down) the preview paints over a page,
+  /// for example a find-in-preview match.</summary>
+  TPreviewHighlight = record
+    PageIndex: Integer;
+    Bounds: TRect;
+  end;
+
   TVittixReportPreview = class(TCustomControl)
   private
     FMetafilePages: TObjectList<Vcl.Graphics.TMetafile>; // owned vector pages
@@ -48,6 +55,7 @@ type
     FScrollY: Integer;
 
     procedure SetPageIndex(const Value: Integer);
+    function  GetHighlightCount: Integer;
     procedure SetZoomPercent(const Value: Integer);
     function  GetPageCount: Integer;
     procedure GetContentSize(out AWidth, AHeight: Integer);
@@ -110,6 +118,18 @@ type
     procedure Print(const AOptions: TPrintJobOptions); overload;
     procedure SetMargins(const Value: TReportMargins);
 
+    /// <summary>Replaces the highlights painted over pages. ACurrent is the
+    /// index of the emphasised one (-1 = none).</summary>
+    procedure SetHighlights(const AItems: TArray<TPreviewHighlight>;
+      ACurrent: Integer = -1);
+    procedure ClearHighlights;
+    /// <summary>Scrolls the current page so the page-unit rectangle is visible.</summary>
+    procedure ScrollToPageRect(const ABounds: TRect);
+    /// <summary>Vertical scroll offset that reveals [ATop, ABottom] (view
+    /// pixels from the content top) in a view AViewH high, changing AScrollY
+    /// as little as possible.</summary>
+    class function ScrollYToReveal(ATop, ABottom, AScrollY, AViewH: Integer): Integer; static;
+    property HighlightCount: Integer read GetHighlightCount;
     property PageCount:   Integer read GetPageCount;
     property CurrentPage: Integer read FPageIndex;
 
@@ -525,6 +545,30 @@ begin
   Canvas.Pen.Color   := clSilver;
   Canvas.Brush.Style := bsClear;
   Canvas.Rectangle(R);
+end;
+
+procedure TVittixReportPreview.SetHighlights(const AItems: TArray<TPreviewHighlight>;
+  ACurrent: Integer);
+begin
+end;
+
+procedure TVittixReportPreview.ClearHighlights;
+begin
+end;
+
+function TVittixReportPreview.GetHighlightCount: Integer;
+begin
+  Result := -1;
+end;
+
+procedure TVittixReportPreview.ScrollToPageRect(const ABounds: TRect);
+begin
+end;
+
+class function TVittixReportPreview.ScrollYToReveal(ATop, ABottom, AScrollY,
+  AViewH: Integer): Integer;
+begin
+  Result := AScrollY;
 end;
 
 { ================= Navigation aliases ================= }

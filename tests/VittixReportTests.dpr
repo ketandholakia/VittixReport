@@ -107,7 +107,8 @@ uses
   Test.Vittix.Report.PdfHyperlinks in 'Test.Vittix.Report.PdfHyperlinks.pas',
   Test.Vittix.Designer.ParameterPrompt in 'Test.Vittix.Designer.ParameterPrompt.pas',
   Test.Vittix.Report.LoadFromFileDiagnostics in 'Test.Vittix.Report.LoadFromFileDiagnostics.pas',
-  Test.Vittix.Report.ParameterChoices in 'Test.Vittix.Report.ParameterChoices.pas';
+  Test.Vittix.Report.ParameterChoices in 'Test.Vittix.Report.ParameterChoices.pas',
+  Test.Vittix.Designer.PreviewFind in 'Test.Vittix.Designer.PreviewFind.pas';
 
 var
   runner : ITestRunner;
