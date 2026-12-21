@@ -394,6 +394,9 @@ end;
 class procedure TReportTextObjectSerializer.SaveProperties(Obj: TReportObject; JSON: TJSONObject);
 var
   T: TReportTextObject;
+  RulesArr: TJSONArray;
+  RuleObj: TJSONObject;
+  I: Integer;
 begin
   inherited;
   T := TReportTextObject(Obj);
@@ -427,12 +430,35 @@ begin
   JSON.AddPair('BackgroundOnTrue',     TJSONNumber.Create(T.BackgroundOnTrue));
   JSON.AddPair('BorderColorCondition', T.BorderColorCondition);
   JSON.AddPair('BorderColorOnTrue',    TJSONNumber.Create(T.BorderColorOnTrue));
+  // Optional: written only when the object has rules, and only the colours a
+  // rule actually sets, so existing files serialise exactly as before.
+  if Length(T.StyleRules) > 0 then
+  begin
+    RulesArr := TJSONArray.Create;
+    for I := 0 to High(T.StyleRules) do
+    begin
+      RuleObj := TJSONObject.Create;
+      RuleObj.AddPair('Condition', T.StyleRules[I].Condition);
+      if T.StyleRules[I].FontColor <> clNone then
+        RuleObj.AddPair('RuleFontColor', TJSONNumber.Create(T.StyleRules[I].FontColor));
+      if T.StyleRules[I].Background <> clNone then
+        RuleObj.AddPair('RuleBackground', TJSONNumber.Create(T.StyleRules[I].Background));
+      if T.StyleRules[I].BorderColor <> clNone then
+        RuleObj.AddPair('RuleBorderColor', TJSONNumber.Create(T.StyleRules[I].BorderColor));
+      RulesArr.AddElement(RuleObj);
+    end;
+    JSON.AddPair('StyleRules', RulesArr);
+  end;
 end;
 
 class procedure TReportTextObjectSerializer.LoadProperties(Obj: TReportObject; JSON: TJSONObject; AVersion: Integer);
 var
   T: TReportTextObject;
   Style: TFontStyles;
+  RulesVal: TJSONValue;
+  RuleObj: TJSONObject;
+  Rules: TArray<TStyleRule>;
+  I: Integer;
 begin
   inherited;
   T := TReportTextObject(Obj);
@@ -466,6 +492,27 @@ begin
   T.BackgroundOnTrue     := Trunc(JSON.GetValue<Double>('BackgroundOnTrue',     Integer(clYellow)));
   T.BorderColorCondition := JSON.GetValue<string>('BorderColorCondition', '');
   T.BorderColorOnTrue    := Trunc(JSON.GetValue<Double>('BorderColorOnTrue',    Integer(clRed)));
+  RulesVal := JSON.GetValue('StyleRules');
+  if RulesVal is TJSONArray then
+  begin
+    SetLength(Rules, TJSONArray(RulesVal).Count);
+    for I := 0 to TJSONArray(RulesVal).Count - 1 do
+    begin
+      Rules[I] := Default(TStyleRule);
+      Rules[I].FontColor := clNone;
+      Rules[I].Background := clNone;
+      Rules[I].BorderColor := clNone;
+      if TJSONArray(RulesVal).Items[I] is TJSONObject then
+      begin
+        RuleObj := TJSONObject(TJSONArray(RulesVal).Items[I]);
+        Rules[I].Condition := RuleObj.GetValue<string>('Condition', '');
+        Rules[I].FontColor := Trunc(RuleObj.GetValue<Double>('RuleFontColor', Integer(clNone)));
+        Rules[I].Background := Trunc(RuleObj.GetValue<Double>('RuleBackground', Integer(clNone)));
+        Rules[I].BorderColor := Trunc(RuleObj.GetValue<Double>('RuleBorderColor', Integer(clNone)));
+      end;
+    end;
+    T.StyleRules := Rules;
+  end;
 end;
 
 { TReportShapeObjectSerializer }

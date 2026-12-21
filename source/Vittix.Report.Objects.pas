@@ -1148,6 +1148,8 @@ procedure TReportTextObject.ResolveConditionalStyle(
   out AFontColor: TColor;
   out ABackground: TColor;
   out ABorderColor: TColor);
+var
+  I: Integer;
 begin
   AFontColor := FFont.Color;
   ABackground := FBackground;
@@ -1159,6 +1161,21 @@ begin
     ABackground := FBackgroundOnTrue;
   if EvaluateConditionExpression(FBorderColorCondition, Context) then
     ABorderColor := FBorderColorOnTrue;
+
+  // Style rules refine the legacy result: every matching rule applies in
+  // list order and a later rule overrides an earlier one for any colour both
+  // set. clNone leaves a colour alone; an empty or invalid condition never
+  // matches (EvaluateConditionExpression).
+  for I := 0 to High(FStyleRules) do
+    if EvaluateConditionExpression(FStyleRules[I].Condition, Context) then
+    begin
+      if FStyleRules[I].FontColor <> clNone then
+        AFontColor := FStyleRules[I].FontColor;
+      if FStyleRules[I].Background <> clNone then
+        ABackground := FStyleRules[I].Background;
+      if FStyleRules[I].BorderColor <> clNone then
+        ABorderColor := FStyleRules[I].BorderColor;
+    end;
 end;
 
 function TReportTextObject.ResolveHyperlink(
