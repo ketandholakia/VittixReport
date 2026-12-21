@@ -118,7 +118,8 @@ uses
   Test.Vittix.Expression.DateFunctions in 'Test.Vittix.Expression.DateFunctions.pas',
   Test.Vittix.Report.StyleRules in 'Test.Vittix.Report.StyleRules.pas',
   Test.Vittix.Report.NamedStyles in 'Test.Vittix.Report.NamedStyles.pas',
-  Test.Vittix.Designer.StyleRows in 'Test.Vittix.Designer.StyleRows.pas';
+  Test.Vittix.Designer.StyleRows in 'Test.Vittix.Designer.StyleRows.pas',
+  Test.Vittix.Designer.StyleRuleRows in 'Test.Vittix.Designer.StyleRuleRows.pas';
 
 var
   runner : ITestRunner;
