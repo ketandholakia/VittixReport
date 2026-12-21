@@ -34,6 +34,25 @@ uses
   Vittix.Report.PageSettings;
 
 type
+  { Declared type of a report parameter (slice A: informational for the
+    designer/prompt; runtime values stay strings). }
+  TReportParameterType = (rptString, rptInteger, rptFloat, rptDate, rptBoolean);
+
+  { A parameter the report says it uses. Persisted in the .vrt file under
+    "ParameterDeclarations"; absent in older files. }
+  TReportParameterDecl = class
+  private
+    FName: string;
+    FDataType: TReportParameterType;
+    FDefaultValue: string;
+    FCaption: string;
+  public
+    property Name: string read FName write FName;
+    property DataType: TReportParameterType read FDataType write FDataType;
+    property DefaultValue: string read FDefaultValue write FDefaultValue;
+    property Caption: string read FCaption write FCaption;
+  end;
+
   TReportModel = class(TPersistent)
   private
     FObjects:      TObjectList<TReportObject>;
@@ -41,6 +60,7 @@ type
     FFieldNames:   TStringList;
     FDataSetNames: TStringList;
     FVariables:    TStringList;              // design-time named constants
+    FParameterDeclarations: TObjectList<TReportParameterDecl>;
     FTitle:        string;
     FAuthor:       string;
     FDescription:  string;
@@ -96,6 +116,19 @@ type
     property Variables: TStringList read FVariables;
 
     /// <summary>
+    ///   Runtime parameters this report declares (name, type, default, caption).
+    ///   Empty for reports that predate declarations.
+    /// </summary>
+    property ParameterDeclarations: TObjectList<TReportParameterDecl>
+      read FParameterDeclarations;
+
+    /// <summary>
+    ///   Adds each declared default to AParameters unless the host already
+    ///   supplied that name (case-insensitive). Host values always win.
+    /// </summary>
+    procedure ApplyParameterDefaults(AParameters: TStrings);
+
+    /// <summary>
     ///   Expression language version for this report (Phase 4B-2B).
     ///   0 (default) = LEGACY semantics - existing reports stay unchanged.
     ///   1           = MODERN language opt-in.
@@ -126,6 +159,7 @@ begin
   FDataSetNames := TStringList.Create;
   FVariables    := TStringList.Create;
   FVariables.NameValueSeparator := '=';
+  FParameterDeclarations := TObjectList<TReportParameterDecl>.Create(True);
   FExpressionLanguageVersion := 0; // legacy by default
   FTitle        := 'New Report';
 end;
@@ -137,7 +171,13 @@ begin
   FFieldNames.Free;
   FDataSetNames.Free;
   FVariables.Free;
+  FParameterDeclarations.Free;
   inherited;
+end;
+
+procedure TReportModel.ApplyParameterDefaults(AParameters: TStrings);
+begin
+  // stub (red phase)
 end;
 
 { ================= Clear ================= }

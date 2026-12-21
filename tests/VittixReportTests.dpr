@@ -98,7 +98,8 @@ uses
   Test.Vittix.Report.PreviewRetention in 'Test.Vittix.Report.PreviewRetention.pas',
   Test.Vittix.Designer.Preferences in 'Test.Vittix.Designer.Preferences.pas',
   Test.Vittix.Designer.PreviewExport in 'Test.Vittix.Designer.PreviewExport.pas',
-  Test.Vittix.PrintJobOptions in 'Test.Vittix.PrintJobOptions.pas';
+  Test.Vittix.PrintJobOptions in 'Test.Vittix.PrintJobOptions.pas',
+  Test.Vittix.Report.ParameterDeclarations in 'Test.Vittix.Report.ParameterDeclarations.pas';
 
 var
   runner : ITestRunner;
