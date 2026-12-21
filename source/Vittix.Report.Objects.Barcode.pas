@@ -22,7 +22,8 @@ uses
   Vittix.Report.Utils;
 
 type
-  TReportBarcodeSymbology = (bsLegacy, bsCode39, bsCode128, bsEAN13, bsQR);
+  TReportBarcodeSymbology = (bsLegacy, bsCode39, bsCode128, bsEAN13, bsQR,
+    bsEAN8, bsUPCA, bsITF14);
 
   { QR error correction level. Ordinals are persisted numerically — do not
     reorder. }
@@ -88,6 +89,13 @@ function Code128EncodeValues(const AValue: string): TArray<Byte>;
 { Returns the EAN-13 check digit (0..9) for a 12-digit string, or -1 if the
   input is not exactly 12 digits. }
 function EAN13CheckDigit(const ATwelveDigits: string): Integer;
+
+{ Check digits (0..9) for the 7-digit EAN-8 body, the 11-digit UPC-A body and
+  the 13-digit ITF-14 (GTIN-14) body; -1 if the input is not exactly that many
+  digits. }
+function EAN8CheckDigit(const ASevenDigits: string): Integer;
+function UPCACheckDigit(const AElevenDigits: string): Integer;
+function ITF14CheckDigit(const AThirteenDigits: string): Integer;
 
 { Encodes AValue for ASymbology as an element pattern (see above).  Supports
   bsCode128 and bsEAN13; returns '' for other/invalid inputs. }
@@ -798,6 +806,21 @@ begin
       Run := 0;
     end;
   end;
+end;
+
+function EAN8CheckDigit(const ASevenDigits: string): Integer;
+begin
+  Result := -1;
+end;
+
+function UPCACheckDigit(const AElevenDigits: string): Integer;
+begin
+  Result := -1;
+end;
+
+function ITF14CheckDigit(const AThirteenDigits: string): Integer;
+begin
+  Result := -1;
 end;
 
 function EAN13EncodeElements(const AValue: string): string;

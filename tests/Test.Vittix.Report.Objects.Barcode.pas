@@ -49,6 +49,25 @@ type
     [Test] procedure Test_EAN13_InvalidChecksum_NoOutput;
     [Test] procedure Test_EAN13_InvalidLength_NoOutput;
     [Test] procedure Test_EAN13_NonNumeric_NoOutput;
+    // Linear symbologies, slice 1: EAN-8, UPC-A, ITF-14
+    [Test] procedure Test_Symbology_NewValuesAreAppended;
+    [Test] procedure Test_EAN8_CheckDigit_Vectors;
+    [Test] procedure Test_EAN8_CheckDigit_BadInput;
+    [Test] procedure Test_EAN8_Elements_KnownVector;
+    [Test] procedure Test_EAN8_7And8Digits_SameSymbol;
+    [Test] procedure Test_EAN8_Invalid_NoOutput;
+    [Test] procedure Test_UPCA_CheckDigit_Vectors;
+    [Test] procedure Test_UPCA_CheckDigit_BadInput;
+    [Test] procedure Test_UPCA_IsEAN13WithLeadingZero;
+    [Test] procedure Test_UPCA_11And12Digits_SameSymbol;
+    [Test] procedure Test_UPCA_Invalid_NoOutput;
+    [Test] procedure Test_ITF14_CheckDigit_Vector;
+    [Test] procedure Test_ITF14_CheckDigit_BadInput;
+    [Test] procedure Test_ITF14_Elements_KnownVector;
+    [Test] procedure Test_ITF14_13And14Digits_SameSymbol;
+    [Test] procedure Test_ITF14_Invalid_NoOutput;
+    [Test] procedure Test_Object_Draws_NewSymbologies;
+    [Test] procedure Test_Object_Invalid_NewSymbologies_DrawNothing;
     // Object integration
     [Test] procedure Test_Object_Draws_Code128;
     [Test] procedure Test_Object_Draws_EAN13;
@@ -79,6 +98,9 @@ type
     [Test] procedure Test_Code39_ShortValue_ColumnParity;
     [Test] procedure Test_Legacy_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_EAN13_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_EAN8_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_UPCA_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_ITF14_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_QR_BarsMatchPreview_ColumnParity;
   end;
 
@@ -433,6 +455,228 @@ begin
   Assert.AreEqual('', EncodeBarcodeElements(bsEAN13, '40063813339A'));
 end;
 
+{ --- Linear symbologies, slice 1 --- }
+
+// Independent reference: run-length encodes a '0'/'1' module string the same
+// way the element pattern is defined (widths, bar first).
+function RunLengths(const ABits: string): string;
+var
+  I, Run: Integer;
+begin
+  Result := '';
+  Run := 0;
+  for I := 1 to Length(ABits) do
+  begin
+    Inc(Run);
+    if (I = Length(ABits)) or (ABits[I] <> ABits[I + 1]) then
+    begin
+      Result := Result + IntToStr(Run);
+      Run := 0;
+    end;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Symbology_NewValuesAreAppended;
+begin
+  // The file stores the symbology as its ordinal, so existing values must not
+  // move and new ones go at the end.
+  Assert.AreEqual(0, Ord(bsLegacy));
+  Assert.AreEqual(1, Ord(bsCode39));
+  Assert.AreEqual(2, Ord(bsCode128));
+  Assert.AreEqual(3, Ord(bsEAN13));
+  Assert.AreEqual(4, Ord(bsQR));
+  Assert.AreEqual(5, Ord(bsEAN8));
+  Assert.AreEqual(6, Ord(bsUPCA));
+  Assert.AreEqual(7, Ord(bsITF14));
+end;
+
+procedure TBarcodeTests.Test_EAN8_CheckDigit_Vectors;
+begin
+  Assert.AreEqual(0, EAN8CheckDigit('1234567'));
+  Assert.AreEqual(4, EAN8CheckDigit('9638507'));
+end;
+
+procedure TBarcodeTests.Test_EAN8_CheckDigit_BadInput;
+begin
+  Assert.AreEqual(-1, EAN8CheckDigit('123456'));
+  Assert.AreEqual(-1, EAN8CheckDigit('12345678'));
+  Assert.AreEqual(-1, EAN8CheckDigit('123456A'));
+end;
+
+procedure TBarcodeTests.Test_EAN8_Elements_KnownVector;
+var
+  Bits, Elements: string;
+begin
+  // 96385074: left 9 6 3 8 in L codes, right 5 0 7 4 in R codes.
+  Bits := '101' +
+    '0001011' + '0101111' + '0111101' + '0110111' +
+    '01010' +
+    '1001110' + '1110010' + '1000100' + '1011100' +
+    '101';
+  Elements := EncodeBarcodeElements(bsEAN8, '96385074');
+  Assert.AreEqual(RunLengths(Bits), Elements);
+  Assert.AreEqual(67, BarcodeElementTotalUnits(Elements));
+end;
+
+procedure TBarcodeTests.Test_EAN8_7And8Digits_SameSymbol;
+begin
+  Assert.AreEqual(EncodeBarcodeElements(bsEAN8, '96385074'),
+    EncodeBarcodeElements(bsEAN8, '9638507'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsEAN8, '9638507'));
+end;
+
+procedure TBarcodeTests.Test_EAN8_Invalid_NoOutput;
+begin
+  Assert.AreEqual('', EncodeBarcodeElements(bsEAN8, '96385075'), 'wrong check digit');
+  Assert.AreEqual('', EncodeBarcodeElements(bsEAN8, '963850'), 'too short');
+  Assert.AreEqual('', EncodeBarcodeElements(bsEAN8, '963850744'), 'too long');
+  Assert.AreEqual('', EncodeBarcodeElements(bsEAN8, '9638A07'), 'non-numeric');
+  Assert.AreEqual('', EncodeBarcodeElements(bsEAN8, ''), 'empty');
+end;
+
+procedure TBarcodeTests.Test_UPCA_CheckDigit_Vectors;
+begin
+  Assert.AreEqual(2, UPCACheckDigit('03600029145'));
+  Assert.AreEqual(5, UPCACheckDigit('01234567890'));
+end;
+
+procedure TBarcodeTests.Test_UPCA_CheckDigit_BadInput;
+begin
+  Assert.AreEqual(-1, UPCACheckDigit('0360002914'));
+  Assert.AreEqual(-1, UPCACheckDigit('036000291452'));
+  Assert.AreEqual(-1, UPCACheckDigit('0360002914X'));
+end;
+
+procedure TBarcodeTests.Test_UPCA_IsEAN13WithLeadingZero;
+var
+  Elements: string;
+begin
+  // A UPC-A symbol is an EAN-13 symbol whose first digit is 0.
+  Elements := EncodeBarcodeElements(bsUPCA, '036000291452');
+  Assert.AreEqual(EncodeBarcodeElements(bsEAN13, '0036000291452'), Elements);
+  Assert.AreEqual(95, BarcodeElementTotalUnits(Elements));
+end;
+
+procedure TBarcodeTests.Test_UPCA_11And12Digits_SameSymbol;
+begin
+  Assert.AreEqual(EncodeBarcodeElements(bsUPCA, '036000291452'),
+    EncodeBarcodeElements(bsUPCA, '03600029145'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCA, '03600029145'));
+end;
+
+procedure TBarcodeTests.Test_UPCA_Invalid_NoOutput;
+begin
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCA, '036000291453'), 'wrong check digit');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCA, '0360002914'), 'too short');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCA, '0360002914522'), 'too long');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCA, '0360002914X'), 'non-numeric');
+end;
+
+procedure TBarcodeTests.Test_ITF14_CheckDigit_Vector;
+begin
+  Assert.AreEqual(5, ITF14CheckDigit('1061414100041'));
+end;
+
+procedure TBarcodeTests.Test_ITF14_CheckDigit_BadInput;
+begin
+  Assert.AreEqual(-1, ITF14CheckDigit('106141410004'));
+  Assert.AreEqual(-1, ITF14CheckDigit('10614141000415'));
+  Assert.AreEqual(-1, ITF14CheckDigit('106141410004X'));
+end;
+
+procedure TBarcodeTests.Test_ITF14_Elements_KnownVector;
+const
+  // Digit patterns as narrow (1) / wide (3) element widths.
+  Pat: array[0..9] of string = ('11331', '31113', '13113', '33111', '11313',
+    '31311', '13311', '11133', '31131', '13131');
+var
+  Expected, Elements: string;
+  Digits: string;
+  P, K: Integer;
+begin
+  Digits := '10614141000415';
+  Expected := '1111'; // start: narrow bar, space, bar, space
+  P := 1;
+  while P < Length(Digits) do
+  begin
+    // Interleave: first digit of the pair on the bars, second on the spaces.
+    for K := 1 to 5 do
+    begin
+      Expected := Expected + Pat[Ord(Digits[P]) - 48][K];
+      Expected := Expected + Pat[Ord(Digits[P + 1]) - 48][K];
+    end;
+    Inc(P, 2);
+  end;
+  Expected := Expected + '311'; // stop: wide bar, narrow space, narrow bar
+  Elements := EncodeBarcodeElements(bsITF14, Digits);
+  Assert.AreEqual(Expected, Elements);
+  Assert.AreEqual(4 + 7 * 18 + 5, BarcodeElementTotalUnits(Elements));
+end;
+
+procedure TBarcodeTests.Test_ITF14_13And14Digits_SameSymbol;
+begin
+  Assert.AreEqual(EncodeBarcodeElements(bsITF14, '10614141000415'),
+    EncodeBarcodeElements(bsITF14, '1061414100041'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsITF14, '1061414100041'));
+end;
+
+procedure TBarcodeTests.Test_ITF14_Invalid_NoOutput;
+begin
+  Assert.AreEqual('', EncodeBarcodeElements(bsITF14, '10614141000416'), 'wrong check digit');
+  Assert.AreEqual('', EncodeBarcodeElements(bsITF14, '106141410004'), 'too short');
+  Assert.AreEqual('', EncodeBarcodeElements(bsITF14, '106141410004155'), 'too long');
+  Assert.AreEqual('', EncodeBarcodeElements(bsITF14, '1061414100041A'), 'non-numeric');
+end;
+
+procedure TBarcodeTests.Test_Object_Draws_NewSymbologies;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBarcode(bsEAN8, '96385074');
+  try
+    Assert.IsTrue(CountDarkPixels(Bmp) > 100, 'EAN-8');
+  finally
+    Bmp.Free;
+  end;
+  Bmp := DrawBarcode(bsUPCA, '036000291452');
+  try
+    Assert.IsTrue(CountDarkPixels(Bmp) > 100, 'UPC-A');
+  finally
+    Bmp.Free;
+  end;
+  Bmp := DrawBarcode(bsITF14, '10614141000415');
+  try
+    Assert.IsTrue(CountDarkPixels(Bmp) > 100, 'ITF-14');
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Object_Invalid_NewSymbologies_DrawNothing;
+var
+  Bmp: TBitmap;
+begin
+  // Like EAN-13: a bad value draws no bars rather than a wrong symbol.
+  Bmp := DrawBarcode(bsEAN8, '96385075');
+  try
+    Assert.AreEqual(0, CountDarkPixels(Bmp), 'EAN-8');
+  finally
+    Bmp.Free;
+  end;
+  Bmp := DrawBarcode(bsUPCA, '036000291453');
+  try
+    Assert.AreEqual(0, CountDarkPixels(Bmp), 'UPC-A');
+  finally
+    Bmp.Free;
+  end;
+  Bmp := DrawBarcode(bsITF14, '10614141000416');
+  try
+    Assert.AreEqual(0, CountDarkPixels(Bmp), 'ITF-14');
+  finally
+    Bmp.Free;
+  end;
+end;
+
 { --- Object integration --- }
 
 procedure TBarcodeTests.Test_Object_Draws_Code128;
@@ -770,6 +1014,21 @@ end;
 procedure TBarcodeParityTests.Test_EAN13_BarsMatchPreview_ColumnParity;
 begin
   AssertColumnsEqual(bsEAN13, '4006381333931', 240, 64);
+end;
+
+procedure TBarcodeParityTests.Test_EAN8_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsEAN8, '96385074', 240, 64);
+end;
+
+procedure TBarcodeParityTests.Test_UPCA_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsUPCA, '036000291452', 240, 64);
+end;
+
+procedure TBarcodeParityTests.Test_ITF14_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsITF14, '10614141000415', 300, 64);
 end;
 
 procedure TBarcodeParityTests.Test_QR_BarsMatchPreview_ColumnParity;
