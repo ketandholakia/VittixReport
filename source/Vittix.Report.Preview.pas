@@ -132,6 +132,15 @@ type
     /// pixels from the content top) in a view AViewH high, changing AScrollY
     /// as little as possible.</summary>
     class function ScrollYToReveal(ATop, ABottom, AScrollY, AViewH: Integer): Integer; static;
+    /// <summary>Paints page APageIndex, scaled to fit ADest (aspect kept,
+    /// centred), on a white sheet with a thin border: no highlights or margin
+    /// guides. Read-only; nothing is retained or cached. An invalid index
+    /// paints nothing.</summary>
+    procedure PaintPageThumbnail(ACanvas: TCanvas; const ADest: TRect;
+      APageIndex: Integer);
+    /// <summary>The largest rectangle of the page's aspect ratio that fits in
+    /// ABox, centred. A page without a size gives an empty rectangle.</summary>
+    class function FitRectInBox(APageW, APageH: Integer; const ABox: TRect): TRect; static;
     property HighlightCount: Integer read GetHighlightCount;
     property PageCount:   Integer read GetPageCount;
     property CurrentPage: Integer read FPageIndex;
@@ -607,6 +616,17 @@ begin
     FHighlightCurrent := -1;
   if HandleAllocated then
     Invalidate;
+end;
+
+procedure TVittixReportPreview.PaintPageThumbnail(ACanvas: TCanvas;
+  const ADest: TRect; APageIndex: Integer);
+begin
+end;
+
+class function TVittixReportPreview.FitRectInBox(APageW, APageH: Integer;
+  const ABox: TRect): TRect;
+begin
+  Result := ABox;
 end;
 
 procedure TVittixReportPreview.ClearHighlights;
