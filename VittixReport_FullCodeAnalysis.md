@@ -808,9 +808,10 @@ and must keep `.vrt` backward compatibility.
 5. **Preview usability.** **Text search DONE (post-1.0):** Ctrl+F find bar in the
    designer preview (case option, F3 stepping, object highlight via the new
    `TVittixReportPreview.SetHighlights`). **Thumbnail strip DONE:** F4 toggles an
-   owner-drawn page strip (new `PaintPageThumbnail` / `FitRectInBox`). Still
-   parked: continuous multi-page view, zoom-to-selection, copy-text (overlaps
-   long-term item 3 above).
+   owner-drawn page strip (new `PaintPageThumbnail` / `FitRectInBox`). **Copy
+   text DONE:** Ctrl+C copies the current page, Ctrl+Shift+C everything (designer
+   only; `Frm.Preview.CopyText`). Still parked: continuous multi-page view,
+   zoom-to-selection, drag-selection copy (overlaps long-term item 3 above).
 
 *P2 — page layout and expression power*
 6. **Page layout.** Multi-column/newspaper (`ColumnCount`), no-data band,

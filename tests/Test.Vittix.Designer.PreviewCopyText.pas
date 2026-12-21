@@ -213,7 +213,7 @@ begin
   Assert.IsTrue(Pos('Ord(''C'')', Src) > 0, 'Ctrl+C / Ctrl+Shift+C');
   Assert.IsTrue(Pos('PageToPlainText', Src) > 0);
   Assert.IsTrue(Pos('DocumentToPlainText', Src) > 0);
-  Assert.IsTrue(Pos('Clipboard', Src) > 0);
+  Assert.IsTrue(Pos('Clipboard.AsText', Src) > 0);
   Assert.IsTrue(Pos('PopupMenu', Src) > 0, 'context menu on the preview');
 end;
 

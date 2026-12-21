@@ -38,7 +38,7 @@ uses
   System.SysUtils, System.Classes, System.Types,
   Vittix.Designer.IconLoader,
   Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls,
-  Vcl.ExtCtrls, Vcl.Buttons, Vcl.Dialogs, Vcl.ImgList, Vcl.Graphics,
+  Vcl.ExtCtrls, Vcl.Buttons, Vcl.Dialogs, Vcl.ImgList, Vcl.Graphics, Vcl.Menus,
   Data.DB,
   Vittix.Report.Engine,
   Vittix.Report.Interfaces,
@@ -46,7 +46,8 @@ uses
   Vittix.Report.Model,
   Vittix.Report.Renderer,
   Vittix.Report.Preview,
-  Frm.Preview.Find;
+  Frm.Preview.Find,
+  Frm.Preview.CopyText;
 
 type
   { Page-navigation glyphs drawn at runtime, because the shared designer icon
@@ -145,6 +146,7 @@ type
     FThumbPanel : TPanel;
     FThumbList  : TListBox;
     FSyncingThumbs: Boolean;
+    FPreviewMenu: TPopupMenu;
 
     procedure ApplyChrome;
     procedure ApplyPendingFit;
@@ -154,6 +156,12 @@ type
     procedure UpdateDocTitle;
     procedure SetStatusText(const AText: string);
     procedure PaintMarginsSwitch;
+    procedure BuildPreviewMenu;
+    procedure CopyPageText;
+    procedure CopyAllText;
+    procedure CopyTextToClipboard(const AText, ADoneMessage: string);
+    procedure CopyPageTextClick(Sender: TObject);
+    procedure CopyAllTextClick(Sender: TObject);
     procedure BuildThumbStrip;
     procedure ToggleThumbStrip;
     procedure RefreshThumbStrip;
@@ -194,6 +202,7 @@ implementation
 
 uses
   System.UITypes,
+  Vcl.Clipbrd,
   Vcl.Printers,
   Winapi.Windows,
   Vittix.Report.Export.VectorPDF,
@@ -238,6 +247,7 @@ begin
   FMatchIndex   := -1;
   BuildFindBar;
   BuildThumbStrip;
+  BuildPreviewMenu;
 
   ApplyChrome;
   SetupIcons;
@@ -1078,6 +1088,15 @@ begin
         Key := 0;
         ShowFindBar;
       end;
+    Ord('C'):
+      if (ssCtrl in Shift) and not (ActiveControl is TCustomEdit) then
+      begin
+        Key := 0;
+        if ssShift in Shift then
+          CopyAllText
+        else
+          CopyPageText;
+      end;
     VK_F4:
       begin
         Key := 0;
@@ -1139,6 +1158,93 @@ end;
 { =========================================================================== }
 {  Find in preview                                                             }
 { =========================================================================== }
+
+type
+  TControlCracker = class(TControl);
+
+procedure TfrmPreview.BuildPreviewMenu;
+
+  procedure AddItem(const ACaption: string; AShortCut: TShortCut;
+    AHandler: TNotifyEvent);
+  var
+    MI: TMenuItem;
+  begin
+    MI := TMenuItem.Create(FPreviewMenu);
+    MI.Caption := ACaption;
+    MI.ShortCut := AShortCut;
+    MI.OnClick := AHandler;
+    FPreviewMenu.Items.Add(MI);
+  end;
+
+begin
+  FPreviewMenu := TPopupMenu.Create(Self);
+  AddItem('Copy page text', ShortCut(Ord('C'), [ssCtrl]), CopyPageTextClick);
+  AddItem('Copy all text', ShortCut(Ord('C'), [ssCtrl, ssShift]), CopyAllTextClick);
+  // PopupMenu is protected on the runtime control; a cracker keeps this
+  // slice designer-only (no public API change on TVittixReportPreview).
+  TControlCracker(Preview).PopupMenu := FPreviewMenu;
+end;
+
+procedure TfrmPreview.CopyTextToClipboard(const AText, ADoneMessage: string);
+begin
+  try
+    Clipboard.AsText := AText;
+    SetStatusText(ADoneMessage);
+  except
+    on E: Exception do
+      // The clipboard can be locked by another process; not worth a dialog.
+      SetStatusText('Could not copy to the clipboard: ' + E.Message);
+  end;
+end;
+
+procedure TfrmPreview.CopyPageText;
+var
+  Txt: string;
+begin
+  if (FExportDocument = nil) or (Preview.CurrentPage < 0) or
+     (Preview.CurrentPage >= FExportDocument.Pages.Count) then
+    Exit;
+  Txt := PageToPlainText(FExportDocument.Pages[Preview.CurrentPage]);
+  if Txt = '' then
+  begin
+    SetStatusText(Format('Page %d has no text to copy.', [Preview.CurrentPage + 1]));
+    Exit;
+  end;
+  CopyTextToClipboard(Txt, Format('Copied the text of page %d (%d lines).',
+    [Preview.CurrentPage + 1, CountTextLines(Txt)]));
+end;
+
+procedure TfrmPreview.CopyAllText;
+var
+  Txt: string;
+  TooLarge: Boolean;
+begin
+  if FExportDocument = nil then
+    Exit;
+  Txt := DocumentToPlainText(FExportDocument, COPY_TEXT_MAX_CHARS, TooLarge);
+  if TooLarge then
+  begin
+    SetStatusText('The report has too much text to copy at once; copy page by page.');
+    Exit;
+  end;
+  if Txt = '' then
+  begin
+    SetStatusText('There is no text to copy.');
+    Exit;
+  end;
+  CopyTextToClipboard(Txt, Format('Copied all text (%d pages, %d lines).',
+    [FExportDocument.Pages.Count, CountTextLines(Txt)]));
+end;
+
+procedure TfrmPreview.CopyPageTextClick(Sender: TObject);
+begin
+  CopyPageText;
+end;
+
+procedure TfrmPreview.CopyAllTextClick(Sender: TObject);
+begin
+  CopyAllText;
+end;
 
 procedure TfrmPreview.BuildThumbStrip;
 begin
