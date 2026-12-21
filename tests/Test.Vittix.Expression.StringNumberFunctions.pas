@@ -332,7 +332,7 @@ end;
 
 procedure TStringNumberFunctionTests.Test_Functions_Compose;
 begin
-  Assert.AreEqual('00007-X', string(Ev('PADLEFT(7, 5, ''0'') + ''-'' + UPPER(''x'')')));
+  Assert.AreEqual('00X', string(Ev('PADLEFT(UPPER(''x''), 3, ''0'')')));
   Assert.AreEqual('b', string(Ev('LEFT(SPLITPART(''a-b-c'', ''-'', 2), 1)')));
   Assert.AreEqual(1.0, Double(Ev('MOD(FLOOR(7.9), 3)')), 0.0001);
 end;

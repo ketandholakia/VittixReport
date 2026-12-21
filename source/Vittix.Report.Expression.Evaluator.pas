@@ -211,6 +211,15 @@ begin
   else if Upper = 'YEAR' then AFunc := fnYear
   else if Upper = 'MONTH' then AFunc := fnMonth
   else if Upper = 'DAY' then AFunc := fnDay
+  else if Upper = 'REPLACE' then AFunc := fnReplace
+  else if Upper = 'LEFT' then AFunc := fnLeft
+  else if Upper = 'RIGHT' then AFunc := fnRight
+  else if Upper = 'PADLEFT' then AFunc := fnPadLeft
+  else if Upper = 'PADRIGHT' then AFunc := fnPadRight
+  else if Upper = 'SPLITPART' then AFunc := fnSplitPart
+  else if Upper = 'FLOOR' then AFunc := fnFloor
+  else if Upper = 'CEIL' then AFunc := fnCeil
+  else if Upper = 'MOD' then AFunc := fnMod
   else
     Result := False;
 end;
@@ -622,7 +631,8 @@ begin
     fnCoalesce:
       if Length(Args) < 1 then
         ArgErr := 'COALESCE expects at least 1 argument';
-    fnAbs, fnUpper, fnLower, fnTrim, fnLen, fnYear, fnMonth, fnDay:
+    fnAbs, fnUpper, fnLower, fnTrim, fnLen, fnYear, fnMonth, fnDay,
+    fnFloor, fnCeil:
       if Length(Args) <> 1 then
         ArgErr := Format('%s expects 1 argument, got %d', [AToken.Text, Length(Args)]);
     fnRound:
@@ -631,6 +641,12 @@ begin
     fnSubstr:
       if Length(Args) <> 3 then
         ArgErr := Format('SUBSTR expects 3 arguments, got %d', [Length(Args)]);
+    fnLeft, fnRight, fnMod:
+      if Length(Args) <> 2 then
+        ArgErr := Format('%s expects 2 arguments, got %d', [AToken.Text, Length(Args)]);
+    fnReplace, fnPadLeft, fnPadRight, fnSplitPart:
+      if Length(Args) <> 3 then
+        ArgErr := Format('%s expects 3 arguments, got %d', [AToken.Text, Length(Args)]);
     fnContains, fnStartsWith, fnEndsWith:
       if Length(Args) <> 2 then
         ArgErr := Format('%s expects 2 arguments, got %d', [AToken.Text, Length(Args)]);
@@ -1347,9 +1363,140 @@ var
   I: Integer;
   Y, M, D: Word;
   FnName: string;
+  S2, S3: string;
+  A, B, T: Double;
+  Cnt, P, Start: Integer;
 begin
   Result := TExpressionValue.MakeNull;
   case Func of
+    fnReplace:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        S2 := DisplayValue(V).AsString;
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        S3 := DisplayValue(V).AsString;
+        // Case-sensitive. An empty search string returns the input
+        // unchanged: it must neither loop nor insert.
+        if S2 = '' then
+          Result := TExpressionValue.MakeString(S)
+        else
+          Result := TExpressionValue.MakeString(
+            System.SysUtils.StringReplace(S, S2, S3, [rfReplaceAll]));
+      end;
+    fnLeft, fnRight:
+      begin
+        if Func = fnLeft then FnName := 'LEFT' else FnName := 'RIGHT';
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' length argument is not numeric'));
+        if N < 0 then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' length must not be negative'));
+        // Longer than the text clamps instead of failing.
+        if N > Length(S) then Cnt := Length(S) else Cnt := Trunc(N);
+        if Func = fnLeft then
+          Result := TExpressionValue.MakeString(Copy(S, 1, Cnt))
+        else
+          Result := TExpressionValue.MakeString(Copy(S, Length(S) - Cnt + 1, Cnt));
+      end;
+    fnPadLeft, fnPadRight:
+      begin
+        if Func = fnPadLeft then FnName := 'PADLEFT' else FnName := 'PADRIGHT';
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' width argument is not numeric'));
+        if (N < 0) or (N > 100000) then
+          Exit(Fail(InvalidArgument, ANode.Position,
+            FnName + ' width must be between 0 and 100000'));
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        S2 := DisplayValue(V).AsString;
+        if S2 = '' then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' fill character is empty'));
+        // Pads up to the width with the first fill character; never truncates.
+        Cnt := Trunc(N) - Length(S);
+        if Cnt <= 0 then
+          Result := TExpressionValue.MakeString(S)
+        else if Func = fnPadLeft then
+          Result := TExpressionValue.MakeString(StringOfChar(S2[1], Cnt) + S)
+        else
+          Result := TExpressionValue.MakeString(S + StringOfChar(S2[1], Cnt));
+      end;
+    fnSplitPart:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        S2 := DisplayValue(V).AsString;
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'SPLITPART index argument is not numeric'));
+        if S2 = '' then
+          Exit(Fail(InvalidArgument, ANode.Position, 'SPLITPART delimiter is empty'));
+        if N < 1 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'SPLITPART index must be 1 or greater'));
+        // 1-based; an index past the last part gives an empty string; empty
+        // parts between delimiters are kept.
+        if N > 1000000000 then
+          Exit(TExpressionValue.MakeString(''));
+        Start := 1;
+        for I := 1 to Trunc(N) - 1 do
+        begin
+          P := PosEx(S2, S, Start);
+          if P = 0 then
+            Exit(TExpressionValue.MakeString(''));
+          Start := P + Length(S2);
+        end;
+        P := PosEx(S2, S, Start);
+        if P = 0 then
+          Result := TExpressionValue.MakeString(Copy(S, Start, MaxInt))
+        else
+          Result := TExpressionValue.MakeString(Copy(S, Start, P - Start));
+      end;
+    fnFloor, fnCeil:
+      begin
+        if Func = fnFloor then FnName := 'FLOOR' else FnName := 'CEIL';
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' argument is not numeric'));
+        T := Int(N);
+        if (Func = fnFloor) and (N < 0) and (T <> N) then
+          T := T - 1
+        else if (Func = fnCeil) and (N > 0) and (T <> N) then
+          T := T + 1;
+        Result := TExpressionValue.MakeNumber(T);
+      end;
+    fnMod:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, A) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'MOD arguments must be numeric'));
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, B) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'MOD arguments must be numeric'));
+        if B = 0 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'MOD divisor is zero'));
+        // Remainder takes the sign of the dividend (same as SQL MOD / fmod).
+        Result := TExpressionValue.MakeNumber(A - B * Int(A / B));
+      end;
     fnUpper, fnLower, fnTrim:
       begin
         V := EvalNode(Args[0]);
