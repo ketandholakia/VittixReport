@@ -360,7 +360,8 @@ begin
 
     for Obj in AReport.Objects do
       if (Obj is TReportBand) and
-         (TReportBand(Obj).BandType in [btReportTitle, btPageHeader, btColumnHeader]) then
+         (TReportBand(Obj).BandType in [btReportTitle, btPageHeader, btColumnHeader]) and
+         (TReportBand(Obj).PageVariant <> pvEven) then
         AppendBandText(Lines, TReportBand(Obj), Ctx);
 
     if Assigned(AUserDataSet) and AUserDataSet.Active then
@@ -444,7 +445,8 @@ begin
     Ctx.RowNumber := 0;
     for Obj in AReport.Objects do
       if (Obj is TReportBand) and
-         (TReportBand(Obj).BandType in [btReportSummary, btPageFooter]) then
+         (TReportBand(Obj).BandType in [btReportSummary, btPageFooter]) and
+         (TReportBand(Obj).PageVariant <> pvEven) then
         AppendBandText(Lines, TReportBand(Obj), Ctx);
 
     // R-14: temp file + swap instead of writing the target in place.

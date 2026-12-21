@@ -866,6 +866,10 @@ begin
   // Optional: omitted when empty so existing bands serialise exactly as before.
   if Band.BookmarkExpression <> '' then
     JSON.AddPair('BookmarkExpression', Band.BookmarkExpression);
+  // Optional: only written for odd/even page bands, so every other band (and
+  // every existing file) serialises exactly as before.
+  if Band.PageVariant <> pvAll then
+    JSON.AddPair('PageVariant', TJSONNumber.Create(Ord(Band.PageVariant)));
 
   ChildArr := TJSONArray.Create;
   for Child in Band.Children do
@@ -901,6 +905,12 @@ begin
   Band.OnBeforePrint        := JSON.GetValue<string>('OnBeforePrint', '');
   Band.OnAfterPrint         := JSON.GetValue<string>('OnAfterPrint',  '');
   Band.BookmarkExpression   := JSON.GetValue<string>('BookmarkExpression', '');
+  case Trunc(JSON.GetValue<Double>('PageVariant', 0)) of
+    1: Band.PageVariant := pvOdd;
+    2: Band.PageVariant := pvEven;
+  else
+    Band.PageVariant := pvAll;
+  end;
 
   // In v1, there was no Children array persisted.
   // We're loading v2+ here, but gracefully missing.  A present but non-array

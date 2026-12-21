@@ -43,6 +43,17 @@ procedure CacheReportBands(
 
 implementation
 
+{ Files a page header/footer band under the slot its PageVariant names. }
+procedure AssignByVariant(var ASet: TPageBandSet; ABand: TReportBand);
+begin
+  case ABand.PageVariant of
+    pvOdd:  ASet.Odd    := ABand;
+    pvEven: ASet.Even   := ABand;
+  else
+    ASet.Normal := ABand;
+  end;
+end;
+
 function SelectPageBand(const ASet: TPageBandSet;
   APageNumber: Integer): TReportBand;
 begin
@@ -94,14 +105,14 @@ begin
     if Obj is TReportBand then
       case TReportBand(Obj).BandType of
         btReportTitle:   ATitleBand        := TReportBand(Obj);
-        btPageHeader:    AHeaders.Normal   := TReportBand(Obj);
+        btPageHeader:    AssignByVariant(AHeaders, TReportBand(Obj));
         btFirstPageHeader: AHeaders.First  := TReportBand(Obj);
         btFirstPageFooter: AFooters.First  := TReportBand(Obj);
         btColumnHeader:  AColumnHeaderBand := TReportBand(Obj);
         btMasterData:    if not Assigned(AMasterBand) then
                            AMasterBand := TReportBand(Obj);
         btDetail:        ADetailBands.Add(TReportBand(Obj));
-        btPageFooter:    AFooters.Normal   := TReportBand(Obj);
+        btPageFooter:    AssignByVariant(AFooters, TReportBand(Obj));
         btReportSummary: ASummaryBand      := TReportBand(Obj);
         btOverlay:       AOverlayBand      := TReportBand(Obj);
         btNoData:        if not Assigned(ANoDataBand) then

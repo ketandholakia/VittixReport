@@ -60,6 +60,8 @@ begin
     Exit('Link target for PDF export: a URL (http, https, mailto), which may contain [Field] tokens (e.g. https://x/[Id]); empty = no link')
   else if SameText(AKey, 'BookmarkExpression') then
     Exit('Group header only: expression for the PDF bookmark title (e.g. [Region]); empty = no bookmark')
+  else if SameText(AKey, 'PageVariant') then
+    Exit('Page header/footer only: which pages this band serves - All, Odd or Even. Add one Odd and one Even band for alternating pages')
   else if SameText(AKey, 'MasterField') then
     Exit('Field from the master dataset used to link detail records')
   else if SameText(AKey, 'DetailField') then
@@ -106,8 +108,8 @@ end;
 
 procedure PromoteImportantProperties(APropEditor: TValueListEditor; AObj: TReportObject);
 const
-  BandKeys: array[0..17] of string = (
-    'BandType', 'Height', 'DataSetName', 'MasterField', 'DetailField',
+  BandKeys: array[0..18] of string = (
+    'BandType', 'PageVariant', 'Height', 'DataSetName', 'MasterField', 'DetailField',
     'GroupField', 'GroupLevel', 'BookmarkExpression',
     'CanGrow', 'CanShrink', 'StartNewPage', 'Visible', 'PrintWhen',
     'BackColor', 'BackColorTransparent', 'BackColorCondition',
