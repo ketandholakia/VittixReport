@@ -156,6 +156,7 @@ uses
   System.UITypes,
   Winapi.Windows,
   Vittix.Report.Export.VectorPDF,
+  Vittix.Report.PrintMapping,
   Frm.Preview.ExportHelpers;
 
 
@@ -908,9 +909,35 @@ begin
 end;
 
 procedure TfrmPreview.btnPrintClick(Sender: TObject);
+var
+  Dlg:  TPrintDialog;
+  Opts: TPrintJobOptions;
 begin
   try
-    Preview.Print;
+    Dlg := TPrintDialog.Create(Self);
+    try
+      // Page range, copies and collate (print job options, slice 1). The
+      // dialog also lets the user pick the printer.
+      Dlg.Options := [poPageNums, poWarning];
+      Dlg.MinPage := 1;
+      Dlg.MaxPage := Preview.PageCount;
+      Dlg.FromPage := 1;
+      Dlg.ToPage := Preview.PageCount;
+      Dlg.Copies := 1;
+      if not Dlg.Execute then Exit;
+
+      Opts := DefaultPrintJobOptions;
+      if Dlg.PrintRange = prPageNums then
+      begin
+        Opts.FromPage := Dlg.FromPage;
+        Opts.ToPage := Dlg.ToPage;
+      end;
+      Opts.Copies := Dlg.Copies;
+      Opts.Collate := Dlg.Collate;
+    finally
+      Dlg.Free;
+    end;
+    Preview.Print(Opts);
   except
     on E: Exception do
       MessageDlg('Print error: ' + E.Message, mtError, [mbOK], 0);

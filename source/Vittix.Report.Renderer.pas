@@ -10,7 +10,8 @@ uses
   Vittix.Report.Model,
   Vittix.Report.UserDataSet,
   Vittix.Report.Engine,
-  Vittix.Report.Export.Commands;
+  Vittix.Report.Export.Commands,
+  Vittix.Report.PrintMapping;
 
 type
   { Rendered page container.
@@ -88,7 +89,8 @@ type
     destructor Destroy; override;
 
     procedure Render(AEngine: TReportEngine; APageWidth, APageHeight: Integer);
-    procedure Print;
+    procedure Print; overload;
+    procedure Print(const AOptions: TPrintJobOptions); overload;
 
     property Pages: TObjectList<TRenderPage> read FPages;
     property Parameters: TStrings read FParameters write SetParameters;
@@ -109,7 +111,6 @@ implementation
 uses
   System.Types,
   Vittix.Report.Objects,
-  Vittix.Report.PrintMapping,
   Vcl.Printers,
   Winapi.Windows;
 
@@ -214,23 +215,37 @@ begin
 end;
 
 procedure TReportRenderer.Print;
+begin
+  Print(DefaultPrintJobOptions);
+end;
+
+procedure TReportRenderer.Print(const AOptions: TPrintJobOptions);
 var
-  i: Integer;
+  n:     Integer;
+  Pages: TArray<Integer>;
+  State: TPrintJobDeviceState;
 begin
   if FPages.Count = 0 then Exit;
+  Pages := ResolvePrintPages(FPages.Count, AOptions);
+  if Length(Pages) = 0 then Exit;
 
-  Printer.BeginDoc;
+  State := ApplyPrintJobOptions(AOptions);
   try
-    for i := 0 to FPages.Count - 1 do
-    begin
-      DrawPageTo(Printer.Canvas, i, Printer.PageWidth, Printer.PageHeight);
-      if i < FPages.Count - 1 then
-        Printer.NewPage;
+    Printer.BeginDoc;
+    try
+      for n := 0 to High(Pages) do
+      begin
+        DrawPageTo(Printer.Canvas, Pages[n], Printer.PageWidth, Printer.PageHeight);
+        if n < High(Pages) then
+          Printer.NewPage;
+      end;
+      Printer.EndDoc;
+    except
+      Printer.Abort;
+      raise;
     end;
-    Printer.EndDoc;
-  except
-    Printer.Abort;
-    raise;
+  finally
+    RestorePrintJobOptions(State);
   end;
 end;
 

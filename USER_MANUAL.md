@@ -48,7 +48,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 
 ## Printing and Exporting
 - Use the Preview window to review pages.
-- Print directly, choose **Save as...** from the preview (PDF, HTML or Excel), or **Save PDF** from the File menu.
+- Click **Print** to choose the printer, a page range, the number of copies and collate; or choose **Save as...** from the preview (PDF, HTML or Excel), or **Save PDF** from the File menu.
 - Direct email/MAPI sending is retired from the UI; save the PDF and attach it manually.
 
 ## Expressions and Events

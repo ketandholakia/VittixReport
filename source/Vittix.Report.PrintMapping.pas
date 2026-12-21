@@ -14,8 +14,11 @@
   printed geometry. `prsFitPreserveAspectCentered` is available for an explicit,
   separately-approved behaviour change; it is not used by any default path.
 
-  The function is pure: no globals, no device access, no side effects, so it can
-  be verified without a printer.
+  The mapping functions are pure: no globals, no device access, no side effects,
+  so they can be verified without a printer. The print job options (page range,
+  copies, collate) follow the same split: ResolvePrintPages and
+  NormalizePrintCopies are pure; only ApplyPrintJobOptions/RestorePrintJobOptions
+  touch the global TPrinter.
 }
 
 interface
@@ -46,6 +49,19 @@ function ResolvePrintPages(APageCount: Integer;
   const AOptions: TPrintJobOptions): TArray<Integer>;
 function NormalizePrintCopies(ACopies: Integer): Integer;
 
+{ Printer-device side of the job options. Kept apart from the pure functions
+  above: these touch the global TPrinter. Apply before Printer.BeginDoc and
+  Restore in a finally so a failed job never leaves copies/collate changed for
+  the next job in the host application. }
+type
+  TPrintJobDeviceState = record
+    Copies: Integer;
+    Valid: Boolean;
+  end;
+
+function ApplyPrintJobOptions(const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+procedure RestorePrintJobOptions(const AState: TPrintJobDeviceState);
+
 { Destination rectangle for one page (APageWidth x APageHeight) on a device
   surface of ADeviceWidth x ADeviceHeight.
 
@@ -68,22 +84,89 @@ function IsPrintSizeMismatch(
 implementation
 
 uses
+  Winapi.Windows,
+  Vcl.Printers,
   System.Math;
 
 function DefaultPrintJobOptions: TPrintJobOptions;
 begin
-  Result := Default(TPrintJobOptions);
+  Result.FromPage := 0;
+  Result.ToPage := 0;
+  Result.Copies := 1;
+  Result.Collate := False;
 end;
 
 function ResolvePrintPages(APageCount: Integer;
   const AOptions: TPrintJobOptions): TArray<Integer>;
+var
+  First, Last, I: Integer;
 begin
   Result := nil;
+  if APageCount <= 0 then Exit;
+  First := AOptions.FromPage;
+  if First < 1 then First := 1;
+  Last := AOptions.ToPage;
+  if (Last < 1) or (Last > APageCount) then Last := APageCount;
+  if First > Last then Exit;
+  SetLength(Result, Last - First + 1);
+  for I := First to Last do
+    Result[I - First] := I - 1;
 end;
 
 function NormalizePrintCopies(ACopies: Integer): Integer;
 begin
-  Result := ACopies;
+  if ACopies < 1 then Result := 1 else Result := ACopies;
+end;
+
+procedure SetDeviceCollate(ACollate: Boolean);
+var
+  Device, Driver, Port: array[0..255] of Char;
+  hDMode: THandle;
+  DM: PDeviceMode;
+begin
+  Printer.GetPrinter(Device, Driver, Port, hDMode);
+  if hDMode = 0 then Exit;
+  DM := GlobalLock(hDMode);
+  if DM = nil then Exit;
+  try
+    DM^.dmFields := DM^.dmFields or DM_COLLATE;
+    if ACollate then
+      DM^.dmCollate := DMCOLLATE_TRUE
+    else
+      DM^.dmCollate := DMCOLLATE_FALSE;
+  finally
+    GlobalUnlock(hDMode);
+  end;
+  Printer.SetPrinter(Device, Driver, Port, hDMode);
+end;
+
+function ApplyPrintJobOptions(const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+var
+  Copies: Integer;
+begin
+  Result.Valid := False;
+  Result.Copies := 1;
+  Copies := NormalizePrintCopies(AOptions.Copies);
+  // Nothing to change for the default job: leave the printer untouched so the
+  // no-options path behaves exactly as before (and works with no printer).
+  if (Copies = 1) and not AOptions.Collate then Exit;
+  if Printer.Printers.Count = 0 then Exit; // BeginDoc raises the clear error
+  Result.Copies := Printer.Copies;
+  Result.Valid := True;
+  SetDeviceCollate(AOptions.Collate);
+  Printer.Copies := Copies;
+end;
+
+procedure RestorePrintJobOptions(const AState: TPrintJobDeviceState);
+begin
+  if not AState.Valid then Exit;
+  if Printer.Printers.Count = 0 then Exit;
+  try
+    SetDeviceCollate(False);
+    Printer.Copies := AState.Copies;
+  except
+    // Restoring is best effort; never mask the original print error.
+  end;
 end;
 
 function CalculatePrintDestRect(

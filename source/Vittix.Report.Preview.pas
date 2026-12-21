@@ -31,6 +31,7 @@ uses
   Vcl.Graphics,
   Vcl.Printers,
   Vittix.Report.PageSettings,
+  Vittix.Report.PrintMapping,
   Vittix.Report.Renderer;
 
 type
@@ -105,7 +106,8 @@ type
     procedure ZoomOut;
     procedure FitWidth;
     procedure FitPage;
-    procedure Print;
+    procedure Print; overload;
+    procedure Print(const AOptions: TPrintJobOptions); overload;
     procedure SetMargins(const Value: TReportMargins);
 
     property PageCount:   Integer read GetPageCount;
@@ -134,8 +136,7 @@ implementation
 
 uses
   Winapi.Windows,
-  System.Math,
-  Vittix.Report.PrintMapping;
+  System.Math;
 
 { ================= Constructor / Destructor ================= }
 
@@ -572,17 +573,28 @@ end;
 { ================= Print ================= }
 
 procedure TVittixReportPreview.Print;
+begin
+  Print(DefaultPrintJobOptions);
+end;
+
+procedure TVittixReportPreview.Print(const AOptions: TPrintJobOptions);
 var
-  i:    Integer;
-  Meta: Vcl.Graphics.TMetafile;
-  R:    TRect;
+  n:     Integer;
+  Pages: TArray<Integer>;
+  Meta:  Vcl.Graphics.TMetafile;
+  R:     TRect;
+  State: TPrintJobDeviceState;
 begin
   if PageCount = 0 then Exit;
+  Pages := ResolvePrintPages(FMetafilePages.Count, AOptions);
+  if Length(Pages) = 0 then Exit;
+  State := ApplyPrintJobOptions(AOptions);
+  try
   Printer.BeginDoc;
   try
-    for i := 0 to FMetafilePages.Count - 1 do
+    for n := 0 to High(Pages) do
     begin
-      Meta := FMetafilePages[i];
+      Meta := FMetafilePages[Pages[n]];
       // Shared mapping (GAP-005/P3). Full stretch keeps the previous geometry
       // exactly; the page dimensions are used only if the mode ever changes.
       if Assigned(Meta) and (Meta.Width > 0) and (Meta.Height > 0) then
@@ -591,13 +603,16 @@ begin
           Printer.PageWidth, Printer.PageHeight, prsFullStretch);
         Printer.Canvas.StretchDraw(R, Meta);
       end;
-      if i < FMetafilePages.Count - 1 then
+      if n < High(Pages) then
         Printer.NewPage;
     end;
     Printer.EndDoc;
   except
     Printer.Abort;
     raise;
+  end;
+  finally
+    RestorePrintJobOptions(State);
   end;
 end;
 
