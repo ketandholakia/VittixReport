@@ -820,9 +820,11 @@ and must keep `.vrt` backward compatibility.
    variants: DONE 2026-12-21, `btFirstPageHeader`/`btFirstPageFooter` plus the
    `PageVariant` band property, regression report `47_page_variants.vrt`. Only
    multi-column (`ColumnCount`) remains parked; it needs its own analysis.)*
-7. **Expression functions.** Closed `TExpressionFunction` enum
-   (`Expression.Language.pas:131`) lacks date arithmetic/formatting, string
-   replace/pad/split, DISTINCT/conditional aggregates, median/stddev/variance,
+7. **Expression functions.** *(Scalar string, number and date functions DONE
+   2026-12-21: REPLACE, LEFT, RIGHT, PADLEFT, PADRIGHT, SPLITPART, FLOOR, CEIL,
+   MOD, DATEADD, DATEDIFF, FORMATDATE, modern mode only.)* Still parked in the
+   closed `TExpressionFunction` enum (`Expression.Language.pas`):
+   DISTINCT/conditional aggregates, median/stddev/variance,
    running/page/group-scoped totals, cross-dataset lookup, user-defined
    functions (UDS aggregates = BUG-005 above).
 8. **Conditional formatting.** Multi-rule styles and reusable named

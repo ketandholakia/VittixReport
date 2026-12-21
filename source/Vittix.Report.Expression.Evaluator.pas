@@ -220,6 +220,9 @@ begin
   else if Upper = 'FLOOR' then AFunc := fnFloor
   else if Upper = 'CEIL' then AFunc := fnCeil
   else if Upper = 'MOD' then AFunc := fnMod
+  else if Upper = 'DATEADD' then AFunc := fnDateAdd
+  else if Upper = 'DATEDIFF' then AFunc := fnDateDiff
+  else if Upper = 'FORMATDATE' then AFunc := fnFormatDate
   else
     Result := False;
 end;
@@ -641,10 +644,10 @@ begin
     fnSubstr:
       if Length(Args) <> 3 then
         ArgErr := Format('SUBSTR expects 3 arguments, got %d', [Length(Args)]);
-    fnLeft, fnRight, fnMod:
+    fnLeft, fnRight, fnMod, fnFormatDate:
       if Length(Args) <> 2 then
         ArgErr := Format('%s expects 2 arguments, got %d', [AToken.Text, Length(Args)]);
-    fnReplace, fnPadLeft, fnPadRight, fnSplitPart:
+    fnReplace, fnPadLeft, fnPadRight, fnSplitPart, fnDateAdd, fnDateDiff:
       if Length(Args) <> 3 then
         ArgErr := Format('%s expects 3 arguments, got %d', [AToken.Text, Length(Args)]);
     fnContains, fnStartsWith, fnEndsWith:
@@ -1354,6 +1357,51 @@ begin
   end;
 end;
 
+{ Fixed English settings for FORMATDATE: nothing here may follow the machine's
+  regional configuration, so output is identical everywhere. }
+function InvariantDateSettings: TFormatSettings;
+const
+  LongMonths: array[1..12] of string = ('January', 'February', 'March',
+    'April', 'May', 'June', 'July', 'August', 'September', 'October',
+    'November', 'December');
+  LongDays: array[1..7] of string = ('Sunday', 'Monday', 'Tuesday',
+    'Wednesday', 'Thursday', 'Friday', 'Saturday');
+var
+  I: Integer;
+begin
+  Result := TFormatSettings.Create;
+  Result.DateSeparator := '/';
+  Result.TimeSeparator := ':';
+  Result.ShortDateFormat := 'yyyy-mm-dd';
+  Result.LongDateFormat := 'dddd, mmmm d, yyyy';
+  Result.ShortTimeFormat := 'hh:nn';
+  Result.LongTimeFormat := 'hh:nn:ss';
+  Result.TimeAMString := 'AM';
+  Result.TimePMString := 'PM';
+  for I := 1 to 12 do
+  begin
+    Result.LongMonthNames[I] := LongMonths[I];
+    Result.ShortMonthNames[I] := Copy(LongMonths[I], 1, 3);
+  end;
+  for I := 1 to 7 do
+  begin
+    Result.LongDayNames[I] := LongDays[I];
+    Result.ShortDayNames[I] := Copy(LongDays[I], 1, 3);
+  end;
+end;
+
+{ 'd' / 'm' / 'y' (case-insensitive) -> lower-case code; #0 when unknown. }
+function DateUnitCode(const AText: string): Char;
+var
+  U: string;
+begin
+  U := System.SysUtils.LowerCase(System.SysUtils.Trim(AText));
+  if (U = 'd') or (U = 'm') or (U = 'y') then
+    Result := U[1]
+  else
+    Result := #0;
+end;
+
 function TModernExpressionEvaluator.EvalCall2(ANode: TExpressionNode;
   Func: TExpressionFunction; const Args: TArray<TExpressionNode>): TExpressionValue;
 var
@@ -1366,9 +1414,91 @@ var
   S2, S3: string;
   A, B, T: Double;
   Cnt, P, Start: Integer;
+  Dt, Dt2: TDateTime;
+  UnitCode: Char;
+  Y2, M2, D2: Word;
 begin
   Result := TExpressionValue.MakeNull;
   case Func of
+    fnDateAdd:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD expects a date value'));
+        Dt := V.AsDateTime;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD count argument is not numeric'));
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        UnitCode := DateUnitCode(DisplayValue(V).AsString);
+        if UnitCode = #0 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD unit must be d, m or y'));
+        try
+          // A fractional count is truncated toward zero. Month and year steps
+          // clamp to the end of a shorter month (31 Jan + 1 month = 28 Feb).
+          case UnitCode of
+            'd': Dt2 := Dt + Trunc(N);
+            'm': Dt2 := IncMonth(Dt, Trunc(N));
+          else
+            Dt2 := IncMonth(Dt, Trunc(N) * 12);
+          end;
+        except
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD result is out of range'));
+        end;
+        Result := TExpressionValue.MakeDateTime(Dt2);
+      end;
+    fnDateDiff:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEDIFF expects a date value'));
+        Dt := V.AsDateTime;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEDIFF expects a date value'));
+        Dt2 := V.AsDateTime;
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        UnitCode := DateUnitCode(DisplayValue(V).AsString);
+        if UnitCode = #0 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEDIFF unit must be d, m or y'));
+        // Calendar boundaries crossed, not elapsed time: the time of day is
+        // ignored, and 31 Dec -> 1 Jan is one month and one year apart.
+        Y := 0; M := 0; D := 0; Y2 := 0; M2 := 0; D2 := 0;
+        DecodeDate(Dt, Y, M, D);
+        DecodeDate(Dt2, Y2, M2, D2);
+        case UnitCode of
+          'd': T := Int(Dt2) - Int(Dt);
+          'm': T := (Integer(Y2) - Integer(Y)) * 12 + (Integer(M2) - Integer(M));
+        else
+          T := Integer(Y2) - Integer(Y);
+        end;
+        Result := TExpressionValue.MakeNumber(T);
+      end;
+    fnFormatDate:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'FORMATDATE expects a date value'));
+        Dt := V.AsDateTime;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        if S = '' then
+          Exit(Fail(InvalidArgument, ANode.Position, 'FORMATDATE pattern is empty'));
+        try
+          Result := TExpressionValue.MakeString(
+            FormatDateTime(S, Dt, InvariantDateSettings));
+        except
+          Exit(Fail(InvalidArgument, ANode.Position, 'FORMATDATE pattern is invalid'));
+        end;
+      end;
     fnReplace:
       begin
         V := EvalNode(Args[0]);
