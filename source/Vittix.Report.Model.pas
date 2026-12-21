@@ -46,11 +46,15 @@ type
     FDataType: TReportParameterType;
     FDefaultValue: string;
     FCaption: string;
+    FChoices: TArray<string>;
   public
     property Name: string read FName write FName;
     property DataType: TReportParameterType read FDataType write FDataType;
     property DefaultValue: string read FDefaultValue write FDefaultValue;
     property Caption: string read FCaption write FCaption;
+    /// <summary>Fixed list of allowed values (designer prompt shows a drop-down).
+    /// Empty = free entry. Persisted as "Choices" only when non-empty.</summary>
+    property Choices: TArray<string> read FChoices write FChoices;
   end;
 
   TReportModel = class(TPersistent)

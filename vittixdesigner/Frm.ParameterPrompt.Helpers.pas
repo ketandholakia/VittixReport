@@ -22,6 +22,7 @@ type
     Caption: string;      // display text; the name when the declaration has none
     TypeName: string;
     Value: string;
+    Choices: TArray<string>;   // empty = free entry
   end;
 
   TPromptRows = TArray<TPromptRow>;

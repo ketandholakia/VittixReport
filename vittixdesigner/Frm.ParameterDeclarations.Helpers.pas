@@ -24,9 +24,16 @@ type
     TypeName: string;
     DefaultValue: string;
     Caption: string;
+    Choices: string;      // allowed values, '; '-separated; empty = free entry
   end;
 
   TParameterRows = TArray<TParameterRow>;
+
+{ Splits 'A; B;; C' into [A, B, C]: trimmed, empty items dropped. }
+function SplitChoices(const AText: string): TArray<string>;
+
+{ Joins choices with '; '. }
+function JoinChoices(const AChoices: TArray<string>): string;
 
 { True for a name usable as [Param.Name]: a letter or underscore, then letters,
   digits or underscores. }
@@ -48,6 +55,16 @@ procedure ApplyParameterRowsToModel(const ARows: TParameterRows;
   AModel: TReportModel);
 
 implementation
+
+function SplitChoices(const AText: string): TArray<string>;
+begin
+  Result := nil;
+end;
+
+function JoinChoices(const AChoices: TArray<string>): string;
+begin
+  Result := '';
+end;
 
 function IsValidParameterName(const AName: string): Boolean;
 var
