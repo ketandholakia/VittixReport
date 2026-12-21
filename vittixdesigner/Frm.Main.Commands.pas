@@ -76,7 +76,8 @@ type
     procedure ApplyJSON(const AJSON: string);
   public
     constructor Create(ADesigner: TVittixReportDesigner;
-      const ABeforeJSON, AAfterJSON: string);
+      const ABeforeJSON, AAfterJSON: string;
+      const AActionName: string = 'Band Manager Changes');
     { LoadReport frees the previous report model, so every older history
       entry holding TReportObject pointers into it dangles once this command
       runs. The manager must drop that history (DP-08). }
@@ -257,7 +258,7 @@ begin
 end;
 
 constructor TReportSnapshotCommand.Create(ADesigner: TVittixReportDesigner;
-  const ABeforeJSON, AAfterJSON: string);
+  const ABeforeJSON, AAfterJSON: string; const AActionName: string);
 begin
   inherited Create;
   ActionName := 'Band Manager Changes';
