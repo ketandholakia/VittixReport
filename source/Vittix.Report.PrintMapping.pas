@@ -31,6 +31,21 @@ type
     prsFitPreserveAspectCentered
   );
 
+type
+  { Print job options (slice 1): page range, copies, collate. FromPage/ToPage are
+    1-based and inclusive; 0 means "open ended". }
+  TPrintJobOptions = record
+    FromPage: Integer;
+    ToPage: Integer;
+    Copies: Integer;
+    Collate: Boolean;
+  end;
+
+function DefaultPrintJobOptions: TPrintJobOptions;
+function ResolvePrintPages(APageCount: Integer;
+  const AOptions: TPrintJobOptions): TArray<Integer>;
+function NormalizePrintCopies(ACopies: Integer): Integer;
+
 { Destination rectangle for one page (APageWidth x APageHeight) on a device
   surface of ADeviceWidth x ADeviceHeight.
 
@@ -54,6 +69,22 @@ implementation
 
 uses
   System.Math;
+
+function DefaultPrintJobOptions: TPrintJobOptions;
+begin
+  Result := Default(TPrintJobOptions);
+end;
+
+function ResolvePrintPages(APageCount: Integer;
+  const AOptions: TPrintJobOptions): TArray<Integer>;
+begin
+  Result := nil;
+end;
+
+function NormalizePrintCopies(ACopies: Integer): Integer;
+begin
+  Result := ACopies;
+end;
 
 function CalculatePrintDestRect(
   APageWidth, APageHeight, ADeviceWidth, ADeviceHeight: Integer;
