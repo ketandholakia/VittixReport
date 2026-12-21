@@ -774,10 +774,13 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
 
 **Parked 2026-12-19 — feature-gap survey (post-v1.0.0 backlog candidates; none is a bug):**
 Source: read-only survey of `source/` and `vittixdesigner/`. Every item below is
-new functionality, so it stays parked until `v1.0.0` is tagged. Per the
-2026-10-07 clarification, tiers P1–P2 (workflow/fidelity of existing features)
-come ahead of P3–P4 (expanding the object palette). Each item needs owner
-sign-off where it adds public API, and must keep `.vrt` backward compatibility.
+new functionality, so none is a `[fix]`. The v1.0 freeze is lifted (`v1.0.0`
+tagged 2026-10-25, `v1.0.1` 2026-12-11), so an item may be started, but only
+one at a time, each after its own analysis-first pass and owner approval
+(see `AGENTS.md`, "Post-1.0 status"). Per the 2026-10-07 clarification, tiers
+P1–P2 (workflow/fidelity of existing features) come ahead of P3–P4 (expanding
+the object palette). Each item needs owner sign-off where it adds public API,
+and must keep `.vrt` backward compatibility.
 
 *P1 — output control and document fidelity*
 1. **Print job options.** `TReportComponent` exposes only `Print`
