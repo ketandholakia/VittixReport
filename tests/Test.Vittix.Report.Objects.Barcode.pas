@@ -66,6 +66,25 @@ type
     [Test] procedure Test_ITF14_Elements_KnownVector;
     [Test] procedure Test_ITF14_13And14Digits_SameSymbol;
     [Test] procedure Test_ITF14_Invalid_NoOutput;
+    // Linear symbologies, slice 2: UPC-E, Code 93
+    [Test] procedure Test_Symbology_Slice2ValuesAreAppended;
+    [Test] procedure Test_UPCE_Expand_AllBranches;
+    [Test] procedure Test_UPCE_Expand_Invalid;
+    [Test] procedure Test_UPCE_8Digit_CheckVerified_AllBranches;
+    [Test] procedure Test_UPCE_6And7And8Digits_SameSymbol;
+    [Test] procedure Test_UPCE_Elements_KnownVector_NumberSystem0;
+    [Test] procedure Test_UPCE_Elements_KnownVector_NumberSystem1;
+    [Test] procedure Test_UPCE_Elements_PublishedExample_654321;
+    [Test] procedure Test_UPCE_Invalid_NoOutput;
+    [Test] procedure Test_Code93_Patterns_AreStructurallySound;
+    [Test] procedure Test_Code93_Patterns_SpotValues;
+    [Test] procedure Test_Code93_CheckChars_Vectors;
+    [Test] procedure Test_Code93_CheckChars_UnsupportedIsEmpty;
+    [Test] procedure Test_Code93_Elements_KnownVector;
+    [Test] procedure Test_Code93_Lowercase_SameAsUpper;
+    [Test] procedure Test_Code93_Invalid_NoOutput;
+    [Test] procedure Test_Object_Draws_Slice2Symbologies;
+    [Test] procedure Test_Object_Invalid_Slice2Symbologies_DrawNothing;
     [Test] procedure Test_Object_Draws_NewSymbologies;
     [Test] procedure Test_Object_Invalid_NewSymbologies_DrawNothing;
     // Object integration
@@ -101,6 +120,8 @@ type
     [Test] procedure Test_EAN8_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_UPCA_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_ITF14_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_UPCE_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_Code93_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_QR_BarsMatchPreview_ColumnParity;
   end;
 
@@ -628,6 +649,273 @@ begin
   Assert.AreEqual('', EncodeBarcodeElements(bsITF14, '1061414100041A'), 'non-numeric');
 end;
 
+{ --- Linear symbologies, slice 2: UPC-E and Code 93 --- }
+
+const
+  // Digit codes as module strings. Odd parity = the standard left-hand code,
+  // even parity = the standard G code (checked against widths published for
+  // UPC-E: 4 odd = 1-1-3-2, 4 even = 2-3-1-1, ...).
+  UpcOdd: array[0..9] of string = ('0001101', '0011001', '0010011', '0111101',
+    '0100011', '0110001', '0101111', '0111011', '0110111', '0001011');
+  UpcEven: array[0..9] of string = ('0100111', '0110011', '0011011', '0100001',
+    '0011101', '0111001', '0000101', '0010001', '0001001', '0010111');
+
+// Builds a UPC-E module string for the six digits with a parity pattern such
+// as 'EOEEOO' (E = even code, O = odd code).
+function UpceBits(const ADigits, AParity: string): string;
+var
+  I: Integer;
+begin
+  Result := '101';
+  for I := 1 to 6 do
+    if AParity[I] = 'E' then
+      Result := Result + UpcEven[Ord(ADigits[I]) - 48]
+    else
+      Result := Result + UpcOdd[Ord(ADigits[I]) - 48];
+  Result := Result + '010101';
+end;
+
+// Code 93 reference table, value order 0..46 (0-9, A-Z, - . space $ / + %,
+// then the four shift characters), as published on the Code 93 page.
+function Code93RefBits(AIndex: Integer): string;
+const
+  T: array[0..46] of string = (
+    '100010100', '101001000', '101000100', '101000010', '100101000',
+    '100100100', '100100010', '101010000', '100010010', '100001010',
+    '110101000', '110100100', '110100010', '110010100', '110010010',
+    '110001010', '101101000', '101100100', '101100010', '100110100',
+    '100011010', '101011000', '101001100', '101000110', '100101100',
+    '100010110', '110110100', '110110010', '110101100', '110100110',
+    '110010110', '110011010', '101101100', '101100110', '100110110',
+    '100111010', '100101110', '111010100', '111010010', '111001010',
+    '101101110', '101110110', '110101110', '100100110', '111011010',
+    '111010110', '100110010');
+begin
+  Result := T[AIndex];
+end;
+
+function Code93RefIndex(AChar: Char): Integer;
+const
+  Chars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';
+begin
+  Result := Pos(AChar, Chars) - 1;
+end;
+
+procedure TBarcodeTests.Test_Symbology_Slice2ValuesAreAppended;
+begin
+  Assert.AreEqual(7, Ord(bsITF14));
+  Assert.AreEqual(8, Ord(bsUPCE));
+  Assert.AreEqual(9, Ord(bsCode93));
+end;
+
+procedure TBarcodeTests.Test_UPCE_Expand_AllBranches;
+begin
+  // Zero-suppression rule per last digit (0-2, 3, 4, 5-9).
+  Assert.AreEqual('01200000345', UPCEExpandToUPCA('123450', 0));
+  Assert.AreEqual('04210000526', UPCEExpandToUPCA('425261', 0));
+  Assert.AreEqual('01220000345', UPCEExpandToUPCA('123452', 0) );
+  Assert.AreEqual('01230000045', UPCEExpandToUPCA('123453', 0));
+  Assert.AreEqual('01234000005', UPCEExpandToUPCA('123454', 0));
+  Assert.AreEqual('01234500005', UPCEExpandToUPCA('123455', 0));
+  Assert.AreEqual('01234500009', UPCEExpandToUPCA('123459', 0));
+  // Published example: UPC-E 654321 <-> UPC-A 065100004327 / 165100004324.
+  Assert.AreEqual('06510000432', UPCEExpandToUPCA('654321', 0));
+  Assert.AreEqual('16510000432', UPCEExpandToUPCA('654321', 1));
+end;
+
+procedure TBarcodeTests.Test_UPCE_Expand_Invalid;
+begin
+  Assert.AreEqual('', UPCEExpandToUPCA('12345', 0), 'too short');
+  Assert.AreEqual('', UPCEExpandToUPCA('1234567', 0), 'too long');
+  Assert.AreEqual('', UPCEExpandToUPCA('12345A', 0), 'non-numeric');
+  Assert.AreEqual('', UPCEExpandToUPCA('123456', 2), 'number system');
+end;
+
+procedure TBarcodeTests.Test_UPCE_8Digit_CheckVerified_AllBranches;
+begin
+  // 8-digit input = number system + 6 digits + UPC-A check digit.
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCE, '01234505'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCE, '04252614'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCE, '01234523'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCE, '01234531'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCE, '01234543'));
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsUPCE, '01234558'));
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '01234506'), 'wrong check');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '04252615'), 'wrong check');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '01234550'), 'wrong check');
+end;
+
+procedure TBarcodeTests.Test_UPCE_6And7And8Digits_SameSymbol;
+var
+  E: string;
+begin
+  E := EncodeBarcodeElements(bsUPCE, '04252614');
+  Assert.AreNotEqual('', E);
+  Assert.AreEqual(E, EncodeBarcodeElements(bsUPCE, '0425261'));
+  Assert.AreEqual(E, EncodeBarcodeElements(bsUPCE, '425261'));
+  Assert.AreEqual(51, BarcodeElementTotalUnits(E));
+end;
+
+procedure TBarcodeTests.Test_UPCE_Elements_KnownVector_NumberSystem0;
+begin
+  // UPC-A 042100005264 = UPC-E 425261, number system 0, check 4: EOEEOO.
+  Assert.AreEqual(RunLengths(UpceBits('425261', 'EOEEOO')),
+    EncodeBarcodeElements(bsUPCE, '04252614'));
+end;
+
+procedure TBarcodeTests.Test_UPCE_Elements_KnownVector_NumberSystem1;
+begin
+  // Number system 1 uses the inverse parity of system 0: check 1 -> EEOEOO
+  // for system 0, so OOEOEE for system 1. 1425261 expands to 14210000526,
+  // check digit 1.
+  Assert.AreEqual(RunLengths(UpceBits('425261', 'OOEOEE')),
+    EncodeBarcodeElements(bsUPCE, '14252611'));
+  Assert.AreEqual(EncodeBarcodeElements(bsUPCE, '14252611'),
+    EncodeBarcodeElements(bsUPCE, '1425261'));
+end;
+
+procedure TBarcodeTests.Test_UPCE_Elements_PublishedExample_654321;
+begin
+  // The published module widths for UPC-E 654321 (parity EOEOEO, check 7):
+  // 1-1-1 4-1-1-1 1-2-3-1 2-3-1-1 1-4-1-1 2-2-1-2 2-2-2-1 1-1-1-1-1-1
+  Assert.AreEqual(
+    '111' + '4111' + '1231' + '2311' + '1411' + '2212' + '2221' + '111111',
+    EncodeBarcodeElements(bsUPCE, '06543217'));
+end;
+
+procedure TBarcodeTests.Test_UPCE_Invalid_NoOutput;
+begin
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '2425261'), 'number system 2');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '42526'), 'too short');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '042526145'), 'too long');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, '0425A61'), 'non-numeric');
+  Assert.AreEqual('', EncodeBarcodeElements(bsUPCE, ''), 'empty');
+end;
+
+procedure TBarcodeTests.Test_Code93_Patterns_AreStructurallySound;
+var
+  Chars, Bits, Seen: string;
+  I, J, Bars, Spaces: Integer;
+begin
+  Chars := '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*';
+  Seen := '|';
+  for I := 1 to Length(Chars) do
+  begin
+    Bits := Code93PatternBits(Chars[I]);
+    Assert.AreEqual(9, Length(Bits), 'length of ' + Chars[I]);
+    Assert.AreEqual('1', Bits[1], 'starts with a bar: ' + Chars[I]);
+    Assert.AreEqual('0', Bits[9], 'ends with a space: ' + Chars[I]);
+    Bars := 0;
+    Spaces := 0;
+    for J := 1 to 9 do
+      if (J = 1) or (Bits[J] <> Bits[J - 1]) then
+        if Bits[J] = '1' then Inc(Bars) else Inc(Spaces);
+    Assert.AreEqual(3, Bars, 'three bars: ' + Chars[I]);
+    Assert.AreEqual(3, Spaces, 'three spaces: ' + Chars[I]);
+    Assert.AreEqual(0, Pos('|' + Bits + '|', Seen), 'unique: ' + Chars[I]);
+    Seen := Seen + Bits + '|';
+  end;
+end;
+
+procedure TBarcodeTests.Test_Code93_Patterns_SpotValues;
+var
+  I: Integer;
+  Chars: string;
+begin
+  Assert.AreEqual('100010100', Code93PatternBits('0'));
+  Assert.AreEqual('110101000', Code93PatternBits('A'));
+  Assert.AreEqual('110101110', Code93PatternBits('%'));
+  Assert.AreEqual('111010010', Code93PatternBits(' '));
+  Assert.AreEqual('101011110', Code93PatternBits('*'), 'start/stop');
+  Assert.AreEqual('', Code93PatternBits('a'), 'unsupported');
+  // The whole 43-character table against the independent reference.
+  Chars := '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';
+  for I := 1 to Length(Chars) do
+    Assert.AreEqual(Code93RefBits(I - 1), Code93PatternBits(Chars[I]),
+      'pattern of ' + Chars[I]);
+end;
+
+procedure TBarcodeTests.Test_Code93_CheckChars_Vectors;
+begin
+  // TEST93: C = '+' (41), K = '6'.
+  Assert.AreEqual('+6', Code93CheckChars('TEST93'));
+  Assert.AreEqual('00', Code93CheckChars('0'));
+  Assert.AreEqual('AU', Code93CheckChars('A'));
+end;
+
+procedure TBarcodeTests.Test_Code93_CheckChars_UnsupportedIsEmpty;
+begin
+  Assert.AreEqual('', Code93CheckChars(''));
+  Assert.AreEqual('', Code93CheckChars('AB*C'));
+  Assert.AreEqual('', Code93CheckChars('ab'));
+end;
+
+procedure TBarcodeTests.Test_Code93_Elements_KnownVector;
+var
+  Bits, Data: string;
+  I: Integer;
+  Elements: string;
+begin
+  Data := 'TEST93+6';
+  Bits := '101011110'; // start '*'
+  for I := 1 to Length(Data) do
+    Bits := Bits + Code93RefBits(Code93RefIndex(Data[I]));
+  Bits := Bits + '101011110' + '1'; // stop '*' + termination bar
+  Elements := EncodeBarcodeElements(bsCode93, 'TEST93');
+  Assert.AreEqual(RunLengths(Bits), Elements);
+  Assert.AreEqual(9 * (6 + 4) + 1, BarcodeElementTotalUnits(Elements));
+end;
+
+procedure TBarcodeTests.Test_Code93_Lowercase_SameAsUpper;
+begin
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsCode93, 'TEST93'));
+  Assert.AreEqual(EncodeBarcodeElements(bsCode93, 'TEST93'),
+    EncodeBarcodeElements(bsCode93, 'test93'));
+end;
+
+procedure TBarcodeTests.Test_Code93_Invalid_NoOutput;
+begin
+  Assert.AreEqual('', EncodeBarcodeElements(bsCode93, ''), 'empty');
+  Assert.AreEqual('', EncodeBarcodeElements(bsCode93, 'TE*ST'), 'start/stop char in data');
+  Assert.AreEqual('', EncodeBarcodeElements(bsCode93, 'AB~C'), 'unsupported char');
+end;
+
+procedure TBarcodeTests.Test_Object_Draws_Slice2Symbologies;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBarcode(bsUPCE, '04252614');
+  try
+    Assert.IsTrue(CountDarkPixels(Bmp) > 100, 'UPC-E');
+  finally
+    Bmp.Free;
+  end;
+  Bmp := DrawBarcode(bsCode93, 'TEST93');
+  try
+    Assert.IsTrue(CountDarkPixels(Bmp) > 100, 'Code 93');
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Object_Invalid_Slice2Symbologies_DrawNothing;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBarcode(bsUPCE, '04252615');
+  try
+    Assert.AreEqual(0, CountDarkPixels(Bmp), 'UPC-E');
+  finally
+    Bmp.Free;
+  end;
+  Bmp := DrawBarcode(bsCode93, 'AB~C');
+  try
+    Assert.AreEqual(0, CountDarkPixels(Bmp), 'Code 93');
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TBarcodeTests.Test_Object_Draws_NewSymbologies;
 var
   Bmp: TBitmap;
@@ -1029,6 +1317,16 @@ end;
 procedure TBarcodeParityTests.Test_ITF14_BarsMatchPreview_ColumnParity;
 begin
   AssertColumnsEqual(bsITF14, '10614141000415', 300, 64);
+end;
+
+procedure TBarcodeParityTests.Test_UPCE_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsUPCE, '04252614', 240, 64);
+end;
+
+procedure TBarcodeParityTests.Test_Code93_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsCode93, 'TEST93', 300, 64);
 end;
 
 procedure TBarcodeParityTests.Test_QR_BarsMatchPreview_ColumnParity;

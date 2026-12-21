@@ -23,7 +23,7 @@ uses
 
 type
   TReportBarcodeSymbology = (bsLegacy, bsCode39, bsCode128, bsEAN13, bsQR,
-    bsEAN8, bsUPCA, bsITF14);
+    bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93);
 
   { QR error correction level. Ordinals are persisted numerically — do not
     reorder. }
@@ -96,6 +96,19 @@ function EAN13CheckDigit(const ATwelveDigits: string): Integer;
 function EAN8CheckDigit(const ASevenDigits: string): Integer;
 function UPCACheckDigit(const AElevenDigits: string): Integer;
 function ITF14CheckDigit(const AThirteenDigits: string): Integer;
+
+{ Expands a 6-digit UPC-E body to the 11-digit UPC-A body for number system
+  ANumberSystem (0 or 1); '' for any other input. }
+function UPCEExpandToUPCA(const ASixDigits: string;
+  ANumberSystem: Integer): string;
+
+{ Code 93: the 9-module bar/space pattern ('1' = bar) of one of the 43
+  standard characters or of '*' (start/stop); '' for anything else. }
+function Code93PatternBits(AChar: Char): string;
+
+{ The two Code 93 check characters (C then K) for AData; '' when AData is
+  empty or holds a character outside the 43 standard ones. }
+function Code93CheckChars(const AData: string): string;
 
 { Encodes AValue for ASymbology as an element pattern (see above).  Supports
   bsCode128, bsEAN13, bsEAN8, bsUPCA and bsITF14; returns '' for other/invalid
@@ -912,6 +925,22 @@ begin
   Bits := Bits + '101';   // end guard
 
   Result := BitsToElementPattern(Bits);
+end;
+
+function UPCEExpandToUPCA(const ASixDigits: string;
+  ANumberSystem: Integer): string;
+begin
+  Result := '';
+end;
+
+function Code93PatternBits(AChar: Char): string;
+begin
+  Result := '';
+end;
+
+function Code93CheckChars(const AData: string): string;
+begin
+  Result := '';
 end;
 
 function EAN8EncodeElements(const AValue: string): string;
