@@ -49,6 +49,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 ## Printing and Exporting
 - Use the Preview window to review pages.
 - In the Preview window press **Ctrl+F** to find text: type the text and press Enter (F3 / Shift+F3 or the Next and Previous buttons step through the matches, wrapping around; the counter shows "3 of 12"). Matching is case-insensitive unless **Match case** is ticked. The matching text objects are highlighted (the current one in orange) and the preview moves to its page. Escape closes the find bar. A match highlights the whole text object, not the single word; images, charts and barcodes are not searched.
+- Press **F4** in the Preview window to show or hide a strip of page thumbnails on the left. Click a thumbnail to go to that page; the strip follows the page you are on. Thumbnails are drawn on demand from the rendered pages, so long reports stay light.
 - Click **Print** to choose the printer, a page range, the number of copies and collate; or choose **Save as...** from the preview (PDF, HTML or Excel), or **Save PDF** from the File menu.
 - Direct email/MAPI sending is retired from the UI; save the PDF and attach it manually.
 

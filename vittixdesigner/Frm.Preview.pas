@@ -141,6 +141,10 @@ type
     FMatchTruncated: Boolean;
     FSearchedText: string;
     FSearchedCase: Boolean;
+    // Thumbnail strip (built in code; toggled with F4)
+    FThumbPanel : TPanel;
+    FThumbList  : TListBox;
+    FSyncingThumbs: Boolean;
 
     procedure ApplyChrome;
     procedure ApplyPendingFit;
@@ -150,6 +154,13 @@ type
     procedure UpdateDocTitle;
     procedure SetStatusText(const AText: string);
     procedure PaintMarginsSwitch;
+    procedure BuildThumbStrip;
+    procedure ToggleThumbStrip;
+    procedure RefreshThumbStrip;
+    procedure SyncThumbSelection;
+    procedure ThumbDrawItem(Control: TWinControl; Index: Integer; Rect: TRect;
+      State: TOwnerDrawState);
+    procedure ThumbClick(Sender: TObject);
     procedure BuildFindBar;
     procedure ShowFindBar;
     procedure HideFindBar;
@@ -225,6 +236,7 @@ begin
   FExportDocument := nil;
   FMatchIndex   := -1;
   BuildFindBar;
+  BuildThumbStrip;
 
   ApplyChrome;
   SetupIcons;
@@ -685,6 +697,8 @@ begin
   FReport := AReport;
   FDataSet := ADataSet;
   ClearFind;
+  if Assigned(FThumbList) then
+    FThumbList.Items.Clear;
   FreeAndNil(FExportDocument);
   if Assigned(AReport) then
     FReportTitle := AReport.Title
@@ -767,6 +781,7 @@ begin
   // The status bar mirrors the mockup, which reports the render time, so this
   // is measured in release builds too (a single GetTickCount64 pair).
   ElapsedMs := GetTickCount64 - StartMs;
+  RefreshThumbStrip;
   UpdateNav;
   UpdateZoomUI;
   SetStatusText(Format('Ready. (Rendering time: %d ms)', [ElapsedMs]));
@@ -830,6 +845,7 @@ end;
 
 procedure TfrmPreview.PreviewPageChanged(Sender: TObject);
 begin
+  SyncThumbSelection;
   UpdateNav;
 end;
 
@@ -1057,6 +1073,11 @@ begin
         Key := 0;
         ShowFindBar;
       end;
+    VK_F4:
+      begin
+        Key := 0;
+        ToggleThumbStrip;
+      end;
     VK_F3:
       begin
         Key := 0;
@@ -1113,6 +1134,116 @@ end;
 { =========================================================================== }
 {  Find in preview                                                             }
 { =========================================================================== }
+
+procedure TfrmPreview.BuildThumbStrip;
+begin
+  FThumbPanel := TPanel.Create(Self);
+  FThumbPanel.Parent := Self;
+  FThumbPanel.Align := alLeft;
+  FThumbPanel.Width := MulDiv(150, PixelsPerInch, 96);
+  FThumbPanel.BevelOuter := bvNone;
+  FThumbPanel.ParentBackground := False;
+  FThumbPanel.Color := CHROME_DESK;
+  FThumbPanel.Visible := False;
+
+  FThumbList := TListBox.Create(Self);
+  FThumbList.Parent := FThumbPanel;
+  FThumbList.Align := alClient;
+  FThumbList.BorderStyle := bsNone;
+  FThumbList.Color := CHROME_DESK;
+  FThumbList.Style := lbOwnerDrawFixed;
+  FThumbList.ItemHeight := MulDiv(190, PixelsPerInch, 96);
+  FThumbList.OnDrawItem := ThumbDrawItem;
+  FThumbList.OnClick := ThumbClick;
+end;
+
+procedure TfrmPreview.ToggleThumbStrip;
+begin
+  FThumbPanel.Visible := not FThumbPanel.Visible;
+  if FThumbPanel.Visible then
+  begin
+    RefreshThumbStrip;
+    SyncThumbSelection;
+  end;
+  ApplyPendingFit;
+end;
+
+procedure TfrmPreview.RefreshThumbStrip;
+var
+  I: Integer;
+begin
+  // Rows are cheap strings; the pages themselves are painted on demand.
+  FThumbList.Items.BeginUpdate;
+  try
+    FThumbList.Items.Clear;
+    for I := 1 to Preview.PageCount do
+      FThumbList.Items.Add(IntToStr(I));
+  finally
+    FThumbList.Items.EndUpdate;
+  end;
+  SyncThumbSelection;
+end;
+
+procedure TfrmPreview.SyncThumbSelection;
+begin
+  if (FThumbList = nil) or FSyncingThumbs then
+    Exit;
+  FSyncingThumbs := True;
+  try
+    if (Preview.PageCount > 0) and (Preview.CurrentPage < FThumbList.Items.Count) then
+      FThumbList.ItemIndex := Preview.CurrentPage
+    else
+      FThumbList.ItemIndex := -1;
+  finally
+    FSyncingThumbs := False;
+  end;
+end;
+
+procedure TfrmPreview.ThumbDrawItem(Control: TWinControl; Index: Integer;
+  Rect: TRect; State: TOwnerDrawState);
+var
+  Cv: TCanvas;
+  Box, NumR: TRect;
+  Pad, NumH: Integer;
+  Selected: Boolean;
+begin
+  Cv := FThumbList.Canvas;
+  Selected := odSelected in State;
+  Cv.Brush.Color := CHROME_DESK;
+  Cv.FillRect(Rect);
+  if (Index < 0) or (Index >= Preview.PageCount) then
+    Exit;
+  Pad := MulDiv(8, PixelsPerInch, 96);
+  NumH := MulDiv(20, PixelsPerInch, 96);
+  Box := System.Types.Rect(Rect.Left + Pad, Rect.Top + Pad,
+    Rect.Right - Pad, Rect.Bottom - NumH);
+  Preview.PaintPageThumbnail(Cv, Box, Index);
+  if Selected then
+  begin
+    Cv.Brush.Style := bsClear;
+    Cv.Pen.Color := clHighlight;
+    Cv.Pen.Width := 2;
+    Cv.Rectangle(Box.Left - 3, Box.Top - 3, Box.Right + 3, Box.Bottom + 3);
+    Cv.Pen.Width := 1;
+  end;
+  NumR := System.Types.Rect(Rect.Left, Rect.Bottom - NumH, Rect.Right, Rect.Bottom);
+  Cv.Brush.Style := bsClear;
+  Cv.Font.Color := clWindowText;
+  if Selected then
+    Cv.Font.Style := [fsBold]
+  else
+    Cv.Font.Style := [];
+  DrawText(Cv.Handle, PChar(IntToStr(Index + 1)), -1, NumR,
+    DT_CENTER or DT_VCENTER or DT_SINGLELINE);
+end;
+
+procedure TfrmPreview.ThumbClick(Sender: TObject);
+begin
+  if FSyncingThumbs or (FThumbList.ItemIndex < 0) then
+    Exit;
+  if FThumbList.ItemIndex <> Preview.CurrentPage then
+    Preview.PageIndex := FThumbList.ItemIndex;
+end;
 
 procedure TfrmPreview.BuildFindBar;
 

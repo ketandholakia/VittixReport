@@ -620,13 +620,54 @@ end;
 
 procedure TVittixReportPreview.PaintPageThumbnail(ACanvas: TCanvas;
   const ADest: TRect; APageIndex: Integer);
+var
+  Meta: Vcl.Graphics.TMetafile;
+  R: TRect;
+  OldBrush: TColor;
+  OldStyle: TBrushStyle;
+  OldPen: TColor;
 begin
+  if (ACanvas = nil) or (APageIndex < 0) or (APageIndex >= PageCount) then
+    Exit;
+  Meta := FMetafilePages[APageIndex];
+  if (Meta.Width <= 0) or (Meta.Height <= 0) then
+    Exit;
+  R := FitRectInBox(Meta.Width, Meta.Height, ADest);
+  if R.IsEmpty then
+    Exit;
+  OldBrush := ACanvas.Brush.Color;
+  OldStyle := ACanvas.Brush.Style;
+  OldPen := ACanvas.Pen.Color;
+  try
+    ACanvas.Brush.Style := bsSolid;
+    ACanvas.Brush.Color := clWhite;
+    ACanvas.FillRect(R);
+    ACanvas.StretchDraw(R, Meta);
+    ACanvas.Brush.Style := bsClear;
+    ACanvas.Pen.Color := clSilver;
+    ACanvas.Rectangle(R);
+  finally
+    ACanvas.Brush.Color := OldBrush;
+    ACanvas.Brush.Style := OldStyle;
+    ACanvas.Pen.Color := OldPen;
+  end;
 end;
 
 class function TVittixReportPreview.FitRectInBox(APageW, APageH: Integer;
   const ABox: TRect): TRect;
+var
+  S: Double;
+  W, H: Integer;
 begin
-  Result := ABox;
+  if (APageW <= 0) or (APageH <= 0) or ABox.IsEmpty then
+    Exit(Rect(ABox.Left, ABox.Top, ABox.Left, ABox.Top));
+  S := Min(ABox.Width / APageW, ABox.Height / APageH);
+  W := Max(1, Round(APageW * S));
+  H := Max(1, Round(APageH * S));
+  Result.Left := ABox.Left + (ABox.Width - W) div 2;
+  Result.Top := ABox.Top + (ABox.Height - H) div 2;
+  Result.Right := Result.Left + W;
+  Result.Bottom := Result.Top + H;
 end;
 
 procedure TVittixReportPreview.ClearHighlights;

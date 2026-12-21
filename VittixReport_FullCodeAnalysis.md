@@ -805,8 +805,10 @@ and must keep `.vrt` backward compatibility.
    before designer Preview. Slice D DONE: fixed lookup lists (`Choices`, drop-down in the prompt); dataset-backed lists remain parked.
 5. **Preview usability.** **Text search DONE (post-1.0):** Ctrl+F find bar in the
    designer preview (case option, F3 stepping, object highlight via the new
-   `TVittixReportPreview.SetHighlights`). Still parked: thumbnails, continuous
-   multi-page view, zoom-to-selection, copy-text (overlaps long-term item 3 above).
+   `TVittixReportPreview.SetHighlights`). **Thumbnail strip DONE:** F4 toggles an
+   owner-drawn page strip (new `PaintPageThumbnail` / `FitRectInBox`). Still
+   parked: continuous multi-page view, zoom-to-selection, copy-text (overlaps
+   long-term item 3 above).
 
 *P2 — page layout and expression power*
 6. **Page layout.** Multi-column/newspaper (`ColumnCount`), no-data band,
