@@ -280,7 +280,7 @@ begin
   ApplyPrintJobOptionsTo(FDev, O);
   Assert.AreEqual(-1, FFake.Log.IndexOf('duplex=2'));
   Assert.AreEqual(1, FFake.DuplexValue);
-  Assert.AreEqual(-1, Pos('duplex', FFake.Log.Text));
+  Assert.AreEqual(0, Pos('duplex', FFake.Log.Text), FFake.Log.Text);
 end;
 
 procedure TPrintJobDuplexPrinterTests.Test_Apply_UnsupportedDuplexIsSkippedQuietly;
@@ -291,7 +291,7 @@ begin
   O := DefaultPrintJobOptions;
   O.Duplex := pdShortEdge;
   ApplyPrintJobOptionsTo(FDev, O);   // must not raise
-  Assert.AreEqual(-1, Pos('duplex', FFake.Log.Text));
+  Assert.AreEqual(0, Pos('duplex', FFake.Log.Text), FFake.Log.Text);
 end;
 
 procedure TPrintJobDuplexPrinterTests.Test_Restore_RevertsDeviceSettingsBeforeSwitchingPrinterBack;

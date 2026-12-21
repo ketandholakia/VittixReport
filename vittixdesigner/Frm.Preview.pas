@@ -194,6 +194,7 @@ implementation
 
 uses
   System.UITypes,
+  Vcl.Printers,
   Winapi.Windows,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.PrintMapping,
@@ -985,6 +986,10 @@ begin
       end;
       Opts.Copies := Dlg.Copies;
       Opts.Collate := Dlg.Collate;
+      // Carry the printer picked in the dialog explicitly, so the job does not
+      // depend on the global printer still being the same when it starts.
+      if (Printer.PrinterIndex >= 0) and (Printer.PrinterIndex < Printer.Printers.Count) then
+        Opts.PrinterName := Printer.Printers[Printer.PrinterIndex];
     finally
       Dlg.Free;
     end;

@@ -783,9 +783,11 @@ the object palette). Each item needs owner sign-off where it adds public API,
 and must keep `.vrt` backward compatibility.
 
 *P1 — output control and document fidelity*
-1. **Print job options.** `TReportComponent` exposes only `Print`
-   (`Component.pas:170`); `PrintMapping.pas` has no job-options layer. Add page
-   range, copies, collate, duplex, printer-selection dialog, then N-up/booklet.
+1. **Print job options.** `TReportComponent` exposes `Print` and
+   `Print(Options)`. **Slices 1 and 2 DONE (post-1.0):** page range, copies,
+   collate (slice 1), then `PrinterName` and `Duplex` on `TPrintJobOptions`
+   (slice 2; device access behind `IPrintJobDevice`, restored after the job).
+   Still parked: N-up/booklet, paper trays.
 2. **Preview export menu.** `Frm.Preview.pas` offers only Print and Save as PDF;
    add export-to-HTML/XLSX/Text and email from preview (exporters already exist).
 3. **PDF navigation.** Outline/bookmarks and TOC, hyperlinks (note

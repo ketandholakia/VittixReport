@@ -128,6 +128,7 @@ implementation
 
 uses
   Winapi.Windows,
+  Winapi.WinSpool,
   Vcl.Printers,
   System.Math;
 
@@ -143,24 +144,28 @@ end;
 
 function DuplexToDevMode(ADuplex: TPrintDuplex): Integer;
 begin
-  Result := -1;
+  case ADuplex of
+    pdSimplex:   Result := DMDUP_SIMPLEX;
+    pdLongEdge:  Result := DMDUP_VERTICAL;
+    pdShortEdge: Result := DMDUP_HORIZONTAL;
+  else
+    Result := 0;
+  end;
 end;
 
 function FindPrinterIndex(const ANames: TArray<string>; const AName: string): Integer;
+var
+  I: Integer;
+  Wanted: string;
 begin
-  Result := -2;
+  Result := -1;
+  Wanted := Trim(AName);
+  if Wanted = '' then Exit;
+  for I := 0 to High(ANames) do
+    if SameText(Trim(ANames[I]), Wanted) then
+      Exit(I);
 end;
 
-function ApplyPrintJobOptionsTo(const ADevice: IPrintJobDevice;
-  const AOptions: TPrintJobOptions): TPrintJobDeviceState;
-begin
-  Result := Default(TPrintJobDeviceState);
-end;
-
-procedure RestorePrintJobOptionsTo(const ADevice: IPrintJobDevice;
-  const AState: TPrintJobDeviceState);
-begin
-end;
 
 function ResolvePrintPages(APageCount: Integer;
   const AOptions: TPrintJobOptions): TArray<Integer>;
@@ -206,34 +211,185 @@ begin
   Printer.SetPrinter(Device, Driver, Port, hDMode);
 end;
 
-function ApplyPrintJobOptions(const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+type
+  { The real device: the global TPrinter. }
+  TVclPrintDevice = class(TInterfacedObject, IPrintJobDevice)
+  public
+    function GetPrinterNames: TArray<string>;
+    function GetPrinterIndex: Integer;
+    procedure SetPrinterIndex(AIndex: Integer);
+    function GetCopies: Integer;
+    procedure SetCopies(AValue: Integer);
+    procedure SetCollate(AValue: Boolean);
+    function SupportsDuplex: Boolean;
+    function GetDuplex: Integer;
+    procedure SetDuplex(AValue: Integer);
+  end;
+
+function TVclPrintDevice.GetPrinterNames: TArray<string>;
 var
-  Copies: Integer;
+  I: Integer;
 begin
-  Result.Valid := False;
-  Result.Copies := 1;
+  SetLength(Result, Printer.Printers.Count);
+  for I := 0 to High(Result) do
+    Result[I] := Printer.Printers[I];
+end;
+
+function TVclPrintDevice.GetPrinterIndex: Integer;
+begin
+  Result := Printer.PrinterIndex;
+end;
+
+procedure TVclPrintDevice.SetPrinterIndex(AIndex: Integer);
+begin
+  Printer.PrinterIndex := AIndex;
+end;
+
+function TVclPrintDevice.GetCopies: Integer;
+begin
+  Result := Printer.Copies;
+end;
+
+procedure TVclPrintDevice.SetCopies(AValue: Integer);
+begin
+  Printer.Copies := AValue;
+end;
+
+procedure TVclPrintDevice.SetCollate(AValue: Boolean);
+begin
+  SetDeviceCollate(AValue);
+end;
+
+function TVclPrintDevice.SupportsDuplex: Boolean;
+var
+  Device, Driver, Port: array[0..255] of Char;
+  hDMode: THandle;
+begin
+  Printer.GetPrinter(Device, Driver, Port, hDMode);
+  Result := DeviceCapabilities(Device, Port, DC_DUPLEX, nil, nil) = 1;
+end;
+
+function TVclPrintDevice.GetDuplex: Integer;
+var
+  Device, Driver, Port: array[0..255] of Char;
+  hDMode: THandle;
+  DM: PDeviceMode;
+begin
+  Result := 0;
+  Printer.GetPrinter(Device, Driver, Port, hDMode);
+  if hDMode = 0 then Exit;
+  DM := GlobalLock(hDMode);
+  if DM = nil then Exit;
+  try
+    if (DM^.dmFields and DM_DUPLEX) <> 0 then
+      Result := DM^.dmDuplex;
+  finally
+    GlobalUnlock(hDMode);
+  end;
+end;
+
+procedure TVclPrintDevice.SetDuplex(AValue: Integer);
+var
+  Device, Driver, Port: array[0..255] of Char;
+  hDMode: THandle;
+  DM: PDeviceMode;
+begin
+  Printer.GetPrinter(Device, Driver, Port, hDMode);
+  if hDMode = 0 then Exit;
+  DM := GlobalLock(hDMode);
+  if DM = nil then Exit;
+  try
+    DM^.dmFields := DM^.dmFields or DM_DUPLEX;
+    DM^.dmDuplex := AValue;
+  finally
+    GlobalUnlock(hDMode);
+  end;
+  Printer.SetPrinter(Device, Driver, Port, hDMode);
+end;
+
+function ApplyPrintJobOptionsTo(const ADevice: IPrintJobDevice;
+  const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+var
+  Copies, Idx, Mode: Integer;
+  WantPrinter, WantCopies: Boolean;
+  Names: TArray<string>;
+begin
+  Result := Default(TPrintJobDeviceState);
   Copies := NormalizePrintCopies(AOptions.Copies);
+  WantPrinter := Trim(AOptions.PrinterName) <> '';
+  WantCopies := (Copies <> 1) or AOptions.Collate;
+  Mode := DuplexToDevMode(AOptions.Duplex);
   // Nothing to change for the default job: leave the printer untouched so the
   // no-options path behaves exactly as before (and works with no printer).
-  if (Copies = 1) and not AOptions.Collate then Exit;
-  if Printer.Printers.Count = 0 then Exit; // BeginDoc raises the clear error
-  Result.Copies := Printer.Copies;
-  Result.Valid := True;
-  SetDeviceCollate(AOptions.Collate);
-  Printer.Copies := Copies;
+  if not (WantPrinter or WantCopies or (Mode > 0)) then Exit;
+
+  Names := ADevice.GetPrinterNames;
+  Idx := -1;
+  if WantPrinter then
+  begin
+    Idx := FindPrinterIndex(Names, AOptions.PrinterName);
+    if Idx < 0 then
+      raise EReportPrintJob.CreateFmt('Printer "%s" was not found.',
+        [Trim(AOptions.PrinterName)]);
+  end;
+  if Length(Names) = 0 then Exit; // BeginDoc raises the clear error
+
+  try
+    if WantPrinter and (Idx <> ADevice.GetPrinterIndex) then
+    begin
+      Result.PrinterIndex := ADevice.GetPrinterIndex;
+      Result.PrinterChanged := True;
+      ADevice.SetPrinterIndex(Idx);
+    end;
+    if WantCopies then
+    begin
+      Result.Copies := ADevice.GetCopies;
+      Result.Valid := True;
+      ADevice.SetCollate(AOptions.Collate);
+      ADevice.SetCopies(Copies);
+    end;
+    // Only on printers that report duplex support: failing a job over a
+    // missing duplex unit would be worse than printing single-sided.
+    if (Mode > 0) and ADevice.SupportsDuplex then
+    begin
+      Result.Duplex := ADevice.GetDuplex;
+      Result.DuplexChanged := True;
+      ADevice.SetDuplex(Mode);
+    end;
+  except
+    RestorePrintJobOptionsTo(ADevice, Result);
+    raise;
+  end;
+end;
+
+procedure RestorePrintJobOptionsTo(const ADevice: IPrintJobDevice;
+  const AState: TPrintJobDeviceState);
+begin
+  // Best effort, in reverse order: the device settings belong to the job's
+  // printer, so they are reverted before the printer is switched back. A
+  // failing step never masks the original print error or skips the next one.
+  if AState.DuplexChanged then
+    try ADevice.SetDuplex(AState.Duplex); except end;
+  if AState.Valid then
+    try
+      ADevice.SetCollate(False);
+      ADevice.SetCopies(AState.Copies);
+    except
+    end;
+  if AState.PrinterChanged then
+    try ADevice.SetPrinterIndex(AState.PrinterIndex); except end;
+end;
+
+function ApplyPrintJobOptions(const AOptions: TPrintJobOptions): TPrintJobDeviceState;
+begin
+  Result := ApplyPrintJobOptionsTo(TVclPrintDevice.Create, AOptions);
 end;
 
 procedure RestorePrintJobOptions(const AState: TPrintJobDeviceState);
 begin
-  if not AState.Valid then Exit;
-  if Printer.Printers.Count = 0 then Exit;
-  try
-    SetDeviceCollate(False);
-    Printer.Copies := AState.Copies;
-  except
-    // Restoring is best effort; never mask the original print error.
-  end;
+  RestorePrintJobOptionsTo(TVclPrintDevice.Create, AState);
 end;
+
 
 function CalculatePrintDestRect(
   APageWidth, APageHeight, ADeviceWidth, ADeviceHeight: Integer;

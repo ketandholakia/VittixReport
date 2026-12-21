@@ -174,8 +174,11 @@ type
     // ----- Execution --------------------------------------------------------
     procedure Execute;
     procedure Print; overload;
-    { Print with job options (page range, copies, collate). The no-argument
-      overload is unchanged: all pages, one copy. }
+    { Print with job options (page range, copies, collate, PrinterName, Duplex).
+      The no-argument overload is unchanged: all pages, one copy, current
+      printer. Start from DefaultPrintJobOptions; an empty PrinterName and
+      pdDefault duplex leave the printer as it is. An unknown PrinterName raises
+      EReportPrintJob before anything prints. }
     procedure Print(const AOptions: TPrintJobOptions); overload;
     procedure ExportToPDF(const AFileName: string);
 
