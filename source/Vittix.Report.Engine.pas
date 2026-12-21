@@ -238,12 +238,12 @@ type
     FTwoPassRendering: Boolean;
 
     FTitleBand:         TReportBand;
-    FHeaderBand:        TReportBand;
+    FHeaders:           TPageBandSet;  // page header candidates (first/odd/even/normal)
     FColumnHeaderBand:  TReportBand;   // btColumnHeader
     FMasterBand:        TReportBand;   // primary master loop band
     FDetailBands:       TObjectList<TReportBand>; // btDetail bands that use their own datasets
     FDetailKeyIndexes:  TObjectList<TDetailBandKeyIndex>; // per-pass master-detail key index
-    FFooterBand:        TReportBand;
+    FFooters:           TPageBandSet;  // page footer candidates
     FSummaryBand:       TReportBand;
     FOverlayBand:       TReportBand;   // btOverlay — drawn last over the full page
     FNoDataBand:        TReportBand;   // btNoData - printed once when the source has no rows
@@ -291,6 +291,8 @@ type
     procedure ApplyPageSettings(ASettings: TReportPageSettings);
 
     procedure EndCurrentPage;
+    function HeaderForCurrentPage: TReportBand;
+    function FooterForCurrentPage: TReportBand;
     procedure PrintPageHeader(AIncludeColumnHeader: Boolean = False);
     procedure EnsurePageSpaceForBand(ABand: TReportBand; RequiredHeight: Integer; PrintColumnHeader: Boolean = False);
     procedure BeginPass(ATotalPages: Integer; AReportProgress: Boolean; out ATotalRows, ARowNumber: Integer);
@@ -858,10 +860,10 @@ begin
   CacheReportBands(
     FReport,
     FTitleBand,
-    FHeaderBand,
+    FHeaders,
     FColumnHeaderBand,
     FMasterBand,
-    FFooterBand,
+    FFooters,
     FSummaryBand,
     FOverlayBand,
     FNoDataBand,
@@ -988,18 +990,32 @@ begin
   end;
 end;
 
+function TReportEngine.HeaderForCurrentPage: TReportBand;
+begin
+  Result := SelectPageBand(FHeaders, FPlanner.PageNumber);
+end;
+
+function TReportEngine.FooterForCurrentPage: TReportBand;
+begin
+  Result := SelectPageBand(FFooters, FPlanner.PageNumber);
+end;
+
 procedure TReportEngine.PrintPageHeader(AIncludeColumnHeader: Boolean);
+var
+  Header: TReportBand;
 begin
   // Column headers are emitted after group headers, so callers that do not
   // own group-header ordering must opt in explicitly.
-  if Assigned(FHeaderBand) then
-    PrintBand(FHeaderBand);
+  Header := HeaderForCurrentPage;
+  if Assigned(Header) then
+    PrintBand(Header);
   if AIncludeColumnHeader and Assigned(FColumnHeaderBand) then
     PrintBandWithSpaceCheck(FColumnHeaderBand, FDataSet);
 end;
 
 procedure TReportEngine.EndCurrentPage;
 var
+  Footer: TReportBand;
   KeepPage: Boolean;
   OverlayOldBounds: TRect;
 begin
@@ -1009,12 +1025,13 @@ begin
   try
     try
       { footer forced to bottom }
-      if Assigned(FFooterBand) and (FFooterBand.Height > 0) then
+      Footer := FooterForCurrentPage;
+      if Assigned(Footer) and (Footer.Height > 0) then
       begin
-        FPlanner.SetCursor(FPageHeight - FReport.PageSettings.Margins.Bottom - FFooterBand.Height);
+        FPlanner.SetCursor(FPageHeight - FReport.PageSettings.Margins.Bottom - Footer.Height);
         FPrintingFooter := True;
         try
-          PrintBand(FFooterBand);
+          PrintBand(Footer);
         finally
           FPrintingFooter := False;
         end;
@@ -1158,10 +1175,12 @@ function TReportEngine.CheckSpace(
   RequiredHeight: Integer): Boolean;
 var
   FooterH: Integer;
+  Footer: TReportBand;
 begin
   FooterH := 0;
-  if Assigned(FFooterBand) then
-    FooterH := FFooterBand.Height;
+  Footer := FooterForCurrentPage;
+  if Assigned(Footer) then
+    FooterH := Footer.Height;
 
   // Phase A: the fit decision is delegated to the planner (same
   // BandFitsOnPage math, planner-owned cursor and page metrics; the live
@@ -1350,6 +1369,7 @@ function TReportEngine.PrepareRowFor(AState: TSubReportStreamState;
   ARowHeight: Integer): Boolean;
 var
   FitBottom, UsableBottom: Integer;
+  Footer: TReportBand;
 begin
   Result := False;
   if AState = nil then Exit;
@@ -1379,8 +1399,9 @@ begin
 
   FitBottom := AState.NextRowY + ARowHeight;
   UsableBottom := FPageHeight - FReport.PageSettings.Margins.Bottom;
-  if Assigned(FFooterBand) then
-    Dec(UsableBottom, FFooterBand.Height);
+  Footer := FooterForCurrentPage;
+  if Assigned(Footer) then
+    Dec(UsableBottom, Footer.Height);
 
   if FitBottom <= UsableBottom then
   begin

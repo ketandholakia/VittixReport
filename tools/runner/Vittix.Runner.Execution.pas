@@ -241,6 +241,7 @@ var
   IsExportXLSXReport: Boolean;
   IsDetailBandsReport: Boolean;
   IsNoDataBandReport: Boolean;
+  IsPageVariantsReport: Boolean;
   IsTwoPassReport: Boolean;
   IsExportHTMLReport: Boolean;
   InvoicePrimaryDataSet: TVittixUserDataSet;
@@ -291,6 +292,7 @@ begin
   IsExportXLSXReport := SameText(AConfig.ReportName, '40_export_xlsx.vrt');
   IsDetailBandsReport := SameText(AConfig.ReportName, '39_detail_bands.vrt');
   IsNoDataBandReport := SameText(AConfig.ReportName, '46_no_data_band.vrt');
+  IsPageVariantsReport := SameText(AConfig.ReportName, '47_page_variants.vrt');
   IsTwoPassReport := SameText(AConfig.ReportName, '41_twopass_totalpages.vrt');
   IsExportHTMLReport := IsHtmlSmokeReport(AConfig.ReportName);
 
@@ -441,6 +443,23 @@ begin
           RequireExportText(ExportDoc, 'VX-NODATA-SUMMARY');
           if ExportDocumentContainsText(ExportDoc, 'VX-NODATA-MASTER-ROW') then
             raise Exception.Create('Empty source unexpectedly printed a master row');
+        end;
+
+        if IsPageVariantsReport then
+        begin
+          if PageCount < 3 then
+            raise Exception.CreateFmt(
+              'Page-variants report expected at least 3 pages, got %d', [PageCount]);
+          if CountExportTextCommands(ExportDoc, 'VX-PV-FIRST-HEADER') <> 1 then
+            raise Exception.Create('First-page header must print exactly once');
+          if CountExportTextCommands(ExportDoc, 'VX-PV-FIRST-FOOTER') <> 1 then
+            raise Exception.Create('First-page footer must print exactly once');
+          if CountExportTextCommands(ExportDoc, 'VX-PV-HEADER') <> PageCount - 1 then
+            raise Exception.CreateFmt('Normal header expected on %d pages, got %d',
+              [PageCount - 1, CountExportTextCommands(ExportDoc, 'VX-PV-HEADER')]);
+          if CountExportTextCommands(ExportDoc, 'VX-PV-FOOTER') <> PageCount - 1 then
+            raise Exception.CreateFmt('Normal footer expected on %d pages, got %d',
+              [PageCount - 1, CountExportTextCommands(ExportDoc, 'VX-PV-FOOTER')]);
         end;
 
         if IsTwoPassReport then
