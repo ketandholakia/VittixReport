@@ -851,8 +851,9 @@ and must keep `.vrt` backward compatibility.
 15. **Barcodes:** *(EAN-8, UPC-A and ITF-14 DONE 2026-12-21; UPC-E and Code 93
     DONE 2026-12-22 as slice 2: new `Symbology` values appended after QR,
     check digit added for short values, wrong check digit draws nothing.
-    Code 93 supports the 43 standard characters. Slice 2 also fixed the EAN-13
-    even-parity code for digit 2.)* Still parked: Code 93 Full ASCII, PDF417,
+    Code 93 supports the 43 standard characters; Full ASCII DONE
+    2026-12-22 as its own `Symbology` value (plain Code 93 still upcases). Slice 2 also fixed the EAN-13
+    even-parity code for digit 2.)* Still parked: PDF417,
     DataMatrix, Aztec, GS1, ITF-14 bearer bars, EAN/UPC add-ons, EAN-style text
     placement.
     (EAN-8 etc. are linear; the engine unit is `Objects.Barcode.pas`.)

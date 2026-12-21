@@ -1089,8 +1089,41 @@ begin
 end;
 
 function Code93FullAsciiExpand(const AData: string): string;
+var
+  I, C: Integer;
+  function Prefixed(APrefix: Char; ALetter: Integer): string;
+  begin
+    Result := APrefix + Chr(Ord('A') + ALetter);
+  end;
 begin
   Result := '';
+  if AData = '' then
+    Exit;
+  for I := 1 to Length(AData) do
+  begin
+    C := Ord(AData[I]);
+    if C > 127 then
+      Exit('');
+    case C of
+      0:        Result := Result + Prefixed('b', 20);           // (%)U
+      1..26:    Result := Result + Prefixed('a', C - 1);        // ($)A..Z
+      27..31:   Result := Result + Prefixed('b', C - 27);       // (%)A..E
+      33..35:   Result := Result + Prefixed('c', C - 33);       // (/)A..C
+      38..42:   Result := Result + Prefixed('c', C - 38 + 5);   // (/)F..J
+      44:       Result := Result + Prefixed('c', 11);           // (/)L
+      58:       Result := Result + Prefixed('c', 25);           // (/)Z
+      59..63:   Result := Result + Prefixed('b', C - 59 + 5);   // (%)F..J
+      64:       Result := Result + Prefixed('b', 21);           // (%)V
+      91..95:   Result := Result + Prefixed('b', C - 91 + 10);  // (%)K..O
+      96:       Result := Result + Prefixed('b', 22);           // (%)W
+      97..122:  Result := Result + Prefixed('d', C - 97);       // (+)A..Z
+      123..126: Result := Result + Prefixed('b', C - 123 + 15); // (%)P..S
+      127:      Result := Result + Prefixed('b', 19);           // (%)T
+    else
+      // space, $ % + - . / 0-9 A-Z are their own symbols
+      Result := Result + Chr(C);
+    end;
+  end;
 end;
 
 function Code93CheckChars(const AData: string): string;
@@ -1112,21 +1145,52 @@ begin
   Result := CharOf(C) + CharOf(K);
 end;
 
-function Code93EncodeElements(const AValue: string): string;
+function Code93ValuesToElements(const AValues: TArray<Integer>): string;
 var
   Values: TArray<Integer>;
   C, K, I: Integer;
   Bits: string;
 begin
-  Result := '';
-  if not Code93DataValues(AValue, Values) then
-    Exit;
+  Values := AValues;
   Code93CheckValues(Values, C, K);
   Bits := CODE93_START_STOP;
   for I := 0 to High(Values) do
     Bits := Bits + CODE93_PATTERNS[Values[I]];
   Bits := Bits + CODE93_PATTERNS[C] + CODE93_PATTERNS[K] + CODE93_START_STOP + '1';
   Result := BitsToElementPattern(Bits);
+end;
+
+function Code93EncodeElements(const AValue: string): string;
+var
+  Values: TArray<Integer>;
+begin
+  Result := '';
+  if not Code93DataValues(AValue, Values) then
+    Exit;
+  Result := Code93ValuesToElements(Values);
+end;
+
+function Code93FullEncodeElements(const AValue: string): string;
+var
+  Symbols: string;
+  Values: TArray<Integer>;
+  I: Integer;
+begin
+  Result := '';
+  Symbols := Code93FullAsciiExpand(AValue);
+  if Symbols = '' then
+    Exit;
+  SetLength(Values, Length(Symbols));
+  for I := 1 to Length(Symbols) do
+    case Symbols[I] of
+      'a': Values[I - 1] := 43;
+      'b': Values[I - 1] := 44;
+      'c': Values[I - 1] := 45;
+      'd': Values[I - 1] := 46;
+    else
+      Values[I - 1] := Pos(Symbols[I], CODE93_CHARS) - 1;
+    end;
+  Result := Code93ValuesToElements(Values);
 end;
 
 function EAN8EncodeElements(const AValue: string): string;
@@ -1226,6 +1290,8 @@ begin
       Result := UPCEEncodeElements(AValue);
     bsCode93:
       Result := Code93EncodeElements(AValue);
+    bsCode93Full:
+      Result := Code93FullEncodeElements(AValue);
   else
     Result := '';
   end;
@@ -1367,7 +1433,7 @@ begin
   case FSymbology of
     bsCode39:
       DrawCode39Barcode(C, S, R, BarTop, BarBottom, DrawW);
-    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93:
+    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full:
       DrawBarcodeElements(C, EncodeBarcodeElements(FSymbology, S),
         R, BarTop, BarBottom, DrawW);
     bsQR:
@@ -1456,7 +1522,7 @@ begin
   case FSymbology of
     bsCode39:
       Rects := LayoutCode39BarRects(S, R, BarTop, BarBottom, DrawW);
-    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93:
+    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full:
       Rects := LayoutElementBarRects(EncodeBarcodeElements(FSymbology, S),
         R, BarTop, BarBottom, DrawW);
     bsQR:
