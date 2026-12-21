@@ -163,7 +163,11 @@ type
     fnSplitPart,
     fnFloor,
     fnCeil,
-    fnMod
+    fnMod,
+    { Section 12 item 7, slice 2: date arithmetic and formatting. Appended. }
+    fnDateAdd,
+    fnDateDiff,
+    fnFormatDate
   );
 
   TExpressionFunctionArity = record
