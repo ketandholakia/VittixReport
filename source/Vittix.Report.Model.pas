@@ -30,6 +30,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
+  Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.PageSettings;
 
@@ -65,6 +66,7 @@ type
     FDataSetNames: TStringList;
     FVariables:    TStringList;              // design-time named constants
     FParameterDeclarations: TObjectList<TReportParameterDecl>;
+    FStyles: TArray<TReportStyleDef>;
     FTitle:        string;
     FAuthor:       string;
     FDescription:  string;
@@ -125,6 +127,10 @@ type
     /// </summary>
     property ParameterDeclarations: TObjectList<TReportParameterDecl>
       read FParameterDeclarations;
+    /// <summary>Named, reusable text styles (colours). Referenced by name from
+    /// text objects (StyleName) and style rules. Empty by default.</summary>
+    property Styles: TArray<TReportStyleDef> read FStyles write FStyles;
+    function FindStyle(const AName: string; out AStyle: TReportStyleDef): Boolean;
 
     /// <summary>
     ///   Adds each declared default to AParameters unless the host already
@@ -157,6 +163,13 @@ function TryParseReportParameterType(const AName: string;
   out AType: TReportParameterType): Boolean;
 
 implementation
+
+function TReportModel.FindStyle(const AName: string;
+  out AStyle: TReportStyleDef): Boolean;
+begin
+  AStyle := Default(TReportStyleDef);
+  Result := False;
+end;
 
 const
   ParameterTypeNames: array[TReportParameterType] of string =

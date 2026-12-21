@@ -130,6 +130,7 @@ type
     "leave the base / earlier colour alone". }
   TStyleRule = record
     Condition: string;
+    StyleName: string;   // optional named style applied before the inline colours
     FontColor: TColor;
     Background: TColor;
     BorderColor: TColor;
@@ -138,6 +139,7 @@ type
   TReportTextObject = class(TReportObject)
   private
     FStyleRules:    TArray<TStyleRule>;
+    FStyleName:     string;
     FText:          string;
     FDataField:     string;
     FExpression:    string;
@@ -201,6 +203,9 @@ type
     /// <summary>Optional link target: a URL, which may contain [Field] tokens (e.g. https://x/[Id]).
     /// The PDF export turns the object into a clickable link. Empty = none.</summary>
     property Hyperlink:     string             read FHyperlink     write FHyperlink;
+    /// <summary>Optional report-level style (TReportModel.Styles) giving this
+    /// object its baseline colours. Unknown or empty = none.</summary>
+    property StyleName:     string             read FStyleName     write FStyleName;
     property Font:          TFont              read GetFont         write SetFont;
     property HAlign:        TAlignment         read FHAlign        write FHAlign         default taLeftJustify;
     property VAlign:        TVerticalAlignment read FVAlign        write FVAlign         default taVerticalCenter;

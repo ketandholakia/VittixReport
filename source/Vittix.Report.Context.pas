@@ -40,9 +40,18 @@ uses
   Data.DB,
   System.Classes,
   System.SysUtils,
+  System.UITypes,
   Vittix.Report.Expression.Mode;
 
 type
+  { A named, reusable text style. clNone (System.UITypes) = colour not set. }
+  TReportStyleDef = record
+    Name: string;
+    FontColor: TColor;
+    Background: TColor;
+    BorderColor: TColor;
+  end;
+
   IReportRenderHooks = interface;
   // Phase B/C: engine-implemented subreport row-streaming session.
   // Fully declared after TExpressionContext. It stays forward-declared here so
@@ -96,6 +105,9 @@ type
     ReportDate:  TDateTime; // set once when Prepare begins
     Parameters:  TStrings;  // borrowed runtime parameter name/value pairs
     Variables:   TStrings;  // borrowed design-time model variables (name=value)
+
+    { Report-level named styles, borrowed from the model by the engine }
+    Styles: TArray<TReportStyleDef>;
 
     { Pass metadata }
     IsCountingPass: Boolean; // True only during the engine page-count pass
