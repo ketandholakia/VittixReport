@@ -17,6 +17,7 @@ type
     [Test] procedure Test_WindowBounds_SaveAndLoad;
     [Test] procedure Test_DarkPalette_HasReadableContrast;
     [Test] procedure Test_TitleBar_UsesRealEmDash_NotMojibake;
+    [Test] procedure Test_MarkReportSaved_RefreshesFileStatusPanel;
   end;
 
 implementation
@@ -298,6 +299,28 @@ begin
       Title := ATitle;
     end);
   Assert.AreEqual('Vittix Report Designer', Title);
+end;
+
+{ The main form is not linked into the test project, so this is a source-level
+  guard (same approach as the other designer guards).  The status bar's file
+  panel is written only by UpdateStatusBar; MarkReportSaved ran after Save and
+  Save As without calling it, so the panel kept showing "New report (not
+  saved) *" until some later UI event refreshed it. }
+procedure TDesignerPreferencesTests.Test_MarkReportSaved_RefreshesFileStatusPanel;
+var
+  Src, Body: string;
+  P, Q: Integer;
+begin
+  Src := TFile.ReadAllText(
+    TPath.Combine(GetCurrentDir, 'vittixdesigner\Frm.Main.pas'));
+  P := Pos('procedure TfrmMain.MarkReportSaved;', Src);
+  Assert.IsTrue(P > 0, 'MarkReportSaved not found in Frm.Main.pas');
+  Body := Copy(Src, P, MaxInt);
+  Q := Pos('procedure TfrmMain.', Copy(Body, 10, MaxInt));
+  if Q > 0 then
+    Body := Copy(Body, 1, Q + 8);
+  Assert.IsTrue(Pos('UpdateStatusBar', Body) > 0,
+    'MarkReportSaved must refresh the status bar file panel');
 end;
 
 initialization
