@@ -23,7 +23,7 @@ uses
 
 type
   TReportBarcodeSymbology = (bsLegacy, bsCode39, bsCode128, bsEAN13, bsQR,
-    bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93);
+    bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full);
 
   { QR error correction level. Ordinals are persisted numerically — do not
     reorder. }
@@ -105,6 +105,13 @@ function UPCEExpandToUPCA(const ASixDigits: string;
 { Code 93: the 9-module bar/space pattern ('1' = bar) of one of the 43
   standard characters or of '*' (start/stop); '' for anything else. }
 function Code93PatternBits(AChar: Char): string;
+
+{ Code 93 Full ASCII: expands every character of AData (ASCII 0..127) to its
+  one- or two-symbol sequence, written in the notation used by
+  Code93CheckChars: a plain symbol is its own character, and the four special
+  prefix symbols are a = ($), b = (%), c = (/), d = (+). '' for an empty string
+  or a character above 127. }
+function Code93FullAsciiExpand(const AData: string): string;
 
 { The two Code 93 check characters (C then K) for AData; '' when AData is
   empty or holds a character outside the 43 standard ones. }
@@ -1079,6 +1086,11 @@ begin
     AValues[I - 1] := P - 1;
   end;
   Result := True;
+end;
+
+function Code93FullAsciiExpand(const AData: string): string;
+begin
+  Result := '';
 end;
 
 function Code93CheckChars(const AData: string): string;

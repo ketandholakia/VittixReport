@@ -86,6 +86,18 @@ type
     [Test] procedure Test_Code93_Invalid_NoOutput;
     [Test] procedure Test_Object_Draws_Slice2Symbologies;
     [Test] procedure Test_Object_Invalid_Slice2Symbologies_DrawNothing;
+    // Code 93 Full ASCII
+    [Test] procedure Test_Code93Full_Ordinal_IsAppended;
+    [Test] procedure Test_Code93Full_Expand_MatchesPublishedTable_All128;
+    [Test] procedure Test_Code93Full_Expand_RejectsEmptyAndNonAscii;
+    [Test] procedure Test_Code93Full_Elements_KnownVector_LowercaseA;
+    [Test] procedure Test_Code93Full_Elements_KnownVector_ControlCharacter;
+    [Test] procedure Test_Code93Full_PlainCharacters_SameSymbolAsCode93;
+    [Test] procedure Test_Code93Full_Asterisk_IsEncodedAsData;
+    [Test] procedure Test_Code93_StillUpcasesLowercase;
+    [Test] procedure Test_Code93Full_Invalid_NoOutput;
+    [Test] procedure Test_Object_Draws_Code93Full;
+    [Test] procedure Test_Object_Invalid_Code93Full_DrawsNothing;
     [Test] procedure Test_Object_Draws_NewSymbologies;
     [Test] procedure Test_Object_Invalid_NewSymbologies_DrawNothing;
     // Object integration
@@ -123,6 +135,7 @@ type
     [Test] procedure Test_ITF14_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_UPCE_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_Code93_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_Code93Full_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_QR_BarsMatchPreview_ColumnParity;
   end;
 
@@ -954,6 +967,171 @@ begin
   end;
 end;
 
+const
+  // Published Code 93 Full ASCII table, one entry per ASCII code 0..127.
+  // ($) (%) (/) (+) are the four special symbols that prefix a letter.
+  CODE93_FULL_REF: array[0..127] of string = (
+    '(%)U', '($)A', '($)B', '($)C', '($)D', '($)E', '($)F', '($)G',
+    '($)H', '($)I', '($)J', '($)K', '($)L', '($)M', '($)N', '($)O',
+    '($)P', '($)Q', '($)R', '($)S', '($)T', '($)U', '($)V', '($)W',
+    '($)X', '($)Y', '($)Z', '(%)A', '(%)B', '(%)C', '(%)D', '(%)E',
+    ' ', '(/)A', '(/)B', '(/)C', '$', '%', '(/)F', '(/)G',
+    '(/)H', '(/)I', '(/)J', '+', '(/)L', '-', '.', '/',
+    '0', '1', '2', '3', '4', '5', '6', '7',
+    '8', '9', '(/)Z', '(%)F', '(%)G', '(%)H', '(%)I', '(%)J',
+    '(%)V', 'A', 'B', 'C', 'D', 'E', 'F', 'G',
+    'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
+    'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W',
+    'X', 'Y', 'Z', '(%)K', '(%)L', '(%)M', '(%)N', '(%)O',
+    '(%)W', '(+)A', '(+)B', '(+)C', '(+)D', '(+)E', '(+)F', '(+)G',
+    '(+)H', '(+)I', '(+)J', '(+)K', '(+)L', '(+)M', '(+)N', '(+)O',
+    '(+)P', '(+)Q', '(+)R', '(+)S', '(+)T', '(+)U', '(+)V', '(+)W',
+    '(+)X', '(+)Y', '(+)Z', '(%)P', '(%)Q', '(%)R', '(%)S', '(%)T');
+
+// Converts the published notation to the unit's: ($)->a, (%)->b, (/)->c, (+)->d.
+function Code93FullRefSymbols(AAscii: Integer): string;
+var
+  S: string;
+begin
+  S := CODE93_FULL_REF[AAscii];
+  if (Length(S) = 4) and (S[1] = '(') then
+  begin
+    case S[2] of
+      '$': Result := 'a';
+      '%': Result := 'b';
+      '/': Result := 'c';
+    else
+      Result := 'd';
+    end;
+    Result := Result + S[4];
+  end
+  else
+    Result := S;
+end;
+
+// Symbol values 0..46 of a symbols string in the unit's notation.
+function Code93FullValues(const ASymbols: string): TArray<Integer>;
+var
+  I, P: Integer;
+begin
+  SetLength(Result, Length(ASymbols));
+  for I := 1 to Length(ASymbols) do
+    case ASymbols[I] of
+      'a': Result[I - 1] := 43;
+      'b': Result[I - 1] := 44;
+      'c': Result[I - 1] := 45;
+      'd': Result[I - 1] := 46;
+    else
+      begin
+        P := Code93RefIndex(ASymbols[I]);
+        Result[I - 1] := P;
+      end;
+    end;
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Ordinal_IsAppended;
+begin
+  Assert.AreEqual(9, Ord(bsCode93));
+  Assert.AreEqual(10, Ord(bsCode93Full));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Expand_MatchesPublishedTable_All128;
+var
+  I: Integer;
+begin
+  for I := 0 to 127 do
+    Assert.AreEqual(Code93FullRefSymbols(I), Code93FullAsciiExpand(Chr(I)),
+      'ASCII ' + IntToStr(I));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Expand_RejectsEmptyAndNonAscii;
+begin
+  Assert.AreEqual('', Code93FullAsciiExpand(''));
+  Assert.AreEqual('', Code93FullAsciiExpand('ab' + Chr(128)));
+  Assert.AreEqual('', Code93FullAsciiExpand(Chr(955)));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Elements_KnownVector_LowercaseA;
+var
+  Bits: string;
+begin
+  // 'a' = (+)A, symbol values 46 and 10. C = (10*1 + 46*2) mod 47 = 8,
+  // K = (8*1 + 10*2 + 46*3) mod 47 = 25.
+  Bits := '101011110' + Code93RefBits(46) + Code93RefBits(10) +
+    Code93RefBits(8) + Code93RefBits(25) + '101011110' + '1';
+  Assert.AreEqual(RunLengths(Bits), EncodeBarcodeElements(bsCode93Full, 'a'));
+  Assert.AreEqual(9 * (2 + 4) + 1,
+    BarcodeElementTotalUnits(EncodeBarcodeElements(bsCode93Full, 'a')));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Elements_KnownVector_ControlCharacter;
+var
+  Bits: string;
+begin
+  // TAB (ASCII 9) = ($)I, values 43 and 18. C = (18 + 43*2) mod 47 = 10,
+  // K = (10 + 18*2 + 43*3) mod 47 = 175 mod 47 = 34.
+  Bits := '101011110' + Code93RefBits(43) + Code93RefBits(18) +
+    Code93RefBits(10) + Code93RefBits(34) + '101011110' + '1';
+  Assert.AreEqual(RunLengths(Bits), EncodeBarcodeElements(bsCode93Full, #9));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_PlainCharacters_SameSymbolAsCode93;
+begin
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsCode93, 'TEST93'));
+  Assert.AreEqual(EncodeBarcodeElements(bsCode93, 'TEST93'),
+    EncodeBarcodeElements(bsCode93Full, 'TEST93'));
+  Assert.AreEqual(EncodeBarcodeElements(bsCode93, 'A-B. $/+%'),
+    EncodeBarcodeElements(bsCode93Full, 'A-B. $/+%'));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Asterisk_IsEncodedAsData;
+begin
+  // '*' is (/)J in Full ASCII, not the start/stop symbol.
+  Assert.AreNotEqual('', EncodeBarcodeElements(bsCode93Full, 'A*B'));
+  Assert.AreEqual('', EncodeBarcodeElements(bsCode93, 'A*B'),
+    'plain Code 93 still rejects it');
+end;
+
+procedure TBarcodeTests.Test_Code93_StillUpcasesLowercase;
+begin
+  // Existing behaviour must not change: plain Code 93 upcases, Full ASCII
+  // encodes lowercase through the (+) prefix.
+  Assert.AreEqual(EncodeBarcodeElements(bsCode93, 'ABC'),
+    EncodeBarcodeElements(bsCode93, 'abc'));
+  Assert.AreNotEqual(EncodeBarcodeElements(bsCode93Full, 'ABC'),
+    EncodeBarcodeElements(bsCode93Full, 'abc'));
+end;
+
+procedure TBarcodeTests.Test_Code93Full_Invalid_NoOutput;
+begin
+  Assert.AreEqual('', EncodeBarcodeElements(bsCode93Full, ''), 'empty');
+  Assert.AreEqual('', EncodeBarcodeElements(bsCode93Full, 'A' + Chr(200)), 'non-ASCII');
+end;
+
+procedure TBarcodeTests.Test_Object_Draws_Code93Full;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBarcode(bsCode93Full, 'Ab-9' + #9 + 'z');
+  try
+    Assert.IsTrue(CountDarkPixels(Bmp) > 100);
+  finally
+    Bmp.Free;
+  end;
+end;
+
+procedure TBarcodeTests.Test_Object_Invalid_Code93Full_DrawsNothing;
+var
+  Bmp: TBitmap;
+begin
+  Bmp := DrawBarcode(bsCode93Full, 'A' + Chr(200));
+  try
+    Assert.AreEqual(0, CountDarkPixels(Bmp));
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TBarcodeTests.Test_Object_Draws_NewSymbologies;
 var
   Bmp: TBitmap;
@@ -1365,6 +1543,11 @@ end;
 procedure TBarcodeParityTests.Test_Code93_BarsMatchPreview_ColumnParity;
 begin
   AssertColumnsEqual(bsCode93, 'TEST93', 300, 64);
+end;
+
+procedure TBarcodeParityTests.Test_Code93Full_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsCode93Full, 'Ab-9' + #9 + 'z', 400, 64);
 end;
 
 procedure TBarcodeParityTests.Test_QR_BarsMatchPreview_ColumnParity;
