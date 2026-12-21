@@ -31,6 +31,18 @@ type
     procedure Rollback; override;
   end;
 
+  TStyleRulesChangeCommand = class(TUndoableAction)
+  private
+    FObj: TReportTextObject;
+    FOldRules: TArray<TStyleRule>;
+    FNewRules: TArray<TStyleRule>;
+  public
+    constructor Create(AObj: TReportTextObject;
+      const AOldRules, ANewRules: TArray<TStyleRule>);
+    procedure Execute; override;
+    procedure Rollback; override;
+  end;
+
   TTextFontChangeCommand = class(TUndoableAction)
   private
     FObj: TReportTextObject;
@@ -189,6 +201,28 @@ procedure TTextFontChangeCommand.Rollback;
 begin
   if Assigned(FObj) then
     FObj.Font.Assign(FOldFont);
+end;
+
+constructor TStyleRulesChangeCommand.Create(AObj: TReportTextObject;
+  const AOldRules, ANewRules: TArray<TStyleRule>);
+begin
+  inherited Create;
+  ActionName := 'Style Rules Change';
+  FObj := AObj;
+  FOldRules := Copy(AOldRules);
+  FNewRules := Copy(ANewRules);
+end;
+
+procedure TStyleRulesChangeCommand.Execute;
+begin
+  if Assigned(FObj) then
+    FObj.StyleRules := FNewRules;
+end;
+
+procedure TStyleRulesChangeCommand.Rollback;
+begin
+  if Assigned(FObj) then
+    FObj.StyleRules := FOldRules;
 end;
 
 constructor TImagePictureChangeCommand.Create(AObj: TReportImageObject;

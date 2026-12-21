@@ -13,6 +13,7 @@ uses
   Vittix.Report.Bands,
   Vittix.Report.Objects.Barcode,
   Vittix.Report.DesignerControl,
+  Frm.StyleRules.Helpers,
   Frm.Main.PropertyHelpers;
 
 function PropertyHintText(AObj: TReportObject; const AKey: string): string;
@@ -159,6 +160,10 @@ begin
     else
       APropEditor.Strings.Insert(1, 'Picture=(none)');
   end;
+  if (AObj is TReportTextObject) and
+     (APropEditor.Strings.IndexOfName(STYLE_RULES_ROW_KEY) < 0) then
+    APropEditor.Strings.Insert(1, STYLE_RULES_ROW_KEY + '=' +
+      RulesSummary(TReportTextObject(AObj).StyleRules));
   Keys := nil;
   if AObj is TReportBand then
     AddKeys(BandKeys)

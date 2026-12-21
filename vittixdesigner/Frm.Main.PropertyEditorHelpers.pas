@@ -52,6 +52,11 @@ begin
       begin
         APropEditor.ItemProps[KeyName].EditStyle := esEllipsis;
       end
+      else if SameText(KeyName, STYLE_RULES_ROW_KEY) and (AObj is TReportTextObject) then
+      begin
+        APropEditor.ItemProps[KeyName].EditStyle := esEllipsis;
+        APropEditor.ItemProps[KeyName].ReadOnly := True;
+      end
       else if SameText(KeyName, 'Picture') and (AObj is TReportImageObject) then
       begin
         APropEditor.ItemProps[KeyName].EditStyle := esEllipsis;
