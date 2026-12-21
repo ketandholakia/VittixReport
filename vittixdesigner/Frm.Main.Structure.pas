@@ -63,6 +63,8 @@ begin
     btReportSummary: BaseCaption := 'Report Summary Band';
     btOverlay:       BaseCaption := 'Overlay Band';
     btNoData:        BaseCaption := 'No Data Band';
+    btFirstPageHeader: BaseCaption := 'First Page Header Band';
+    btFirstPageFooter: BaseCaption := 'First Page Footer Band';
   else
     BaseCaption := 'Band';
   end;

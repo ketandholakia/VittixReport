@@ -9,6 +9,7 @@ uses
 
 type
   TReportBandType = Vittix.Report.Bands.TReportBandType;
+  TPageVariant = Vittix.Report.Bands.TPageVariant;
   TReportBand = Vittix.Report.Bands.TReportBand;
   
   TReportModel = Vittix.Report.Model.TReportModel;
@@ -38,6 +39,11 @@ const
   btDetail        = Vittix.Report.Bands.btDetail;
   btOverlay       = Vittix.Report.Bands.btOverlay;
   btNoData        = Vittix.Report.Bands.btNoData;
+  btFirstPageHeader = Vittix.Report.Bands.btFirstPageHeader;
+  btFirstPageFooter = Vittix.Report.Bands.btFirstPageFooter;
+  pvAll  = Vittix.Report.Bands.pvAll;
+  pvOdd  = Vittix.Report.Bands.pvOdd;
+  pvEven = Vittix.Report.Bands.pvEven;
 
   stRectangle = Vittix.Report.Objects.stRectangle;
   stRoundRect = Vittix.Report.Objects.stRoundRect;

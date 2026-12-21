@@ -112,7 +112,8 @@ uses
   Test.Vittix.Designer.PreviewThumbnails in 'Test.Vittix.Designer.PreviewThumbnails.pas',
   Test.Vittix.PrintJobDuplexPrinter in 'Test.Vittix.PrintJobDuplexPrinter.pas',
   Test.Vittix.Designer.PreviewCopyText in 'Test.Vittix.Designer.PreviewCopyText.pas',
-  Test.Vittix.Report.NoDataBand in 'Test.Vittix.Report.NoDataBand.pas';
+  Test.Vittix.Report.NoDataBand in 'Test.Vittix.Report.NoDataBand.pas',
+  Test.Vittix.Report.PageVariants in 'Test.Vittix.Report.PageVariants.pas';
 
 var
   runner : ITestRunner;
