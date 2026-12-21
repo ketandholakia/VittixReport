@@ -126,19 +126,35 @@ type
     property Commands: TObjectList<TReportExportCommand> read FCommands;
   end;
 
+  { A navigation entry for the PDF outline (document bookmarks panel). Level is
+    1-based (1 = top). PageIndex is zero-based; Y is the position on the page in
+    the same top-down page units as the export commands. Exporters other than
+    the vector PDF writer ignore bookmarks. }
+  TReportExportBookmark = class
+  public
+    Title: string;
+    Level: Integer;
+    PageIndex: Integer;
+    Y: Integer;
+  end;
+
   TReportExportDocument = class
   private
     FPages: TObjectList<TReportExportPage>;
     FTempFiles: TStringList;
+    FBookmarks: TObjectList<TReportExportBookmark>;
   public
     constructor Create;
     destructor Destroy; override;
     function AddPage(AWidth, AHeight: Integer): TReportExportPage;
+    function AddBookmark(const ATitle: string; ALevel, APageIndex,
+      AY: Integer): TReportExportBookmark;
     { Registers a temporary image file created during export-command capture.
       The document deletes any registered file that still exists when it is
       freed (exporters run before the document is freed at all call sites). }
     procedure AddTempFile(const APath: string);
     property Pages: TObjectList<TReportExportPage> read FPages;
+    property Bookmarks: TObjectList<TReportExportBookmark> read FBookmarks;
   end;
 
   { Crash/failure-safe file output for the non-PDF exporters (R-14). The
@@ -232,6 +248,7 @@ constructor TReportExportDocument.Create;
 begin
   inherited Create;
   FPages := TObjectList<TReportExportPage>.Create(True);
+  FBookmarks := TObjectList<TReportExportBookmark>.Create(True);
 end;
 
 destructor TReportExportDocument.Destroy;
@@ -252,6 +269,7 @@ begin
     end;
   try
     FTempFiles.Free;
+    FBookmarks.Free;
     FPages.Free;
   finally
     inherited Destroy;
@@ -263,6 +281,17 @@ begin
   if not Assigned(FTempFiles) then
     FTempFiles := TStringList.Create;
   FTempFiles.Add(APath);
+end;
+
+function TReportExportDocument.AddBookmark(const ATitle: string; ALevel,
+  APageIndex, AY: Integer): TReportExportBookmark;
+begin
+  Result := TReportExportBookmark.Create;
+  Result.Title := ATitle;
+  Result.Level := ALevel;
+  Result.PageIndex := APageIndex;
+  Result.Y := AY;
+  FBookmarks.Add(Result);
 end;
 
 function TReportExportDocument.AddPage(AWidth, AHeight: Integer): TReportExportPage;

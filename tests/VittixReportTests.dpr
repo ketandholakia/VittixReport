@@ -100,7 +100,8 @@ uses
   Test.Vittix.Designer.PreviewExport in 'Test.Vittix.Designer.PreviewExport.pas',
   Test.Vittix.PrintJobOptions in 'Test.Vittix.PrintJobOptions.pas',
   Test.Vittix.Report.ParameterDeclarations in 'Test.Vittix.Report.ParameterDeclarations.pas',
-  Test.Vittix.Designer.ParameterDeclarations in 'Test.Vittix.Designer.ParameterDeclarations.pas';
+  Test.Vittix.Designer.ParameterDeclarations in 'Test.Vittix.Designer.ParameterDeclarations.pas',
+  Test.Vittix.Report.PdfOutline in 'Test.Vittix.Report.PdfOutline.pas';
 
 var
   runner : ITestRunner;
