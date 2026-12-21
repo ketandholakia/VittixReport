@@ -96,7 +96,8 @@ uses
   Test.Vittix.Report.DpiReference in 'Test.Vittix.Report.DpiReference.pas',
   Test.Vittix.Report.DesignerContentCache in 'Test.Vittix.Report.DesignerContentCache.pas',
   Test.Vittix.Report.PreviewRetention in 'Test.Vittix.Report.PreviewRetention.pas',
-  Test.Vittix.Designer.Preferences in 'Test.Vittix.Designer.Preferences.pas';
+  Test.Vittix.Designer.Preferences in 'Test.Vittix.Designer.Preferences.pas',
+  Test.Vittix.Designer.PreviewExport in 'Test.Vittix.Designer.PreviewExport.pas';
 
 var
   runner : ITestRunner;
