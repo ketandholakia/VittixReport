@@ -101,7 +101,8 @@ uses
   Test.Vittix.PrintJobOptions in 'Test.Vittix.PrintJobOptions.pas',
   Test.Vittix.Report.ParameterDeclarations in 'Test.Vittix.Report.ParameterDeclarations.pas',
   Test.Vittix.Designer.ParameterDeclarations in 'Test.Vittix.Designer.ParameterDeclarations.pas',
-  Test.Vittix.Report.PdfOutline in 'Test.Vittix.Report.PdfOutline.pas';
+  Test.Vittix.Report.PdfOutline in 'Test.Vittix.Report.PdfOutline.pas',
+  Test.Vittix.Report.PdfXref in 'Test.Vittix.Report.PdfXref.pas';
 
 var
   runner : ITestRunner;
