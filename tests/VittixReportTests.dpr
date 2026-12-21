@@ -102,7 +102,8 @@ uses
   Test.Vittix.Report.ParameterDeclarations in 'Test.Vittix.Report.ParameterDeclarations.pas',
   Test.Vittix.Designer.ParameterDeclarations in 'Test.Vittix.Designer.ParameterDeclarations.pas',
   Test.Vittix.Report.PdfOutline in 'Test.Vittix.Report.PdfOutline.pas',
-  Test.Vittix.Report.PdfXref in 'Test.Vittix.Report.PdfXref.pas';
+  Test.Vittix.Report.PdfXref in 'Test.Vittix.Report.PdfXref.pas',
+  Test.Vittix.Report.PdfBookmarkProducer in 'Test.Vittix.Report.PdfBookmarkProducer.pas';
 
 var
   runner : ITestRunner;

@@ -50,6 +50,7 @@ type
     FBackColorCondition: string;
     FOnBeforePrint:      string;
     FOnAfterPrint:       string;
+    FBookmarkExpression: string;
     FChildren: TObjectList<TReportObject>;
   public
     constructor Create; override;
@@ -80,6 +81,13 @@ type
     property BackColorCondition: string read FBackColorCondition write FBackColorCondition;
     property OnBeforePrint: string read FOnBeforePrint write FOnBeforePrint;
     property OnAfterPrint:  string read FOnAfterPrint  write FOnAfterPrint;
+    /// <summary>
+    ///   Group header bands only: an expression (e.g. [Region]) evaluated each time
+    ///   the band prints; a non-empty result becomes a PDF bookmark at the band
+    ///   (nested by GroupLevel). Empty = no bookmark. Other band types ignore it.
+    /// </summary>
+    property BookmarkExpression: string
+      read FBookmarkExpression write FBookmarkExpression;
   end;
 
 implementation
