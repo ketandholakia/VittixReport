@@ -104,7 +104,8 @@ uses
   Test.Vittix.Report.PdfOutline in 'Test.Vittix.Report.PdfOutline.pas',
   Test.Vittix.Report.PdfXref in 'Test.Vittix.Report.PdfXref.pas',
   Test.Vittix.Report.PdfBookmarkProducer in 'Test.Vittix.Report.PdfBookmarkProducer.pas',
-  Test.Vittix.Report.PdfHyperlinks in 'Test.Vittix.Report.PdfHyperlinks.pas';
+  Test.Vittix.Report.PdfHyperlinks in 'Test.Vittix.Report.PdfHyperlinks.pas',
+  Test.Vittix.Designer.ParameterPrompt in 'Test.Vittix.Designer.ParameterPrompt.pas';
 
 var
   runner : ITestRunner;
