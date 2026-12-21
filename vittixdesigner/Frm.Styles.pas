@@ -46,6 +46,8 @@ type
     procedure GridDblClick(Sender: TObject);
     procedure GridDrawCell(Sender: TObject; ACol, ARow: Integer; Rect: TRect;
       State: TGridDrawState);
+    procedure GridSelectCell(Sender: TObject; ACol, ARow: Integer;
+      var CanSelect: Boolean);
     procedure FormCloseQueryHandler(Sender: TObject; var CanClose: Boolean);
   public
     constructor Create(AOwner: TComponent); override;
@@ -60,6 +62,7 @@ const
   COL_FONT = 1;
   COL_BACK = 2;
   COL_BORDER = 3;
+  COL_ORIG = 4; // hidden: the style's name when the dialog opened
 
 constructor TfrmStyles.Create(AOwner: TComponent);
 begin
@@ -83,7 +86,7 @@ begin
   FGrid := TStringGrid.Create(Self);
   FGrid.Parent := Self;
   FGrid.SetBounds(16, 68, 528, 224);
-  FGrid.ColCount := 4;
+  FGrid.ColCount := 5;
   FGrid.RowCount := 2;
   FGrid.FixedRows := 1;
   FGrid.FixedCols := 0;
@@ -95,12 +98,14 @@ begin
   FGrid.ColWidths[COL_FONT] := 118;
   FGrid.ColWidths[COL_BACK] := 118;
   FGrid.ColWidths[COL_BORDER] := 118;
+  FGrid.ColWidths[COL_ORIG] := -1; // hidden bookkeeping column
   FGrid.Cells[COL_NAME, 0] := 'Name';
   FGrid.Cells[COL_FONT, 0] := 'Font colour';
   FGrid.Cells[COL_BACK, 0] := 'Background';
   FGrid.Cells[COL_BORDER, 0] := 'Border colour';
   FGrid.OnDblClick := GridDblClick;
   FGrid.OnDrawCell := GridDrawCell;
+  FGrid.OnSelectCell := GridSelectCell;
   FGrid.Row := 1;
   FGrid.Col := COL_NAME;
 
@@ -150,6 +155,7 @@ begin
     FGrid.Cells[COL_FONT, I + 1] := ARows[I].FontColor;
     FGrid.Cells[COL_BACK, I + 1] := ARows[I].Background;
     FGrid.Cells[COL_BORDER, I + 1] := ARows[I].BorderColor;
+    FGrid.Cells[COL_ORIG, I + 1] := ARows[I].OriginalName;
   end;
   if FGrid.RowCount < 2 then
     FGrid.RowCount := 2; // keep one blank editable row; blank rows are skipped
@@ -168,6 +174,7 @@ begin
     R.FontColor := Trim(FGrid.Cells[COL_FONT, I]);
     R.Background := Trim(FGrid.Cells[COL_BACK, I]);
     R.BorderColor := Trim(FGrid.Cells[COL_BORDER, I]);
+    R.OriginalName := FGrid.Cells[COL_ORIG, I];
     // A completely blank row is just spare grid space, not a style.
     if (R.Name = '') and (R.FontColor = '') and (R.Background = '') and
        (R.BorderColor = '') then
@@ -224,6 +231,12 @@ begin
   finally
     Dlg.Free;
   end;
+end;
+
+procedure TfrmStyles.GridSelectCell(Sender: TObject; ACol, ARow: Integer;
+  var CanSelect: Boolean);
+begin
+  CanSelect := ACol <> COL_ORIG; // the bookkeeping column is never edited
 end;
 
 procedure TfrmStyles.GridDrawCell(Sender: TObject; ACol, ARow: Integer;

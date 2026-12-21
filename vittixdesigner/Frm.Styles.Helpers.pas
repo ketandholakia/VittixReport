@@ -17,8 +17,11 @@ interface
 uses
   System.SysUtils,
   System.UITypes,
+  System.Generics.Collections,
   Vcl.Graphics,
   Vittix.Report.Context,
+  Vittix.Report.Bands,
+  Vittix.Report.Objects,
   Vittix.Report.Model;
 
 type
@@ -49,7 +52,11 @@ function ValidateStyleRows(const ARows: TStyleRows;
 
 function StyleRowsFromModel(AModel: TReportModel): TStyleRows;
 
-{ Replaces the model's styles with the rows. Rows must be valid. }
+{ Replaces the model's styles with the rows. Rows must be valid. A row whose
+  Name differs from its OriginalName is a rename: every text object and style
+  rule that used the old name is switched to the new one in the same call (in
+  a single pass, so swapping two names works). Deleting a row is not a rename;
+  references to it are left as they were. }
 procedure ApplyStyleRowsToModel(const ARows: TStyleRows; AModel: TReportModel);
 
 implementation
@@ -149,9 +156,54 @@ begin
   for I := 0 to High(Result) do
   begin
     Result[I].Name := AModel.Styles[I].Name;
+    Result[I].OriginalName := AModel.Styles[I].Name;
     Result[I].FontColor := ColorToStyleText(AModel.Styles[I].FontColor);
     Result[I].Background := ColorToStyleText(AModel.Styles[I].Background);
     Result[I].BorderColor := ColorToStyleText(AModel.Styles[I].BorderColor);
+  end;
+end;
+
+{ Maps an old style name to its new one through the renamed rows; returns the
+  name unchanged when no row renamed it. }
+function RenamedStyleName(const ARows: TStyleRows; const AName: string): string;
+var
+  I: Integer;
+begin
+  Result := AName;
+  if AName = '' then
+    Exit;
+  for I := 0 to High(ARows) do
+    if (ARows[I].OriginalName <> '') and
+       SameText(ARows[I].OriginalName, AName) then
+    begin
+      Result := Trim(ARows[I].Name);
+      Exit;
+    end;
+end;
+
+procedure RenameStyleReferences(const ARows: TStyleRows;
+  const AObjects: TObjectList<TReportObject>);
+var
+  I, K: Integer;
+  Obj: TReportObject;
+  T: TReportTextObject;
+  Rules: TArray<TStyleRule>;
+begin
+  for I := 0 to AObjects.Count - 1 do
+  begin
+    Obj := AObjects[I];
+    if Obj is TReportBand then
+      RenameStyleReferences(ARows, TReportBand(Obj).Children)
+    else if Obj is TReportTextObject then
+    begin
+      T := TReportTextObject(Obj);
+      T.StyleName := RenamedStyleName(ARows, T.StyleName);
+      Rules := T.StyleRules;
+      for K := 0 to High(Rules) do
+        Rules[K].StyleName := RenamedStyleName(ARows, Rules[K].StyleName);
+      if Length(Rules) > 0 then
+        T.StyleRules := Rules;
+    end;
   end;
 end;
 
@@ -161,6 +213,7 @@ var
   S: TArray<TReportStyleDef>;
   C: TColor;
 begin
+  RenameStyleReferences(ARows, AModel.Objects);
   SetLength(S, Length(ARows));
   for I := 0 to High(ARows) do
   begin
