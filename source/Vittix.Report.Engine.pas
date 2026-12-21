@@ -1058,6 +1058,7 @@ begin
           Ctx2.ReportDate  := FReportDate;
           Ctx2.Parameters  := FParameters;
           Ctx2.Variables   := FReport.Variables;
+          Ctx2.Styles      := FReport.Styles;
           Ctx2.IsCountingPass := not FIsRenderingPass;
           var CanPrintBand := True;
           if FIsRenderingPass and Assigned(FOnBeforeBand) then
@@ -1129,6 +1130,7 @@ begin
   Ctx.ReportDate  := FReportDate;
   Ctx.Parameters  := FParameters;
   Ctx.Variables   := FReport.Variables;
+  Ctx.Styles      := FReport.Styles;
   Ctx.IsCountingPass := not FIsRenderingPass;
   // Phase B: measurement contexts report the subreport's natural reserve
   // (bounds bottom) instead of stacking all pending rows.
@@ -2240,6 +2242,7 @@ begin
     Ctx0.ReportDate  := FReportDate;
     Ctx0.Parameters  := FParameters;
     Ctx0.Variables   := FReport.Variables;
+    Ctx0.Styles      := FReport.Styles;
     Ctx0.IsCountingPass := not FIsRenderingPass;
     var PWResult: Variant;
     var ShouldPrint: Boolean;
@@ -2297,6 +2300,7 @@ begin
   Ctx.ReportDate  := FReportDate;
   Ctx.Parameters  := FParameters;
   Ctx.Variables   := FReport.Variables;
+  Ctx.Styles      := FReport.Styles;
   Ctx.IsCountingPass := not FIsRenderingPass;
   // Phase C: streaming coordination. RowStreaming switches MeasuredBottom to
   // the natural reserve during measurement below; RowStream hands Draw the

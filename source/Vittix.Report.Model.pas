@@ -167,8 +167,7 @@ implementation
 function TReportModel.FindStyle(const AName: string;
   out AStyle: TReportStyleDef): Boolean;
 begin
-  AStyle := Default(TReportStyleDef);
-  Result := False;
+  Result := FindReportStyle(FStyles, AName, AStyle);
 end;
 
 const

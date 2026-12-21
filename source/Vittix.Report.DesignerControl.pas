@@ -1878,6 +1878,7 @@ begin
     Ctx.ReportTitle := FReport.Title;
     Ctx.ReportDate := Now;
     Ctx.PageBottom := FReport.PageSettings.PageHeight - PM.Bottom;
+    Ctx.Styles := FReport.Styles;
 
     for I := 0 to High(FBandLayouts) do
     begin
@@ -1992,6 +1993,7 @@ begin
     Ctx.ReportTitle := FReport.Title;
     Ctx.ReportDate := Now;
     Ctx.PageBottom := APageRect.Top + Scale(BL.Y + BL.Height + BAND_HDR_H);
+    Ctx.Styles := FReport.Styles;
 
     for Obj in BL.Band.Children do
       Obj.Draw(ACanvas, Ctx);

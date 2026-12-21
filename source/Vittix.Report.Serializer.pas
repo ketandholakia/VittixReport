@@ -145,6 +145,7 @@ implementation
 
 uses
   System.NetEncoding,
+  Vittix.Report.Context,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Imaging.pngimage,
@@ -158,6 +159,7 @@ uses
 
 function PageSettingsToJSON(PS: TReportPageSettings): TJSONObject; forward;
 function ParameterDeclsToJSON(R: TReportModel): TJSONArray; forward;
+function StylesToJSON(R: TReportModel): TJSONArray; forward;
 procedure JSONToPageSettings(O: TJSONObject; PS: TReportPageSettings); forward;
 
 // ---------------------------------------------------------------------------
@@ -430,6 +432,8 @@ begin
   JSON.AddPair('BackgroundOnTrue',     TJSONNumber.Create(T.BackgroundOnTrue));
   JSON.AddPair('BorderColorCondition', T.BorderColorCondition);
   JSON.AddPair('BorderColorOnTrue',    TJSONNumber.Create(T.BorderColorOnTrue));
+  if T.StyleName <> '' then
+    JSON.AddPair('StyleName', T.StyleName);
   // Optional: written only when the object has rules, and only the colours a
   // rule actually sets, so existing files serialise exactly as before.
   if Length(T.StyleRules) > 0 then
@@ -439,6 +443,8 @@ begin
     begin
       RuleObj := TJSONObject.Create;
       RuleObj.AddPair('Condition', T.StyleRules[I].Condition);
+      if T.StyleRules[I].StyleName <> '' then
+        RuleObj.AddPair('RuleStyle', T.StyleRules[I].StyleName);
       if T.StyleRules[I].FontColor <> clNone then
         RuleObj.AddPair('RuleFontColor', TJSONNumber.Create(T.StyleRules[I].FontColor));
       if T.StyleRules[I].Background <> clNone then
@@ -492,6 +498,7 @@ begin
   T.BackgroundOnTrue     := Trunc(JSON.GetValue<Double>('BackgroundOnTrue',     Integer(clYellow)));
   T.BorderColorCondition := JSON.GetValue<string>('BorderColorCondition', '');
   T.BorderColorOnTrue    := Trunc(JSON.GetValue<Double>('BorderColorOnTrue',    Integer(clRed)));
+  T.StyleName := JSON.GetValue<string>('StyleName', '');
   RulesVal := JSON.GetValue('StyleRules');
   if RulesVal is TJSONArray then
   begin
@@ -506,6 +513,7 @@ begin
       begin
         RuleObj := TJSONObject(TJSONArray(RulesVal).Items[I]);
         Rules[I].Condition := RuleObj.GetValue<string>('Condition', '');
+        Rules[I].StyleName := RuleObj.GetValue<string>('RuleStyle', '');
         Rules[I].FontColor := Trunc(RuleObj.GetValue<Double>('RuleFontColor', Integer(clNone)));
         Rules[I].Background := Trunc(RuleObj.GetValue<Double>('RuleBackground', Integer(clNone)));
         Rules[I].BorderColor := Trunc(RuleObj.GetValue<Double>('RuleBorderColor', Integer(clNone)));
@@ -1201,6 +1209,10 @@ begin
     if R.ParameterDeclarations.Count > 0 then
       Root.AddPair('ParameterDeclarations', ParameterDeclsToJSON(R));
 
+    // Named styles: written only when defined.
+    if Length(R.Styles) > 0 then
+      Root.AddPair('Styles', StylesToJSON(R));
+
     Arr := TJSONArray.Create;
     for Obj in R.Objects do
       Arr.AddElement(ObjectToJSON(Obj));
@@ -1284,6 +1296,61 @@ begin
     end;
     Result.AddElement(O);
   end;
+end;
+
+// Named styles. Only the colours a style sets are written.
+function StylesToJSON(R: TReportModel): TJSONArray;
+var
+  I: Integer;
+  O: TJSONObject;
+begin
+  Result := TJSONArray.Create;
+  for I := 0 to High(R.Styles) do
+  begin
+    O := TJSONObject.Create;
+    O.AddPair('Name', R.Styles[I].Name);
+    if R.Styles[I].FontColor <> clNone then
+      O.AddPair('FontColor', TJSONNumber.Create(R.Styles[I].FontColor));
+    if R.Styles[I].Background <> clNone then
+      O.AddPair('Background', TJSONNumber.Create(R.Styles[I].Background));
+    if R.Styles[I].BorderColor <> clNone then
+      O.AddPair('BorderColor', TJSONNumber.Create(R.Styles[I].BorderColor));
+    Result.AddElement(O);
+  end;
+end;
+
+// Optional root-level Styles. Lenient on purpose (a style is cosmetic): a
+// missing key, a non-array value, a non-object entry or an entry without a
+// name is skipped rather than failing the load.
+procedure ReadOptionalStyles(Root: TJSONObject; AModel: TReportModel);
+var
+  V: TJSONValue;
+  Arr: TJSONArray;
+  O: TJSONObject;
+  Styles: TArray<TReportStyleDef>;
+  S: TReportStyleDef;
+  I: Integer;
+begin
+  V := Root.GetValue('Styles');
+  if not (V is TJSONArray) then
+    Exit;
+  Arr := TJSONArray(V);
+  Styles := nil;
+  for I := 0 to Arr.Count - 1 do
+  begin
+    if not (Arr.Items[I] is TJSONObject) then
+      Continue;
+    O := TJSONObject(Arr.Items[I]);
+    S := Default(TReportStyleDef);
+    S.Name := O.GetValue<string>('Name', '');
+    if S.Name = '' then
+      Continue;
+    S.FontColor := Trunc(O.GetValue<Double>('FontColor', Integer(clNone)));
+    S.Background := Trunc(O.GetValue<Double>('Background', Integer(clNone)));
+    S.BorderColor := Trunc(O.GetValue<Double>('BorderColor', Integer(clNone)));
+    Styles := Styles + [S];
+  end;
+  AModel.Styles := Styles;
 end;
 
 // Optional root-level ParameterDeclarations. Missing key -> no declarations.
@@ -1728,6 +1795,7 @@ begin
       ReadOptionalStringObject(Root, 'Variables',
         Result.Model.Variables, 'INVALID_VARIABLES', Result);
       ReadOptionalParameterDeclarations(Root, Result.Model, Result);
+      ReadOptionalStyles(Root, Result.Model);
 
       // Objects is optional; when present it must be an array.
       ObjValue := Root.GetValue('Objects');

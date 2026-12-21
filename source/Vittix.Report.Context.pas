@@ -229,7 +229,29 @@ function MakeReportDiagnostic(AKind: TReportDiagnosticKind;
 procedure EmitReportDiagnostic(const AHooks: IReportRenderHooks;
   AKind: TReportDiagnosticKind; const ASourceName, ASubject: string);
 
+{ Case-insensitive lookup; an empty name or no match is False; the first of two
+  same-named styles wins. }
+function FindReportStyle(const AStyles: TArray<TReportStyleDef>;
+  const AName: string; out AStyle: TReportStyleDef): Boolean;
+
 implementation
+
+function FindReportStyle(const AStyles: TArray<TReportStyleDef>;
+  const AName: string; out AStyle: TReportStyleDef): Boolean;
+var
+  I: Integer;
+begin
+  AStyle := Default(TReportStyleDef);
+  Result := False;
+  if AName = '' then
+    Exit;
+  for I := 0 to High(AStyles) do
+    if SameText(AStyles[I].Name, AName) then
+    begin
+      AStyle := AStyles[I];
+      Exit(True);
+    end;
+end;
 
 constructor EReportDiagnostic.Create(const ADiagnostic: TReportDiagnostic);
 begin

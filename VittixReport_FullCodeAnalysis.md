@@ -827,8 +827,12 @@ and must keep `.vrt` backward compatibility.
    DISTINCT/conditional aggregates, median/stddev/variance,
    running/page/group-scoped totals, cross-dataset lookup, user-defined
    functions (UDS aggregates = BUG-005 above).
-8. **Conditional formatting.** Multi-rule styles and reusable named
-   styles/themes (today: one expression, two colours per property).
+8. **Conditional formatting.** DONE (colours): ordered `StyleRules` on text
+   objects (condition + optional font/background/border colour, later rule wins,
+   after the legacy single conditions) and report-level named `Styles`
+   (`StyleName` on an object, `RuleStyle` on a rule). Parked: designer editors
+   for rules and styles (slice 3; today set in the .vrt or in code), bold /
+   italic / size in rules (they change text measurement), non-text objects.
 9. **Designer data access.** Connection dialog is SQLite-only; query builder
    for other `TDataSet` providers, group-sorting controls, filter UI.
 

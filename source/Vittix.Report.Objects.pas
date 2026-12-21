@@ -1148,6 +1148,20 @@ function FormatFieldDisplayValue(
   const ADisplayFormat: string;
   const AEditMask: string): string; forward;
 
+{ Applies a named style's colours that are set (clNone = leave alone). An
+  unknown or empty name is ignored. }
+procedure ApplyNamedStyle(const AStyles: TArray<TReportStyleDef>;
+  const AName: string; var AFont, ABack, ABorder: TColor);
+var
+  S: TReportStyleDef;
+begin
+  if not FindReportStyle(AStyles, AName, S) then
+    Exit;
+  if S.FontColor <> clNone then AFont := S.FontColor;
+  if S.Background <> clNone then ABack := S.Background;
+  if S.BorderColor <> clNone then ABorder := S.BorderColor;
+end;
+
 procedure TReportTextObject.ResolveConditionalStyle(
   const Context: TExpressionContext;
   out AFontColor: TColor;
@@ -1159,6 +1173,10 @@ begin
   AFontColor := FFont.Color;
   ABackground := FBackground;
   ABorderColor := FBorderColor;
+
+  // The object's named style is its baseline; the legacy single conditions
+  // and the rules below refine it.
+  ApplyNamedStyle(Context.Styles, FStyleName, AFontColor, ABackground, ABorderColor);
 
   if EvaluateConditionExpression(FFontColorCondition, Context) then
     AFontColor := FFontColorOnTrue;
@@ -1174,6 +1192,9 @@ begin
   for I := 0 to High(FStyleRules) do
     if EvaluateConditionExpression(FStyleRules[I].Condition, Context) then
     begin
+      // The rule's named style first, then its own inline colours on top.
+      ApplyNamedStyle(Context.Styles, FStyleRules[I].StyleName,
+        AFontColor, ABackground, ABorderColor);
       if FStyleRules[I].FontColor <> clNone then
         AFontColor := FStyleRules[I].FontColor;
       if FStyleRules[I].Background <> clNone then
