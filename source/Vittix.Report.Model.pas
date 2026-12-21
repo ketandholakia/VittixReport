@@ -176,8 +176,21 @@ begin
 end;
 
 procedure TReportModel.ApplyParameterDefaults(AParameters: TStrings);
+var
+  I: Integer;
+  D: TReportParameterDecl;
 begin
-  // stub (red phase)
+  if not Assigned(AParameters) then Exit;
+  for I := 0 to FParameterDeclarations.Count - 1 do
+  begin
+    D := FParameterDeclarations[I];
+    if (D.Name = '') or (D.DefaultValue = '') then Continue;
+    // IndexOfName is case-insensitive for the default TStringList, matching
+    // the evaluator's own parameter lookup. A host entry with an empty value
+    // is still "supplied" and is left alone.
+    if AParameters.IndexOfName(D.Name) < 0 then
+      AParameters.Values[D.Name] := D.DefaultValue;
+  end;
 end;
 
 { ================= Clear ================= }

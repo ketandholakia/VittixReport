@@ -157,6 +157,7 @@ uses
   Vittix.Report.Objects.Unknown;
 
 function PageSettingsToJSON(PS: TReportPageSettings): TJSONObject; forward;
+function ParameterDeclsToJSON(R: TReportModel): TJSONArray; forward;
 procedure JSONToPageSettings(O: TJSONObject; PS: TReportPageSettings); forward;
 
 // ---------------------------------------------------------------------------
@@ -1130,6 +1131,11 @@ begin
         VariablesObj.AddPair(R.Variables.Names[I], R.Variables.ValueFromIndex[I]);
     Root.AddPair('Variables', VariablesObj);
 
+    // Parameter declarations: written only when present so a report that
+    // declares none serialises byte-for-byte as before.
+    if R.ParameterDeclarations.Count > 0 then
+      Root.AddPair('ParameterDeclarations', ParameterDeclsToJSON(R));
+
     Arr := TJSONArray.Create;
     for Obj in R.Objects do
       Arr.AddElement(ObjectToJSON(Obj));
@@ -1186,6 +1192,121 @@ begin
   Arr := TJSONArray(V);
   for i := 0 to Arr.Count - 1 do
     AList.Add(Arr.Items[i].Value);
+end;
+
+const
+  ParamTypeNames: array[TReportParameterType] of string =
+    ('String', 'Integer', 'Float', 'Date', 'Boolean');
+
+function ParameterDeclsToJSON(R: TReportModel): TJSONArray;
+var
+  D: TReportParameterDecl;
+  O: TJSONObject;
+begin
+  Result := TJSONArray.Create;
+  for D in R.ParameterDeclarations do
+  begin
+    O := TJSONObject.Create;
+    O.AddPair('Name', D.Name);
+    O.AddPair('Type', ParamTypeNames[D.DataType]);
+    O.AddPair('Default', D.DefaultValue);
+    if D.Caption <> '' then
+      O.AddPair('Caption', D.Caption);
+    Result.AddElement(O);
+  end;
+end;
+
+// Optional root-level ParameterDeclarations. Missing key -> no declarations.
+// Present value must be an array of objects with a unique, non-empty Name and
+// a known Type; anything else is reported (the declarations already read are
+// kept, but the load fails like other malformed optional blocks).
+procedure ReadOptionalParameterDeclarations(Root: TJSONObject;
+  AModel: TReportModel; AResult: TReportLoadResult);
+var
+  V, F: TJSONValue;
+  Arr: TJSONArray;
+  O: TJSONObject;
+  D: TReportParameterDecl;
+  I: Integer;
+  T: TReportParameterType;
+  TypeName, Path: string;
+  Found: Boolean;
+  Seen: TStringList;
+begin
+  V := Root.GetValue('ParameterDeclarations');
+  if not Assigned(V) then Exit;
+  if not (V is TJSONArray) then
+  begin
+    AResult.AddError(
+      Format('''ParameterDeclarations'' must be a JSON array (found %s)', [V.ClassName]),
+      'ParameterDeclarations', '', 'INVALID_PARAMETERDECLARATIONS');
+    Exit;
+  end;
+  Arr := TJSONArray(V);
+  Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    for I := 0 to Arr.Count - 1 do
+    begin
+      Path := Format('ParameterDeclarations[%d]', [I]);
+      if not (Arr.Items[I] is TJSONObject) then
+      begin
+        AResult.AddError(Format('''%s'' must be a JSON object', [Path]),
+          Path, '', 'INVALID_PARAMETERDECLARATIONS');
+        Continue;
+      end;
+      O := TJSONObject(Arr.Items[I]);
+      D := TReportParameterDecl.Create;
+      try
+        F := O.GetValue('Name');
+        if (F is TJSONString) then D.Name := Trim(F.Value);
+        if D.Name = '' then
+        begin
+          AResult.AddError(Format('''%s.Name'' must be a non-empty string', [Path]),
+            Path + '.Name', '', 'INVALID_PARAMETERDECLARATIONS');
+          Continue;
+        end;
+        if Seen.IndexOf(D.Name) >= 0 then
+        begin
+          AResult.AddError(Format('Duplicate parameter name ''%s''', [D.Name]),
+            Path + '.Name', '', 'INVALID_PARAMETERDECLARATIONS');
+          Continue;
+        end;
+        Seen.Add(D.Name);
+
+        TypeName := 'String';
+        F := O.GetValue('Type');
+        if F is TJSONString then TypeName := F.Value;
+        Found := False;
+        for T := Low(TReportParameterType) to High(TReportParameterType) do
+          if SameText(ParamTypeNames[T], TypeName) then
+          begin
+            D.DataType := T;
+            Found := True;
+            Break;
+          end;
+        if not Found then
+        begin
+          AResult.AddError(
+            Format('Unknown parameter type ''%s'' for ''%s''', [TypeName, D.Name]),
+            Path + '.Type', '', 'INVALID_PARAMETERDECLARATIONS');
+          Continue;
+        end;
+
+        F := O.GetValue('Default');
+        if F is TJSONString then D.DefaultValue := F.Value;
+        F := O.GetValue('Caption');
+        if F is TJSONString then D.Caption := F.Value;
+
+        AModel.ParameterDeclarations.Add(D);
+        D := nil; // owned by the model
+      finally
+        D.Free;
+      end;
+    end;
+  finally
+    Seen.Free;
+  end;
 end;
 
 // Optional root-level named string values (Variables).
@@ -1507,6 +1628,7 @@ begin
         Result.Model.DataSetNames, 'INVALID_DATASETNAMES', Result);
       ReadOptionalStringObject(Root, 'Variables',
         Result.Model.Variables, 'INVALID_VARIABLES', Result);
+      ReadOptionalParameterDeclarations(Root, Result.Model, Result);
 
       // Objects is optional; when present it must be an array.
       ObjValue := Root.GetValue('Objects');

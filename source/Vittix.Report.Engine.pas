@@ -2969,6 +2969,10 @@ begin
   StartMs := GetTickCount64;
 {$ENDIF}
   FDiagSeen.Clear;  // R-16: each Prepare reports its failures afresh
+  // Declared parameter defaults sit beneath whatever the host supplied; this
+  // is idempotent, so a second Prepare (two-pass) changes nothing.
+  if Assigned(FReport) then
+    FReport.ApplyParameterDefaults(FParameters);
   try
     CacheBands;
 
