@@ -730,7 +730,7 @@ begin
   case ADigit of
     0: Result := '0100111';
     1: Result := '0110011';
-    2: Result := '0111011';
+    2: Result := '0011011';
     3: Result := '0100001';
     4: Result := '0011101';
     5: Result := '0111001';

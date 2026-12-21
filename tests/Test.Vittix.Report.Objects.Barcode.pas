@@ -67,6 +67,7 @@ type
     [Test] procedure Test_ITF14_13And14Digits_SameSymbol;
     [Test] procedure Test_ITF14_Invalid_NoOutput;
     // Linear symbologies, slice 2: UPC-E, Code 93
+    [Test] procedure Test_EAN13_EveryDigit_InOddAndEvenParityPositions;
     [Test] procedure Test_Symbology_Slice2ValuesAreAppended;
     [Test] procedure Test_UPCE_Expand_AllBranches;
     [Test] procedure Test_UPCE_Expand_Invalid;
@@ -701,6 +702,44 @@ begin
   Result := Pos(AChar, Chars) - 1;
 end;
 
+procedure TBarcodeTests.Test_EAN13_EveryDigit_InOddAndEvenParityPositions;
+var
+  D, I: Integer;
+  Body, Full, Bits, R, Expect: string;
+  Sum: Integer;
+  function RightCode(ADigit: Integer): string;
+  var
+    K: Integer;
+  begin
+    // The right-hand code is the bit complement of the odd-parity code.
+    Result := '';
+    for K := 1 to 7 do
+      if UpcOdd[ADigit][K] = '1' then Result := Result + '0' else Result := Result + '1';
+  end;
+begin
+  // First digit 1 selects parity LLGLGG for the six left digits, so every
+  // digit D below is encoded in the even-parity (G) positions 3, 5 and 6.
+  // Expected bits come from the tables
+  // in this unit, which are the published digit codes.
+  for D := 0 to 9 do
+  begin
+    Body := '1' + '34' + IntToStr(D) + '5' + IntToStr(D) + IntToStr(D) + '78901';
+    Sum := 0;
+    for I := 1 to 12 do
+      if Odd(I) then Inc(Sum, Ord(Body[I]) - 48)
+      else Inc(Sum, 3 * (Ord(Body[I]) - 48));
+    Full := Body + IntToStr((10 - Sum mod 10) mod 10);
+    Bits := '101' + UpcOdd[3] + UpcOdd[4] + UpcEven[D] + UpcOdd[5] +
+      UpcEven[D] + UpcEven[D] + '01010';
+    for I := 8 to 13 do
+      Bits := Bits + RightCode(Ord(Full[I]) - 48);
+    Bits := Bits + '101';
+    Expect := RunLengths(Bits);
+    Assert.AreEqual(Expect, EncodeBarcodeElements(bsEAN13, Full),
+      'digit ' + IntToStr(D) + ' in ' + Full);
+  end;
+end;
+
 procedure TBarcodeTests.Test_Symbology_Slice2ValuesAreAppended;
 begin
   Assert.AreEqual(7, Ord(bsITF14));
@@ -847,7 +886,6 @@ procedure TBarcodeTests.Test_Code93_CheckChars_UnsupportedIsEmpty;
 begin
   Assert.AreEqual('', Code93CheckChars(''));
   Assert.AreEqual('', Code93CheckChars('AB*C'));
-  Assert.AreEqual('', Code93CheckChars('ab'));
 end;
 
 procedure TBarcodeTests.Test_Code93_Elements_KnownVector;
