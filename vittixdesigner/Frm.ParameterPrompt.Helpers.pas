@@ -45,27 +45,88 @@ procedure RememberPromptRows(const ARows: TPromptRows; ARemembered: TStrings);
 
 implementation
 
+uses
+  Frm.ParameterDeclarations.Helpers;
+
+// TStrings.Values[Name] := '' would delete the entry; an empty value must stay
+// present so it still counts as "supplied" (and beats a declared default).
+procedure SetNameValue(AList: TStrings; const AName, AValue: string);
+var
+  Idx: Integer;
+begin
+  Idx := AList.IndexOfName(AName);
+  if Idx >= 0 then
+    AList[Idx] := AName + '=' + AValue
+  else
+    AList.Add(AName + '=' + AValue);
+end;
+
 function BuildPromptRows(AModel: TReportModel;
   ARemembered: TStrings): TPromptRows;
+var
+  I, N: Integer;
+  D: TReportParameterDecl;
 begin
   Result := nil;
+  if not Assigned(AModel) then Exit;
+  N := 0;
+  SetLength(Result, AModel.ParameterDeclarations.Count);
+  for I := 0 to AModel.ParameterDeclarations.Count - 1 do
+  begin
+    D := AModel.ParameterDeclarations[I];
+    if D.Name = '' then Continue;
+    Result[N].Name := D.Name;
+    if D.Caption <> '' then
+      Result[N].Caption := D.Caption
+    else
+      Result[N].Caption := D.Name;
+    Result[N].TypeName := ReportParameterTypeName(D.DataType);
+    if Assigned(ARemembered) and (ARemembered.IndexOfName(D.Name) >= 0) then
+      Result[N].Value := ARemembered.Values[D.Name]
+    else
+      Result[N].Value := D.DefaultValue;
+    Inc(N);
+  end;
+  SetLength(Result, N);
 end;
 
 function ValidatePromptRows(const ARows: TPromptRows;
   out AMessage: string; out ABadRow: Integer): Boolean;
+var
+  I: Integer;
+  T: TReportParameterType;
 begin
   AMessage := '';
   ABadRow := -1;
+  for I := 0 to High(ARows) do
+    if TryParseReportParameterType(ARows[I].TypeName, T) and
+       not DefaultMatchesType(T, ARows[I].Value) then
+    begin
+      ABadRow := I;
+      AMessage := Format('"%s" is not a valid %s value for %s.',
+        [ARows[I].Value, ARows[I].TypeName, ARows[I].Caption]);
+      Exit(False);
+    end;
   Result := True;
 end;
 
 procedure PromptRowsToParameters(const ARows: TPromptRows;
   AParameters: TStrings);
+var
+  I: Integer;
 begin
+  if not Assigned(AParameters) then Exit;
+  for I := 0 to High(ARows) do
+    SetNameValue(AParameters, ARows[I].Name, ARows[I].Value);
 end;
 
 procedure RememberPromptRows(const ARows: TPromptRows; ARemembered: TStrings);
+var
+  I: Integer;
 begin
+  if not Assigned(ARemembered) then Exit;
+  for I := 0 to High(ARows) do
+    SetNameValue(ARemembered, ARows[I].Name, ARows[I].Value);
 end;
 
 end.

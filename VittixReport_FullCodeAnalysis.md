@@ -800,6 +800,9 @@ and must keep `.vrt` backward compatibility.
 4. **Report parameters.** Typed parameters, defaults, lookup lists and a
    value-prompt dialog before preview, plus a designer editor (`Parameters:
    TStrings` and `PARAM()` already exist).
+   **Slices A, B and C DONE (post-1.0):** typed declarations with defaults (`.vrt`,
+   engine), the designer editor (Report > Parameters...), and the value prompt
+   before designer Preview. Lookup lists remain parked.
 5. **Preview usability.** Text search, thumbnails, continuous multi-page view,
    zoom-to-selection, copy-text (overlaps long-term item 3 above).
 

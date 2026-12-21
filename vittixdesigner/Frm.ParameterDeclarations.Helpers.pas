@@ -37,6 +37,10 @@ function IsValidParameterName(const AName: string): Boolean;
 function ValidateParameterRows(const ARows: TParameterRows;
   out AMessage: string): Boolean;
 
+{ True when AValue is empty or parses as AType (dates as yyyy-mm-dd). }
+function DefaultMatchesType(AType: TReportParameterType;
+  const AValue: string): Boolean;
+
 function ParameterRowsFromModel(AModel: TReportModel): TParameterRows;
 
 { Replaces the model's declarations with the rows. Rows must be valid. }

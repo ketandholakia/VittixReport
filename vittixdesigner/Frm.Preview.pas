@@ -145,7 +145,10 @@ type
     procedure RecolorMaskedIcon(ABitmap: Vcl.Graphics.TBitmap; AColor: TColor);
 
   public
-    procedure LoadReport(AReport: TReportModel; ADataSet: TDataSet = nil);
+    // AParameters (optional): Name=Value runtime parameters for the render;
+    // they win over the report's declared defaults.
+    procedure LoadReport(AReport: TReportModel; ADataSet: TDataSet = nil;
+      AParameters: TStrings = nil);
   end;
 
 implementation
@@ -635,7 +638,8 @@ begin
   Result := FCancelled;
 end;
 
-procedure TfrmPreview.LoadReport(AReport: TReportModel; ADataSet: TDataSet);
+procedure TfrmPreview.LoadReport(AReport: TReportModel; ADataSet: TDataSet;
+  AParameters: TStrings);
 var
   Rend: TReportRenderer;
   Engine: TReportEngine;
@@ -673,6 +677,8 @@ begin
       Rend.ExportDocument := FExportDocument;
       Engine := TReportEngine.Create(AReport, ADataSet, nil, ProgressIntf);
       try
+        if Assigned(AParameters) then
+          Engine.Parameters.Assign(AParameters);
         Engine.ExportDocument := FExportDocument;
         Engine.Prepare;
         if not ProgressIntf.IsCancelled then

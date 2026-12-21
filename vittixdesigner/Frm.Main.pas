@@ -643,6 +643,7 @@ uses
   Frm.ReportProperties,
   Frm.ParameterDeclarations,
   Frm.ParameterDeclarations.Helpers,
+  Frm.ParameterPrompt,
   Frm.Preview,
   Frm.About,
   Frm.Main.RuntimeDemoUI,
@@ -2355,6 +2356,7 @@ procedure TfrmMain.mnuPreviewClick(Sender: TObject);
 var
   Frm: TfrmPreview;
   DS: TDataSet;
+  PreviewParams: TStringList;
 begin
   try
     CommitReportMetadataChanges(True);
@@ -2367,12 +2369,22 @@ begin
       Exit;
     end;
 
-    Frm := TfrmPreview.Create(Application);
+    PreviewParams := TStringList.Create;
     try
-      Frm.LoadReport(FDesigner.Report, DS);
-      Frm.ShowModal;
+      // Reports that declare parameters ask for their values first; others
+      // preview exactly as before.
+      if FDesigner.Report.ParameterDeclarations.Count > 0 then
+        if not PromptForParameters(FDesigner.Report, PreviewParams) then
+          Exit;
+      Frm := TfrmPreview.Create(Application);
+      try
+        Frm.LoadReport(FDesigner.Report, DS, PreviewParams);
+        Frm.ShowModal;
+      finally
+        Frm.Free;
+      end;
     finally
-      Frm.Free;
+      PreviewParams.Free;
     end;
     if Assigned(FDesigner) then
       FDesigner.Repaint;
