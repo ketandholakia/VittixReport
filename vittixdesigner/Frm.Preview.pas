@@ -12,7 +12,7 @@ unit Frm.Preview;
                          Zoom        Zoom In / Zoom Out, - slider + , percent
                          Layout      Fit Width / Fit Page
                          Tools       Toggle Margins (margin-guide overlay)
-                         Actions     Print (accented) / Save as PDF
+                         Actions     Print (accented) / Save as... (PDF, HTML, Excel)
     * Status bar       segmented: Status / Page x of y / Zoom: n% / Close Preview
 
   The first page is fitted to the window as soon as the window is actually
@@ -155,7 +155,8 @@ implementation
 uses
   System.UITypes,
   Winapi.Windows,
-  Vittix.Report.Export.VectorPDF;
+  Vittix.Report.Export.VectorPDF,
+  Frm.Preview.ExportHelpers;
 
 
 type
@@ -941,9 +942,10 @@ begin
 
   Dlg := TSaveDialog.Create(nil);
   try
-    Dlg.Filter     := 'PDF Files (*.pdf)|*.pdf|All Files (*.*)|*.*';
-    Dlg.DefaultExt := 'pdf';
-    Dlg.Title      := 'Save Report as PDF';
+    Dlg.Filter      := PreviewExportFileFilter;
+    Dlg.FilterIndex := 1;   // PDF stays the default
+    Dlg.DefaultExt  := PreviewExportDefaultExt(pefPdf);
+    Dlg.Title       := 'Save Report As';
     Dlg.Options    := [ofOverwritePrompt, ofPathMustExist, ofEnableSizing];
     if (FLastExportDir <> '') and DirectoryExists(FLastExportDir) then
       Dlg.InitialDir := FLastExportDir;
@@ -954,14 +956,15 @@ begin
     Screen.Cursor := crHourGlass;
     try
       // Reuse the export document captured by LoadReport; do not rerun the
-      // engine just to save the PDF.
-      TReportVectorPDFExporter.ExportDocumentAtomic(
-        FExportDocument, Dlg.FileName);
+      // engine just to save the file.  The file extension picks the format
+      // (PDF, HTML or Excel); the selected filter is the fallback.
+      ExportPreviewDocument(FExportDocument, Dlg.FileName,
+        PreviewExportFormatFor(Dlg.FileName, Dlg.FilterIndex));
       FLastExportDir := ExtractFileDir(Dlg.FileName);
       SetStatusText('Saved ' + Dlg.FileName);
     except
       on E: Exception do
-        MessageDlg('PDF save error: ' + E.Message, mtError, [mbOK], 0);
+        MessageDlg('Save error: ' + E.Message, mtError, [mbOK], 0);
     end;
   finally
     Screen.Cursor := crDefault;

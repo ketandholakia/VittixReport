@@ -38,28 +38,58 @@ implementation
 
 uses
   System.SysUtils,
-  Vittix.Report.Export.VectorPDF;
+  Vittix.Report.Export.VectorPDF,
+  Vittix.Report.Export.HTML,
+  Vittix.Report.Export.XLSX;
 
 function PreviewExportFileFilter: string;
 begin
-  Result := 'PDF Files (*.pdf)|*.pdf|All Files (*.*)|*.*';
+  Result :=
+    'PDF Files (*.pdf)|*.pdf|' +
+    'HTML Files (*.html;*.htm)|*.html;*.htm|' +
+    'Excel Workbook (*.xlsx)|*.xlsx|' +
+    'All Files (*.*)|*.*';
 end;
 
 function PreviewExportDefaultExt(AFormat: TPreviewExportFormat): string;
 begin
-  Result := 'pdf';
+  case AFormat of
+    pefHtml: Result := 'html';
+    pefXlsx: Result := 'xlsx';
+  else
+    Result := 'pdf';
+  end;
 end;
 
 function PreviewExportFormatFor(const AFileName: string;
   AFilterIndex: Integer): TPreviewExportFormat;
+var
+  Ext: string;
 begin
-  Result := pefPdf;
+  Ext := LowerCase(ExtractFileExt(AFileName));
+  if Ext = '.pdf' then
+    Exit(pefPdf);
+  if (Ext = '.html') or (Ext = '.htm') then
+    Exit(pefHtml);
+  if Ext = '.xlsx' then
+    Exit(pefXlsx);
+  case AFilterIndex of
+    2: Result := pefHtml;
+    3: Result := pefXlsx;
+  else
+    Result := pefPdf;
+  end;
 end;
 
 procedure ExportPreviewDocument(ADocument: TReportExportDocument;
   const AFileName: string; AFormat: TPreviewExportFormat);
 begin
-  TReportVectorPDFExporter.ExportDocumentAtomic(ADocument, AFileName);
+  case AFormat of
+    pefHtml: TReportHTMLExporter.ExportDocument(ADocument, AFileName);
+    pefXlsx: TReportXLSXExporter.ExportToFile(ADocument.Pages, AFileName);
+  else
+    TReportVectorPDFExporter.ExportDocumentAtomic(ADocument, AFileName);
+  end;
 end;
 
 end.

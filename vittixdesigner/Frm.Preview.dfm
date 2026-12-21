@@ -371,8 +371,8 @@ object frmPreview: TfrmPreview
       Top = 5
       Width = 60
       Height = 54
-      Hint = 'Export the report to PDF'
-      Caption = 'Save as PDF'
+      Hint = 'Save the report as PDF, HTML or Excel'
+      Caption = 'Save as...'
       Flat = True
       Layout = blGlyphTop
       Margin = 2

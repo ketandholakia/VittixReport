@@ -475,11 +475,14 @@ begin
   Path := TPath.Combine(GetCurrentDir, 'vittixdesigner\Frm.Preview.pas');
   Assert.IsTrue(FileExists(Path), 'Preview unit not found: ' + Path);
   Src := TFile.ReadAllText(Path);
+  { The save call itself lives in the preview's export helper unit. }
+  Src := Src + TFile.ReadAllText(
+    TPath.Combine(GetCurrentDir, 'vittixdesigner\Frm.Preview.ExportHelpers.pas'));
 
   Assert.IsTrue(Pos('TReportVectorPDFExporter', Src) > 0,
-    'Frm.Preview.pas must export through the Vector PDF writer');
+    'The preview must export PDF through the Vector PDF writer');
   Assert.IsFalse(Pos('TReportPDFExporter', Src) > 0,
-    'Frm.Preview.pas must not reference the printer exporter (its default export must be Vector PDF)');
+    'The preview must not reference the printer exporter (its default export must be Vector PDF)');
 end;
 
 procedure TReportComponentTests.Test_Renderer_ExportDocument_CapturesVectorCommands;
@@ -547,6 +550,9 @@ begin
     'Designer main window must not use the legacy MAPI exporter');
 
   Src := TFile.ReadAllText(TPath.Combine(GetCurrentDir, 'vittixdesigner\Frm.Preview.pas'));
+  { The save call itself lives in the preview's export helper unit. }
+  Src := Src + TFile.ReadAllText(
+    TPath.Combine(GetCurrentDir, 'vittixdesigner\Frm.Preview.ExportHelpers.pas'));
   Assert.IsFalse(Pos('SendEmailWithReport', Src) > 0,
     'Designer preview must not use the legacy MAPI exporter');
   Assert.IsTrue(Pos('ExportDocumentAtomic', Src) > 0,
