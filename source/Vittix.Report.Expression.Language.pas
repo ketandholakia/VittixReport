@@ -153,7 +153,17 @@ type
       diagnostic codes). }
     fnYear,
     fnMonth,
-    fnDay
+    fnDay,
+    { Section 12 item 7, slice 1: string and number scalars. Appended. }
+    fnReplace,
+    fnLeft,
+    fnRight,
+    fnPadLeft,
+    fnPadRight,
+    fnSplitPart,
+    fnFloor,
+    fnCeil,
+    fnMod
   );
 
   TExpressionFunctionArity = record
