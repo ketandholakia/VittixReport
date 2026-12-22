@@ -837,8 +837,9 @@ and must keep `.vrt` backward compatibility.
    (`StyleName` on an object, `RuleStyle` on a rule). Parked: designer editors
    for rules and styles DONE (Report > Styles..., and the Style Rules row in the
    property panel). Renaming a style in that dialog now also updates every
-   object and rule that used it (DONE 2026-12-22). Parked: bold / italic / size in rules
-   (they change text measurement), non-text objects, multi-object rule editing.
+   object and rule that used it (DONE 2026-12-22). Bold / italic in named styles
+   and rules (on / off / unchanged) DONE 2026-12-22. Parked: font size,
+   underline and strikeout in rules, non-text objects, multi-object rule editing.
 9. **Designer data access.** Connection dialog is SQLite-only; query builder
    for other `TDataSet` providers, group-sorting controls, filter UI.
 

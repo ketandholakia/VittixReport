@@ -168,6 +168,10 @@ type
     FBorderColorOnTrue:    TColor;
     function GetFont: TFont;
     procedure SetFont(const Value: TFont);
+    { The font style after the named style and matching rules; FFont.Style
+      when none of them sets bold or italic. Measuring, drawing and export
+      must all use it, or bolded text is cut off. }
+    function ResolveFontStyle(const Context: TExpressionContext): TFontStyles;
   protected
     procedure ResolveConditionalStyle(
       const Context: TExpressionContext;
@@ -538,7 +542,7 @@ begin
   TextCmd.Text := ResolveDisplayText(Context);
   TextCmd.FontName := Font.Name;
   TextCmd.FontSize := Font.Size;
-  TextCmd.FontStyle := Font.Style;
+  TextCmd.FontStyle := ResolveFontStyle(Context);
   TextCmd.FontColor := DrawFontColor;
   TextCmd.HAlign := HAlign;
   TextCmd.VAlign := VAlign;
@@ -1206,6 +1210,47 @@ begin
     end;
 end;
 
+function TReportTextObject.ResolveFontStyle(
+  const Context: TExpressionContext): TFontStyles;
+var
+  I: Integer;
+  Style: TReportStyleDef;
+
+  procedure Apply(var AStyle: TFontStyles; AFlag: TReportStyleFlag;
+    AItem: TFontStyle);
+  begin
+    case AFlag of
+      rsfOn:  Include(AStyle, AItem);
+      rsfOff: Exclude(AStyle, AItem);
+    end;
+  end;
+
+begin
+  Result := FFont.Style;
+  if FindReportStyle(Context.Styles, FStyleName, Style) then
+  begin
+    Apply(Result, Style.Bold, fsBold);
+    Apply(Result, Style.Italic, fsItalic);
+  end;
+
+  for I := 0 to High(FStyleRules) do
+  begin
+    // An unknown or empty name gives Default(...): both flags unchanged.
+    FindReportStyle(Context.Styles, FStyleRules[I].StyleName, Style);
+    // Colour-only rules are not evaluated a second time here.
+    if (Style.Bold = rsfUnchanged) and (Style.Italic = rsfUnchanged) and
+       (FStyleRules[I].Bold = rsfUnchanged) and
+       (FStyleRules[I].Italic = rsfUnchanged) then
+      Continue;
+    if not EvaluateConditionExpression(FStyleRules[I].Condition, Context) then
+      Continue;
+    Apply(Result, Style.Bold, fsBold);
+    Apply(Result, Style.Italic, fsItalic);
+    Apply(Result, FStyleRules[I].Bold, fsBold);
+    Apply(Result, FStyleRules[I].Italic, fsItalic);
+  end;
+end;
+
 function TReportTextObject.ResolveHyperlink(
   const Context: TExpressionContext): string;
 var
@@ -1470,6 +1515,7 @@ begin
 
   C.Font.Assign(FFont);
   NormalizeFontToReferenceDPI(C.Font);
+  C.Font.Style := ResolveFontStyle(Context);
   C.Font.Color := DrawFontColor;
   C.Brush.Style := bsClear;
 
@@ -1559,6 +1605,7 @@ begin
 
   C.Font.Assign(FFont);
   NormalizeFontToReferenceDPI(C.Font);
+  C.Font.Style := ResolveFontStyle(Context);
   TxtH := DrawText(C.Handle, PChar(S), Length(S), R, Fmt or DT_CALCRECT);
   if TxtH > 0 then
     Result := FBounds.Top + TxtH + FPaddingTop + FPaddingBottom;
@@ -2439,7 +2486,14 @@ begin
     Exit;
   end;
 
-  BuildMemoLines(C, FFont, DrawFontColor, S, MaxWidth, FWordWrap, FAllowHTML, Lines, TotalH);
+  var BaseFont := TFont.Create;
+  try
+    BaseFont.Assign(FFont);
+    BaseFont.Style := ResolveFontStyle(Context);
+    BuildMemoLines(C, BaseFont, DrawFontColor, S, MaxWidth, FWordWrap, FAllowHTML, Lines, TotalH);
+  finally
+    BaseFont.Free;
+  end;
 
   Y := TR.Top;
   if not FWordWrap then
@@ -2522,7 +2576,14 @@ begin
     Exit;
   end;
 
-  BuildMemoLines(C, FFont, FFont.Color, S, MaxWidth, FWordWrap, FAllowHTML, Lines, TotalH);
+  var BaseFont := TFont.Create;
+  try
+    BaseFont.Assign(FFont);
+    BaseFont.Style := ResolveFontStyle(Context);
+    BuildMemoLines(C, BaseFont, FFont.Color, S, MaxWidth, FWordWrap, FAllowHTML, Lines, TotalH);
+  finally
+    BaseFont.Free;
+  end;
 
   if TotalH > 0 then
   begin

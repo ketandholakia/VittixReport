@@ -53,6 +53,9 @@ function StyleFlagToText(AFlag: TReportStyleFlag): string;
 function TryStyleTextToFlag(const AText: string;
   out AFlag: TReportStyleFlag): Boolean;
 
+{ The next value of a Bold / Italic cell: '' -> 'On' -> 'Off' -> ''. }
+function NextStyleFlagText(const AText: string): string;
+
 { Validates the rows as a whole; AMessage names the first problem (1-based row
   number included). Completely blank rows are not rows and must be dropped by
   the caller. }
@@ -113,14 +116,38 @@ end;
 
 function StyleFlagToText(AFlag: TReportStyleFlag): string;
 begin
-  Result := '';
+  case AFlag of
+    rsfOn:  Result := 'On';
+    rsfOff: Result := 'Off';
+  else
+    Result := '';
+  end;
 end;
 
 function TryStyleTextToFlag(const AText: string;
   out AFlag: TReportStyleFlag): Boolean;
+var
+  T: string;
 begin
   AFlag := rsfUnchanged;
-  Result := True;
+  T := Trim(AText);
+  if SameText(T, 'On') then
+    AFlag := rsfOn
+  else if SameText(T, 'Off') then
+    AFlag := rsfOff;
+  Result := (T = '') or (AFlag <> rsfUnchanged);
+end;
+
+function NextStyleFlagText(const AText: string): string;
+var
+  F: TReportStyleFlag;
+begin
+  TryStyleTextToFlag(AText, F);
+  if F = High(TReportStyleFlag) then
+    F := Low(TReportStyleFlag)
+  else
+    F := Succ(F);
+  Result := StyleFlagToText(F);
 end;
 
 function ValidateStyleRows(const ARows: TStyleRows;
@@ -128,6 +155,7 @@ function ValidateStyleRows(const ARows: TStyleRows;
 var
   I, J: Integer;
   C: TColor;
+  F: TReportStyleFlag;
 begin
   AMessage := '';
   for I := 0 to High(ARows) do
@@ -162,6 +190,18 @@ begin
         [I + 1, ARows[I].BorderColor]);
       Exit(False);
     end;
+    if not TryStyleTextToFlag(ARows[I].Bold, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Bold value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Bold]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Italic, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Italic value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Italic]);
+      Exit(False);
+    end;
   end;
   Result := True;
 end;
@@ -181,6 +221,8 @@ begin
     Result[I].FontColor := ColorToStyleText(AModel.Styles[I].FontColor);
     Result[I].Background := ColorToStyleText(AModel.Styles[I].Background);
     Result[I].BorderColor := ColorToStyleText(AModel.Styles[I].BorderColor);
+    Result[I].Bold := StyleFlagToText(AModel.Styles[I].Bold);
+    Result[I].Italic := StyleFlagToText(AModel.Styles[I].Italic);
   end;
 end;
 
@@ -243,6 +285,9 @@ begin
     if TryStyleTextToColor(ARows[I].FontColor, C) then S[I].FontColor := C else S[I].FontColor := clNone;
     if TryStyleTextToColor(ARows[I].Background, C) then S[I].Background := C else S[I].Background := clNone;
     if TryStyleTextToColor(ARows[I].BorderColor, C) then S[I].BorderColor := C else S[I].BorderColor := clNone;
+    // Invalid text leaves the flag unchanged; validation refuses it first.
+    TryStyleTextToFlag(ARows[I].Bold, S[I].Bold);
+    TryStyleTextToFlag(ARows[I].Italic, S[I].Italic);
   end;
   AModel.Styles := S;
 end;

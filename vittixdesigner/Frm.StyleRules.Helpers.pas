@@ -74,6 +74,8 @@ begin
     Result[I].FontColor := ColorToStyleText(ARules[I].FontColor);
     Result[I].Background := ColorToStyleText(ARules[I].Background);
     Result[I].BorderColor := ColorToStyleText(ARules[I].BorderColor);
+    Result[I].Bold := StyleFlagToText(ARules[I].Bold);
+    Result[I].Italic := StyleFlagToText(ARules[I].Italic);
   end;
 end;
 
@@ -99,6 +101,8 @@ begin
     Result[I].FontColor := ColourOf(ARows[I].FontColor);
     Result[I].Background := ColourOf(ARows[I].Background);
     Result[I].BorderColor := ColourOf(ARows[I].BorderColor);
+    TryStyleTextToFlag(ARows[I].Bold, Result[I].Bold);
+    TryStyleTextToFlag(ARows[I].Italic, Result[I].Italic);
   end;
 end;
 
@@ -107,6 +111,7 @@ function ValidateRuleRows(const ARows: TRuleRows;
 var
   I, J: Integer;
   C: TColor;
+  F: TReportStyleFlag;
   Found: Boolean;
 begin
   AMessage := '';
@@ -128,6 +133,18 @@ begin
     begin
       AMessage := Format('Row %d: "%s" is not a valid border colour (use #RRGGBB or leave empty).',
         [I + 1, ARows[I].BorderColor]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Bold, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Bold value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Bold]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Italic, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Italic value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Italic]);
       Exit(False);
     end;
     if Trim(ARows[I].StyleName) <> '' then

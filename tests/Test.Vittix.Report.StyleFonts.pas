@@ -52,6 +52,7 @@ type
     [Test] procedure Test_Json_UnchangedWritesNoKeys;
     [Test] procedure Test_StyleRows_RoundTripAndRejectBadText;
     [Test] procedure Test_RuleRows_RoundTripAndRejectBadText;
+    [Test] procedure Test_FlagCell_CyclesThroughTheThreeValues;
   end;
 
 implementation
@@ -433,6 +434,13 @@ begin
   Rows[0].Bold := 'maybe';
   Assert.IsFalse(ValidateRuleRows(Rows, [], Msg));
   Assert.IsTrue(Msg.Contains('maybe'), Msg);
+end;
+
+procedure TStyleFontTests.Test_FlagCell_CyclesThroughTheThreeValues;
+begin
+  Assert.AreEqual('On', NextStyleFlagText(''));
+  Assert.AreEqual('Off', NextStyleFlagText('on'));
+  Assert.AreEqual('', NextStyleFlagText('Off'));
 end;
 
 initialization
