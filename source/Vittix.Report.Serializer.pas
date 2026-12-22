@@ -435,6 +435,11 @@ begin
   JSON.AddPair('FontColor',      TJSONNumber.Create(T.Font.Color));
   JSON.AddPair('FontBold',       TJSONBool.Create(fsBold   in T.Font.Style));
   JSON.AddPair('FontItalic',     TJSONBool.Create(fsItalic in T.Font.Style));
+  // Optional: written only when on, so existing files serialise as before.
+  if fsUnderline in T.Font.Style then
+    JSON.AddPair('FontUnderline', TJSONBool.Create(True));
+  if fsStrikeOut in T.Font.Style then
+    JSON.AddPair('FontStrikeOut', TJSONBool.Create(True));
   JSON.AddPair('HAlign',         TJSONNumber.Create(Ord(T.HAlign)));
   JSON.AddPair('VAlign',         TJSONNumber.Create(Ord(T.VAlign)));
   JSON.AddPair('Background',     TJSONNumber.Create(T.Background));
@@ -502,6 +507,8 @@ begin
   Style := [];
   if JSON.GetValue<Boolean>('FontBold',   False) then Include(Style, fsBold);
   if JSON.GetValue<Boolean>('FontItalic', False) then Include(Style, fsItalic);
+  if JSON.GetValue<Boolean>('FontUnderline', False) then Include(Style, fsUnderline);
+  if JSON.GetValue<Boolean>('FontStrikeOut', False) then Include(Style, fsStrikeOut);
   T.Font.Style     := Style;
   T.HAlign         := TAlignment(Trunc(JSON.GetValue<Double>('HAlign',  0)));
   T.VAlign         := TVerticalAlignment(Trunc(JSON.GetValue<Double>('VAlign', 2)));

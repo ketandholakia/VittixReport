@@ -420,6 +420,8 @@ var
   ColumnPositions: TList<Integer>;
   FillOrder, BorderOrder: TList<Integer>;  // deterministic creation order
   XfOrder: TList<string>;
+  DecoratedFonts: TArray<string>; // underlined / struck-out fonts, ids 3..
+  DecoratedFont, DecoratedXml: string;
 begin
   AllCells := TList<TXLSXCell>.Create;
   ColWidths := TDictionary<Integer, Integer>.Create;
@@ -607,6 +609,29 @@ begin
       else
         FontId := 0;
 
+      // Underlined and struck-out cells need a font of their own.
+      if Cell.FontStyle * [fsUnderline, fsStrikeOut] <> [] then
+      begin
+        DecoratedFont := '<font>';
+        if fsBold in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<b/>';
+        if fsItalic in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<i/>';
+        if fsStrikeOut in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<strike/>';
+        if fsUnderline in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<u/>';
+        DecoratedFont := DecoratedFont +
+          '<sz val="11"/><name val="Calibri"/></font>';
+        FontId := 0;
+        while (FontId < Length(DecoratedFonts)) and
+              (DecoratedFonts[FontId] <> DecoratedFont) do
+          Inc(FontId);
+        if FontId = Length(DecoratedFonts) then
+          DecoratedFonts := DecoratedFonts + [DecoratedFont];
+        Inc(FontId, 3);
+      end;
+
       if Cell.FillColor = clNone then
         FillId := 0
       else if not FillIds.TryGetValue(Cell.FillColor, FillId) then
@@ -673,12 +698,17 @@ begin
         [Parts[0], Parts[1], Parts[2]]);
     end;
 
+    DecoratedXml := '';
+    for DecoratedFont in DecoratedFonts do
+      DecoratedXml := DecoratedXml + DecoratedFont;
+
     Styles := TStringStream.Create('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<fonts count="3">' +
+      '<fonts count="' + IntToStr(3 + Length(DecoratedFonts)) + '">' +
       '<font><sz val="11"/><name val="Calibri"/></font>' +                          // style 0: default
       '<font><b/><sz val="11"/><name val="Calibri"/></font>' +                      // style 1: bold
       '<font><b/><i/><sz val="11"/><name val="Calibri"/></font>' +                  // style 2: bold+italic
+      DecoratedXml +
       '</fonts>' +
       '<fills count="' + IntToStr(2 + FillOrder.Count) + '">' +
       '<fill><patternFill patternType="none"/></fill>' +
@@ -797,6 +827,8 @@ begin
               SheetXml := SheetXml + '<b/>';
             if fsItalic in Run.FontStyle then
               SheetXml := SheetXml + '<i/>';
+            if fsStrikeOut in Run.FontStyle then
+              SheetXml := SheetXml + '<strike/>';
             if fsUnderline in Run.FontStyle then
               SheetXml := SheetXml + '<u/>';
 

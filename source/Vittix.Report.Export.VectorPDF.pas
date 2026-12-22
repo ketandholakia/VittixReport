@@ -1168,6 +1168,33 @@ var
       Result := AText.Bounds.Left;
   end;
 
+  // The underline and strikeout strokes of one drawn line of text.
+  function PdfDecorations(APage: TReportExportPage; AX, ABaselineY,
+    AWidth: Double; ASize: Integer; AStyle: TFontStyles; AColor: TColor): AnsiString;
+
+    function Stroke(AOffset: Double): AnsiString;
+    var
+      Y: Double;
+    begin
+      Y := PdfY(APage, Integer(Round(ABaselineY + AOffset)));
+      Result :=
+        'q' + #10 +
+        PdfColor(AColor) + ' RG' + #10 +
+        '1 w' + #10 +
+        PdfNumber(AX) + ' ' + PdfNumber(Y) + ' m' + #10 +
+        PdfNumber(AX + AWidth) + ' ' + PdfNumber(Y) + ' l' + #10 +
+        'S' + #10 +
+        'Q' + #10;
+    end;
+
+  begin
+    Result := '';
+    if fsUnderline in AStyle then
+      Result := Stroke(ASize * 0.1);
+    if fsStrikeOut in AStyle then
+      Result := Result + Stroke(-ASize * 0.3);
+  end;
+
   function PdfFontName(AText: TReportExportTextCommand): AnsiString;
   begin
     if (fsBold in AText.FontStyle) and (fsItalic in AText.FontStyle) then
@@ -1778,7 +1805,6 @@ var
     RichGlyphX: Double;
     RichGlyphHex: AnsiString;
     RichTempCmd: TReportExportTextCommand;
-    RichUnderlineY: Integer;
   begin
     Result := '';
     for Command in APage.Commands do
@@ -1997,20 +2023,11 @@ var
                     RichTempCmd.Free;
                   end;
 
-                  if fsUnderline in RichWrappedLines[RichLineIndex][RichSegIndex].FontStyle then
-                  begin
-                    RichUnderlineY := Integer(Round(LineY + RichWrappedLines[RichLineIndex][RichSegIndex].FontSize * 0.1));
-                    Result := Result +
-                      'q' + #10 +
-                      PdfColor(RichWrappedLines[RichLineIndex][RichSegIndex].FontColor) + ' RG' + #10 +
-                      '1 w' + #10 +
-                      PdfNumber(RichCursorX - RichSegmentWidth) + ' ' +
-                      PdfNumber(PdfY(APage, RichUnderlineY)) + ' m' + #10 +
-                      PdfNumber(RichCursorX) + ' ' +
-                      PdfNumber(PdfY(APage, RichUnderlineY)) + ' l' + #10 +
-                      'S' + #10 +
-                      'Q' + #10;
-                  end;
+                  Result := Result + PdfDecorations(APage,
+                    RichCursorX - RichSegmentWidth, LineY, RichSegmentWidth,
+                    RichWrappedLines[RichLineIndex][RichSegIndex].FontSize,
+                    RichWrappedLines[RichLineIndex][RichSegIndex].FontStyle,
+                    RichWrappedLines[RichLineIndex][RichSegIndex].FontColor);
                 end;
               end;
             end
@@ -2093,7 +2110,9 @@ var
                     'ET' + #10;
                   Inc(CursorXPx, Glyph.AdvancePx);
                 end;
-                Result := Result + 'Q' + #10;
+                Result := Result + 'Q' + #10 +
+                  PdfDecorations(APage, LineX, LineY, ShapedLineWidthPx,
+                    TextCmd.FontSize, TextCmd.FontStyle, TextCmd.FontColor);
               end
               else if SupportsPdfAnsiText(Lines[LineIndex]) then
               begin
@@ -2110,6 +2129,12 @@ var
                   '(' + PdfText(Lines[LineIndex]) + ') Tj' + #10 +
                   'ET' + #10 +
                   'Q' + #10;
+                // The rasterized fallback below needs none: GDI draws them.
+                SetMeasureFont(TextCmd);
+                Result := Result + PdfDecorations(APage,
+                  PdfTextX(TextCmd, Lines[LineIndex]), LineY,
+                  MeasureBmp.Canvas.TextWidth(Lines[LineIndex]),
+                  TextCmd.FontSize, TextCmd.FontStyle, TextCmd.FontColor);
               end
               else
               begin

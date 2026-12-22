@@ -176,6 +176,17 @@ begin
       Result := Result + C;
 end;
 
+function CssTextDecoration(AStyle: TFontStyles): string;
+begin
+  Result := '';
+  if fsUnderline in AStyle then
+    Result := 'underline';
+  if fsStrikeOut in AStyle then
+    Result := Trim(Result + ' line-through');
+  if Result = '' then
+    Result := 'none';
+end;
+
 function EscapeHTMLText(const S: string): string;
 begin
   Result := TNetEncoding.HTML.Encode(S);
@@ -291,8 +302,7 @@ begin
                 FontWeightStr := 'normal';
                 if fsBold in TextCmd.FontStyle then FontWeightStr := 'bold';
 
-                FontDecorationStr := 'none';
-                if fsUnderline in TextCmd.FontStyle then FontDecorationStr := 'underline';
+                FontDecorationStr := CssTextDecoration(TextCmd.FontStyle);
 
                 Writer.Write(Format('<div class="vrt-text%s" style="left:%dpx; top:%dpx; width:%dpx; height:%dpx;%s ',
                   [IfThen(TextCmd.WordWrap, ' wrap', ''), TextCmd.Bounds.Left, TextCmd.Bounds.Top, TextCmd.Bounds.Width, TextCmd.Bounds.Height, FlexRowStr]));
@@ -329,9 +339,8 @@ begin
                     if fsBold in RunFontStyle then FSW := 'bold';
                     SpanStyle := SpanStyle + 'font-weight:' + FSW + '; ';
 
-                    var FSD := 'none';
-                    if fsUnderline in RunFontStyle then FSD := 'underline';
-                    SpanStyle := SpanStyle + 'text-decoration:' + FSD + '; ';
+                    SpanStyle := SpanStyle + 'text-decoration:' +
+                      CssTextDecoration(RunFontStyle) + '; ';
 
                     Writer.Write('<span style="' + SpanStyle + '">');
                     Writer.Write(EscapeHTMLText(Run.Text));
