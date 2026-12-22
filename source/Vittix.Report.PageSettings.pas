@@ -64,6 +64,7 @@ type
     function GetPageHeight: Integer;
     function GetContentWidth: Integer;
     function GetContentHeight: Integer;
+    function GetColumnWidth: Integer;
   public
     constructor Create;
 
@@ -74,6 +75,7 @@ type
     property PageHeight:    Integer read GetPageHeight;
     property ContentWidth:  Integer read GetContentWidth;   // page - left - right margin
     property ContentHeight: Integer read GetContentHeight;  // page - top - bottom margin
+    property ColumnWidth:   Integer read GetColumnWidth;    // content width of one column
 
   published
     property PaperSize: TReportPaperSize
@@ -141,6 +143,11 @@ begin
   FCustomHeight := 1122;
   FColumnCount  := 1;
   FColumnGap    := 16;
+end;
+
+function TReportPageSettings.GetColumnWidth: Integer;
+begin
+  Result := 0;
 end;
 
 procedure TReportPageSettings.SetColumnCount(const V: Integer);
