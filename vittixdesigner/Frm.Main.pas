@@ -1,4 +1,4 @@
-unit Frm.Main;
+﻿unit Frm.Main;
 
 (*
   Frm.Main — Vittix Report Designer  —  Main Application Form

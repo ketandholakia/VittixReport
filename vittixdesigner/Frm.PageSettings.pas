@@ -1,4 +1,4 @@
-unit Frm.PageSettings;
+﻿unit Frm.PageSettings;
 
 (*
   Frm.PageSettings — Page Setup Dialog
