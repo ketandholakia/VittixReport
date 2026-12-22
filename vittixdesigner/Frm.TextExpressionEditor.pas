@@ -246,6 +246,7 @@ begin
   FFunctionList.Items.Add('STDDEV([FieldName])');
   FFunctionList.Items.Add('VARIANCEP([FieldName])');
   FFunctionList.Items.Add('STDDEVP([FieldName])');
+  FFunctionList.Items.Add('COUNTDISTINCT([FieldName])');
 end;
 
 procedure TfrmTextExpressionEditor.UpdateGuidance;

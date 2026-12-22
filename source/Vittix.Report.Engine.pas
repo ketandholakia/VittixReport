@@ -577,9 +577,10 @@ const
   MAX_NESTED_STREAM_DEPTH = 16;
 
   { Aggregate call prefixes that force bookmark-based evaluation. }
-  CAggregateCallTokens: array[0..9] of string =
+  CAggregateCallTokens: array[0..10] of string =
     ('SUM(', 'COUNT(', 'AVG(', 'MIN(', 'MAX(',
-     'MEDIAN(', 'VARIANCE(', 'STDDEV(', 'VARIANCEP(', 'STDDEVP(');
+     'MEDIAN(', 'VARIANCE(', 'STDDEV(', 'VARIANCEP(', 'STDDEVP(',
+     'COUNTDISTINCT(');
 
 { True when one object needs bookmark-based evaluation (cross-tab/chart
   iterate their dataset through bookmarks; text objects with an aggregate

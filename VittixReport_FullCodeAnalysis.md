@@ -824,8 +824,9 @@ and must keep `.vrt` backward compatibility.
    2026-12-21: REPLACE, LEFT, RIGHT, PADLEFT, PADRIGHT, SPLITPART, FLOOR, CEIL,
    MOD, DATEADD, DATEDIFF, FORMATDATE, modern mode only.)* Still parked in the
    closed `TExpressionFunction` enum (`Expression.Language.pas`):
-   DISTINCT/conditional aggregates (MEDIAN, VARIANCE, STDDEV, VARIANCEP and
-   STDDEVP: DONE 2026-12-22, modern mode),
+   DISTINCT/conditional aggregates and median/stddev/variance (DONE
+   2026-12-22, modern mode: MEDIAN, VARIANCE, STDDEV, VARIANCEP, STDDEVP,
+   COUNTDISTINCT; conditional sums use AGG(IF(cond, x, NULL))),
    running/page/group-scoped totals, cross-dataset lookup, user-defined
    functions (UDS aggregates = BUG-005 above).
 8. **Conditional formatting.** DONE (colours): ordered `StyleRules` on text

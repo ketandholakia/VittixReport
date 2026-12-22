@@ -173,7 +173,9 @@ type
     fnVariance,
     fnStdDev,
     fnVarianceP,
-    fnStdDevP
+    fnStdDevP,
+    { Slice 4. Appended. }
+    fnCountDistinct
   );
 
   TExpressionFunctionArity = record

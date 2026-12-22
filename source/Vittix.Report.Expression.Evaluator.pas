@@ -181,7 +181,7 @@ end;
 class function TModernExpressionParser.IsAggregateFunc(const AFunc: TExpressionFunction): Boolean;
 begin
   Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax,
-    fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP];
+    fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP, fnCountDistinct];
 end;
 
 class function TModernExpressionParser.LookupFunction(const AName: string; out AFunc: TExpressionFunction): Boolean;
@@ -214,6 +214,7 @@ begin
   else if Upper = 'STDDEV' then AFunc := fnStdDev
   else if Upper = 'VARIANCEP' then AFunc := fnVarianceP
   else if Upper = 'STDDEVP' then AFunc := fnStdDevP
+  else if Upper = 'COUNTDISTINCT' then AFunc := fnCountDistinct
   else if Upper = 'YEAR' then AFunc := fnYear
   else if Upper = 'MONTH' then AFunc := fnMonth
   else if Upper = 'DAY' then AFunc := fnDay
@@ -1169,6 +1170,33 @@ var
   // deviations (stable for large, close values); MEDIAN keeps the values.
   Mean, M2, Delta: Double;
   Values: TArray<Double>;
+  // COUNTDISTINCT: one key per different value, tagged by value kind.
+  Seen: TDictionary<string, Byte>;
+
+  function DistinctKey(const AValue: TExpressionValue): string;
+  var
+    D: Double;
+  begin
+    case AValue.Kind of
+      vkBoolean:
+        Result := 'B' + BoolToStr(AValue.AsBoolean);
+      vkNumber, vkDateTime:
+        begin
+          if AValue.Kind = vkNumber then
+            D := AValue.AsNumber
+          else
+            D := AValue.AsDateTime;
+          if D = 0 then
+            D := 0; // -0.0 and 0.0 are one value
+          Result := IfThen(AValue.Kind = vkNumber, 'N', 'D') +
+            IntToHex(PInt64(@D)^, 16); // exact value, not its display text
+        end;
+    else
+      // Case-insensitive, like the = operator (CompareText).
+      Result := 'S' + System.SysUtils.UpperCase(AValue.AsString);
+    end;
+  end;
+
 begin
   Result := TExpressionValue.MakeNull;
   Func := ANode.Func;
@@ -1209,7 +1237,11 @@ begin
   Mean := 0.0;
   M2 := 0.0;
   Values := nil;
+  Seen := nil;
 
+  if Func = fnCountDistinct then
+    Seen := TDictionary<string, Byte>.Create;
+  try
   SaveBM := FContext.DataSet.GetBookmark;
   FContext.DataSet.DisableControls;
   try
@@ -1241,6 +1273,8 @@ begin
         Inc(NonNull);
         if Func = fnCount then
           Inc(Count)
+        else if Func = fnCountDistinct then
+          Seen.AddOrSetValue(DistinctKey(V), 0)
         else if ToNumber(V, N) then
         begin
           if Func = fnSum then Sum := Sum + N
@@ -1330,6 +1364,11 @@ begin
     fnStdDevP:
       if Count = 0 then Result := TExpressionValue.MakeNull
       else Result := TExpressionValue.MakeNumber(Sqrt(M2 / Count));
+    fnCountDistinct:
+      Result := TExpressionValue.MakeNumber(Seen.Count);
+  end;
+  finally
+    Seen.Free;
   end;
 
   if Assigned(FContext.Hooks) then
