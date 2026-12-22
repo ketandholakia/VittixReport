@@ -1,9 +1,9 @@
 unit Test.Vittix.Report.GroupPageBreaks;
 
 {
-  A group header with StartNewPage starts each group on a new page without
-  leaving blank pages: a page holding only its page header and column header
-  counts as new. A report title still keeps its own page.
+  A group header or master data band with StartNewPage starts each group or
+  row on a new page without leaving blank pages: a page holding only its page
+  header and column header counts as new. A report title keeps its own page.
 }
 
 interface
@@ -28,12 +28,16 @@ type
     function Add(AModel: TReportModel; AType: TReportBandType;
       const AExpr: string): TReportBand;
     { One entry per page: the texts printed on it, joined. }
-    function Run(ATitle, APageHeader, AColumnHeader: Boolean): string;
+    function Run(ATitle, APageHeader, AColumnHeader: Boolean;
+      AMasterBreaks: Boolean = False): string;
   public
     [Test] procedure Test_PageHeader_NoBlankPages;
     [Test] procedure Test_PageAndColumnHeader_NoBlankPages;
     [Test] procedure Test_NoHeaders_NoBlankFirstPage;
     [Test] procedure Test_Title_KeepsItsOwnPage;
+    [Test] procedure Test_Master_PageHeader_NoEmptyFirstPage;
+    [Test] procedure Test_Master_ColumnHeader_NoEmptyFirstPage;
+    [Test] procedure Test_Master_Title_KeepsItsOwnPage;
   end;
 
 implementation
@@ -54,7 +58,7 @@ begin
 end;
 
 function TGroupPageBreakTests.Run(ATitle, APageHeader,
-  AColumnHeader: Boolean): string;
+  AColumnHeader, AMasterBreaks: Boolean): string;
 var
   DS: TClientDataSet;
   Model: TReportModel;
@@ -84,10 +88,15 @@ begin
       Add(Model, btPageHeader, '''H''');
     if AColumnHeader then
       Add(Model, btColumnHeader, '''C''');
-    B := Add(Model, btGroupHeader, '[G]');
-    B.GroupField := 'G';
-    B.StartNewPage := True;
-    Add(Model, btMasterData, '''r''');
+    if AMasterBreaks then
+      Add(Model, btMasterData, '''r''').StartNewPage := True
+    else
+    begin
+      B := Add(Model, btGroupHeader, '[G]');
+      B.GroupField := 'G';
+      B.StartNewPage := True;
+      Add(Model, btMasterData, '''r''');
+    end;
 
     Engine := TReportEngine.Create(Model, DS);
     try
@@ -131,6 +140,21 @@ end;
 procedure TGroupPageBreakTests.Test_Title_KeepsItsOwnPage;
 begin
   Assert.AreEqual('[TH][Harr][Hbr][Hcr]', Run(True, True, False));
+end;
+
+procedure TGroupPageBreakTests.Test_Master_PageHeader_NoEmptyFirstPage;
+begin
+  Assert.AreEqual('[Hr][Hr][Hr][Hr]', Run(False, True, False, True));
+end;
+
+procedure TGroupPageBreakTests.Test_Master_ColumnHeader_NoEmptyFirstPage;
+begin
+  Assert.AreEqual('[HCr][HCr][HCr][HCr]', Run(False, True, True, True));
+end;
+
+procedure TGroupPageBreakTests.Test_Master_Title_KeepsItsOwnPage;
+begin
+  Assert.AreEqual('[TH][Hr][Hr][Hr][Hr]', Run(True, True, False, True));
 end;
 
 initialization

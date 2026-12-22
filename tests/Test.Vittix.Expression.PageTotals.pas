@@ -268,7 +268,7 @@ begin
   try
     MasterOf(Model).StartNewPage := True;
     Pages := Run(Model, DS);
-    Assert.IsTrue(Length(Pages) >= 4);
+    Assert.AreEqual(4, Integer(Length(Pages)));
     CheckPages(Pages, 4);
   finally
     Model.Free;
