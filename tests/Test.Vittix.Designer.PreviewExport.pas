@@ -73,7 +73,7 @@ end;
 procedure TPreviewExportTests.Test_Filter_ListsPdfHtmlExcelInOrder;
 var
   F: string;
-  PPdf, PHtml, PXlsx: Integer;
+  PPdf, PHtml, PXlsx, PCsv: Integer;
 begin
   F := PreviewExportFileFilter;
   PPdf := Pos('*.pdf', F);
@@ -82,6 +82,11 @@ begin
   Assert.IsTrue(PPdf > 0, 'filter offers PDF');
   Assert.IsTrue(PHtml > PPdf, 'filter offers HTML after PDF');
   Assert.IsTrue(PXlsx > PHtml, 'filter offers Excel after HTML');
+  PCsv := Pos('*.csv', F);
+  Assert.IsTrue(PCsv > PXlsx, 'filter offers CSV after Excel');
+  Assert.AreEqual(Ord(pefCsv), Ord(PreviewExportFormatFor('a', 4)));
+  Assert.AreEqual(Ord(pefCsv), Ord(PreviewExportFormatFor('a.CSV', 1)));
+  Assert.AreEqual('csv', PreviewExportDefaultExt(pefCsv));
 end;
 
 procedure TPreviewExportTests.Test_Format_ExtensionBeatsFilterIndex;
@@ -102,7 +107,7 @@ end;
 
 procedure TPreviewExportTests.Test_Format_UnknownEverything_IsPdf;
 begin
-  Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a.txt', 4)));
+  Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a.txt', 5)));
   Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a', 0)));
   Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('', 99)));
 end;

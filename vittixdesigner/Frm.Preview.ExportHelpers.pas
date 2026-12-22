@@ -15,7 +15,7 @@ uses
   Vittix.Report.Export.Commands;
 
 type
-  TPreviewExportFormat = (pefPdf, pefHtml, pefXlsx);
+  TPreviewExportFormat = (pefPdf, pefHtml, pefXlsx, pefCsv);
 
 { File-dialog filter string; filter index 1 = PDF, 2 = HTML, 3 = Excel,
   4 = All files. }

@@ -55,6 +55,7 @@ uses
   Vittix.Report.Export.Text,
   Vittix.Report.Export.HTML,
   Vittix.Report.Export.XLSX,
+  Vittix.Report.Export.CSV,
   Vittix.Report.Interfaces,
   Vittix.Report.UserDataSet;
 
@@ -194,6 +195,12 @@ type
     procedure ExportToXLSX(const AFileName: string); overload;
     procedure ExportToXLSX(AStream: TStream); overload;
     procedure ExportToText(const AFileName: string);
+    procedure ExportToCSV(const AFileName: string); overload;
+    procedure ExportToCSV(AStream: TStream); overload;
+    procedure ExportToCSV(const AFileName: string;
+      const AOptions: TReportCSVOptions); overload;
+    procedure ExportToCSV(AStream: TStream;
+      const AOptions: TReportCSVOptions); overload;
     procedure ExportWith(const AExporter: IReportExporter; const AFileName: string);
 
     { Returns a freshly deserialised model — caller must free }
@@ -989,6 +996,24 @@ begin
     begin
       TReportXLSXExporter.ExportToStream(ADoc.Pages, AStream);
     end);
+end;
+
+procedure TVittixReport.ExportToCSV(const AFileName: string);
+begin
+end;
+
+procedure TVittixReport.ExportToCSV(AStream: TStream);
+begin
+end;
+
+procedure TVittixReport.ExportToCSV(const AFileName: string;
+  const AOptions: TReportCSVOptions);
+begin
+end;
+
+procedure TVittixReport.ExportToCSV(AStream: TStream;
+  const AOptions: TReportCSVOptions);
+begin
 end;
 
 procedure TVittixReport.ExportToText(const AFileName: string);
