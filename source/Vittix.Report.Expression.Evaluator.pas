@@ -180,7 +180,8 @@ end;
 
 class function TModernExpressionParser.IsAggregateFunc(const AFunc: TExpressionFunction): Boolean;
 begin
-  Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax];
+  Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax,
+    fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP];
 end;
 
 class function TModernExpressionParser.LookupFunction(const AName: string; out AFunc: TExpressionFunction): Boolean;
@@ -208,6 +209,11 @@ begin
   else if Upper = 'AVG' then AFunc := fnAvg
   else if Upper = 'MIN' then AFunc := fnMin
   else if Upper = 'MAX' then AFunc := fnMax
+  else if Upper = 'MEDIAN' then AFunc := fnMedian
+  else if Upper = 'VARIANCE' then AFunc := fnVariance
+  else if Upper = 'STDDEV' then AFunc := fnStdDev
+  else if Upper = 'VARIANCEP' then AFunc := fnVarianceP
+  else if Upper = 'STDDEVP' then AFunc := fnStdDevP
   else if Upper = 'YEAR' then AFunc := fnYear
   else if Upper = 'MONTH' then AFunc := fnMonth
   else if Upper = 'DAY' then AFunc := fnDay
@@ -1159,6 +1165,10 @@ var
   N: Double;
   CacheKey: string;
   Cached: Variant;
+  // Statistical aggregates: Welford's running mean and sum of squared
+  // deviations (stable for large, close values); MEDIAN keeps the values.
+  Mean, M2, Delta: Double;
+  Values: TArray<Double>;
 begin
   Result := TExpressionValue.MakeNull;
   Func := ANode.Func;
@@ -1196,6 +1206,9 @@ begin
   Count := 0;
   NonNull := 0;
   FirstVal := True;
+  Mean := 0.0;
+  M2 := 0.0;
+  Values := nil;
 
   SaveBM := FContext.DataSet.GetBookmark;
   FContext.DataSet.DisableControls;
@@ -1245,6 +1258,20 @@ begin
           begin
             if FirstVal or (N > MaxVal) then MaxVal := N;
             FirstVal := False;
+          end
+          else if Func = fnMedian then
+          begin
+            if Count >= Length(Values) then
+              SetLength(Values, Count * 2 + 16);
+            Values[Count] := N;
+            Inc(Count);
+          end
+          else if Func in [fnVariance, fnStdDev, fnVarianceP, fnStdDevP] then
+          begin
+            Inc(Count);
+            Delta := N - Mean;
+            Mean := Mean + Delta / Count;
+            M2 := M2 + Delta * (N - Mean);
           end;
         end
         else
@@ -1278,6 +1305,31 @@ begin
     fnMax:
       if NonNull = 0 then Result := TExpressionValue.MakeNull
       else Result := TExpressionValue.MakeNumber(MaxVal);
+    fnMedian:
+      if Count = 0 then Result := TExpressionValue.MakeNull
+      else
+      begin
+        SetLength(Values, Count);
+        TArray.Sort<Double>(Values);
+        if Odd(Count) then
+          Result := TExpressionValue.MakeNumber(Values[Count div 2])
+        else
+          Result := TExpressionValue.MakeNumber(
+            (Values[Count div 2 - 1] + Values[Count div 2]) / 2);
+      end;
+    // Sample forms (n-1) need two values; population forms (n) need one.
+    fnVariance:
+      if Count < 2 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(M2 / (Count - 1));
+    fnStdDev:
+      if Count < 2 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(Sqrt(M2 / (Count - 1)));
+    fnVarianceP:
+      if Count = 0 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(M2 / Count);
+    fnStdDevP:
+      if Count = 0 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(Sqrt(M2 / Count));
   end;
 
   if Assigned(FContext.Hooks) then

@@ -167,7 +167,13 @@ type
     { Section 12 item 7, slice 2: date arithmetic and formatting. Appended. }
     fnDateAdd,
     fnDateDiff,
-    fnFormatDate
+    fnFormatDate,
+    { Section 12 item 7, slice 3: statistical aggregates. Appended. }
+    fnMedian,
+    fnVariance,
+    fnStdDev,
+    fnVarianceP,
+    fnStdDevP
   );
 
   TExpressionFunctionArity = record
