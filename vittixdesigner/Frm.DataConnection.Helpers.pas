@@ -250,7 +250,7 @@ begin
             FConnection.Params.Add('Server=' + ASettings.Server);
           end;
           FConnection.Params.Add('User_Name=' + ASettings.UserName);
-          FConnection.Params.Add('Password=' + APassword);
+          FConnection.Params.Values['Password'] := APassword;
           FConnection.Params.Add('CharacterSet=UTF8');
           FConnection.TxOptions.ReadOnly := True;
         end;

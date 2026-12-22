@@ -96,7 +96,8 @@ object frmDataConnection: TfrmDataConnection
     Top = 148
     Width = 100
     Height = 15
-    Caption = 'Password:'
+    Caption = 'Pass&word:'
+    FocusControl = edtPassword
   end
   object edtPassword: TEdit
     Left = 130
