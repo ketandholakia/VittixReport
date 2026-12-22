@@ -249,9 +249,7 @@ begin
     B.GroupField := 'G';
     B.StartNewPage := True;
     Pages := Run(Model, DS);
-    // The page count is left open: a new-page group header under a page header
-    // currently also leaves row-less pages. Totals must be right on all of them.
-    Assert.IsTrue(Length(Pages) >= 3);
+    Assert.AreEqual(3, Integer(Length(Pages)));
     CheckPages(Pages, 21);
   finally
     Model.Free;
