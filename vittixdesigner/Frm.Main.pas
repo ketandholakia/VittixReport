@@ -1178,6 +1178,10 @@ begin
       // FormCloseQuery will NOT overwrite the output file with a blank
       // report - it reports the failure instead.
     end;
+
+    // Opened directly on a file: Save writes back to it.
+    FCurrentFile := CommandLineCurrentFile(ExpandFileName(FCmdLineInputFile),
+      FCmdLineOutputFile, FCmdLineInputLoaded);
   end;
 
   RefreshReportStructure;
@@ -4115,7 +4119,8 @@ begin
       else if P.Severity = dpsWarning then
         Inc(WarnCount);
   Frm.Main.ViewHelpers.UpdateStatusBar(
-    StatusBar1, FDesigner, FModified, FCurrentFile, ErrCount, WarnCount);
+    StatusBar1, FDesigner, FModified, FCurrentFile, ErrCount, WarnCount,
+    FCmdLineOutputFile <> '');
 end;
 
 procedure TfrmMain.UpdateAll;

@@ -387,13 +387,13 @@ object frmMain: TfrmMain
     Height = 19
     Panels = <
       item
-        Width = 520
+        Width = 360
       end
       item
-        Width = 420
+        Width = 340
       end
       item
-        Width = 320
+        Width = 240
       end
       item
         Width = 200
