@@ -429,7 +429,7 @@ object frmMain: TfrmMain
       ExplicitHeight = 100
     end
     object splLeft: TSplitter
-      Left = 140
+      Left = 220
       Top = 0
       Width = 4
       Height = 672
@@ -441,7 +441,7 @@ object frmMain: TfrmMain
     object pnlToolbox: TPanel
       Left = 0
       Top = 0
-      Width = 140
+      Width = 220
       Height = 672
       Align = alLeft
       BevelOuter = bvNone
@@ -461,7 +461,7 @@ object frmMain: TfrmMain
         Width = 260
         Height = 28
         Align = alTop
-        Caption = '  Selected Object Header'
+        Caption = '  Report'
         Layout = tlCenter
         Color = 2894892
         Font.Charset = DEFAULT_CHARSET
@@ -559,10 +559,10 @@ object frmMain: TfrmMain
         object btnZoomApply: TButton
           Left = 120
           Top = 4
-          Width = 50
+          Width = 70
           Height = 24
           Hint = 'Apply the zoom percentage typed in the box'
-          Caption = 'Apply'
+          Caption = 'Set Zoom'
           TabOrder = 1
           OnClick = btnZoomApplyClick
         end

@@ -8,9 +8,9 @@ uses
   System.Generics.Collections,
   Vcl.Menus;
 
-{ Resolves the folder the report templates are loaded from. Probes the same
-  locations the sample/regression reports use, so a deployed build and a source
-  checkout both work. Returns '' when no folder with .vrt files is found. }
+{ Resolves the folder the report templates are loaded from: a templates folder,
+  else the demo reports. The reports folder holds regression tests and is not
+  probed. Returns '' when no folder with .vrt files is found. }
 function ResolveTemplateFolder: string;
 
 { The folders probed for templates, in order. }
@@ -44,10 +44,7 @@ begin
   Result := TArray<string>.Create(
     TPath.Combine(AExeDir, 'templates'),
     TPath.GetFullPath(TPath.Combine(AExeDir, '..\templates')),
-    TPath.Combine(AExeDir, 'reports'),
-    TPath.GetFullPath(TPath.Combine(AExeDir, '..\reports')),
     TPath.GetFullPath(TPath.Combine(AExeDir, '..\demo\vrt')),
-    TPath.Combine(ACwd, 'reports'),
     TPath.GetFullPath(TPath.Combine(ACwd, '..\demo\vrt')));
 end;
 

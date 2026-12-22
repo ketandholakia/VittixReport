@@ -299,12 +299,12 @@ begin
   begin
     ObjName := Trim(AObj.Name);
     if ObjName <> '' then
-      ALabel.Caption := 'Selected: ' + AObj.ClassName + ' (' + ObjName + ')'
+      ALabel.Caption := 'Selected: ' + AObj.DisplayName + ' (' + ObjName + ')'
     else
-      ALabel.Caption := 'Selected: ' + AObj.ClassName;
+      ALabel.Caption := 'Selected: ' + AObj.DisplayName;
   end
   else
-    ALabel.Caption := 'Selected: None';
+    ALabel.Caption := 'No object selected';
 end;
 
 end.

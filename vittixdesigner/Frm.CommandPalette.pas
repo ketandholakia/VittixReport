@@ -81,9 +81,23 @@ begin
   end;
 end;
 
+// Commands first; the long file and sample lists sit one level deeper.
 procedure CollectPaletteEntries(AMainMenu: TMainMenu; ADest: TStrings);
+var
+  All: TStringList;
+  Nested: Boolean;
+  I: Integer;
 begin
-  CollectMenuItems(AMainMenu.Items, '', ADest);
+  All := TStringList.Create;
+  try
+    CollectMenuItems(AMainMenu.Items, '', All);
+    for Nested := False to True do
+      for I := 0 to All.Count - 1 do
+        if (Length(All[I].Split([' > '], TStringSplitOptions.None)) > 2) = Nested then
+          ADest.AddObject(All[I], All.Objects[I]);
+  finally
+    All.Free;
+  end;
 end;
 
 { TCommandPaletteForm }
@@ -245,7 +259,7 @@ begin
 
   Form := TCommandPaletteForm.CreateNew(AOwner);
   try
-    CollectMenuItems(AMainMenu.Items, '', Form.FAll);
+    CollectPaletteEntries(AMainMenu, Form.FAll);
     if Form.FAll.Count = 0 then
       Exit;
 

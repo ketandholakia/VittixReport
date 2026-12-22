@@ -39,10 +39,21 @@ procedure CollectReportProblems(
 
 implementation
 
+uses
+  Winapi.Windows,
+  System.Math,
+  System.Types;
+
 function ProblemItemHeight(ACanvas: TCanvas; const AText: string;
   AWidth: Integer): Integer;
+var
+  R: TRect;
 begin
-  Result := ACanvas.TextHeight('Wg') + 2;
+  R := Rect(0, 0, AWidth - 6, 0);
+  DrawText(ACanvas.Handle, PChar(AText), Length(AText), R,
+    DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+  // 255 is the most an owner-drawn list box item can be.
+  Result := Min(Max(R.Bottom, ACanvas.TextHeight('Wg')) + 4, 255);
 end;
 
 constructor TDesignerProblem.Create(ASeverity: TDesignerProblemSeverity;

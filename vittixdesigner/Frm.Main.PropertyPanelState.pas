@@ -27,12 +27,12 @@ begin
     AButton.Enabled := APropertyPanelDirty;
     if APropertyPanelDirty then
     begin
-      AButton.Caption := 'Apply *';
+      AButton.Caption := 'Apply Properties *';
       AButton.Hint := 'Apply pending changes';
     end
     else
     begin
-      AButton.Caption := 'Apply';
+      AButton.Caption := 'Apply Properties';
       AButton.Hint := 'Apply property changes';
     end;
   end;

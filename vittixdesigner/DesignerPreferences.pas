@@ -229,6 +229,9 @@ begin
   Ini := AcquireIni(OwnsIni);
   try
     W := Ini.ReadInteger('Designer', 'LeftSidebarWidth', ALeftSidebar.Width);
+    // 140 was the old default, too narrow for the panels; it was saved for
+    // everyone who never moved the splitter.
+    if W = 140 then W := 220;
     if W < MinSidebarWidth then W := MinSidebarWidth;
     if W > MaxSidebarWidth then W := MaxSidebarWidth;
     ALeftSidebar.Width := W;
