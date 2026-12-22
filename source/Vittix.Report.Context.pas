@@ -81,7 +81,8 @@ type
     rdkSubReportParseError,   // subreport JSON did not parse; object skipped
     rdkBandDataSetNotFound,   // band DataSetName not registered; primary used
     rdkImagePathRefused,      // image path refused by the R-15 policy
-    rdkAggregateUnsupportedSource // BUG-005: aggregate over an unsupported user dataset
+    rdkAggregateUnsupportedSource, // BUG-005: aggregate over an unsupported user dataset
+    rdkColumnsSubReport       // columns ignored: a sub-report sits in a column band
   );
 
   TReportDiagnosticSeverity = (rdsWarning, rdsError);
@@ -298,6 +299,12 @@ begin
       What := 'subreport JSON could not be parsed; the object was skipped';
     rdkBandDataSetNotFound:
       What := 'band DataSetName is not registered; the primary dataset was used';
+    rdkColumnsSubReport:
+      begin
+        What := 'a sub-report sits in a column band, so the report was printed ' +
+          'in one column';
+        Result.Severity := rdsWarning;
+      end;
     rdkImagePathRefused:
       begin
         What := 'image path was refused by the image path policy';

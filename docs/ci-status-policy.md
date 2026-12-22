@@ -78,6 +78,10 @@ command below:
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci_gate.ps1 -IncludePackages
 ```
 
+The gate starts with the hygiene and consistency scripts in `tools\ci` that the
+GitHub checks also run. Without Python it warns and skips them. The hygiene
+script only sees files Git tracks, so `git add` new files first.
+
 ### What a dispatch run is — and is not
 
 - With zero registered runners on the repository, a dispatched run finds no

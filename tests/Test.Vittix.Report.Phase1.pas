@@ -309,9 +309,9 @@ var
 begin
   Files := TDirectory.GetFiles(FindReportsDirectory, '*.vrt');
   // The Phase 1 brief referred to 45 fixtures; the checked-in reports folder
-  // currently contains 44. Keep this explicit so a fixture is not silently
+  // currently contains 45. Keep this explicit so a fixture is not silently
   // removed or added without updating the compatibility baseline.
-  Assert.AreEqual(44, Length(Files), 'The checked-in .vrt fixture baseline changed.');
+  Assert.AreEqual(45, Length(Files), 'The checked-in .vrt fixture baseline changed.');
   for FileName in Files do
   begin
     FixtureName := ExtractFileName(FileName);

@@ -3,6 +3,8 @@
 
   One command that runs every Phase 5 quality gate in order and fails fast:
 
+    0. Run the repository checks GitHub also runs (tools\ci\*.py); skipped
+       with a warning when Python is not installed.
     1. Build the DUnitX test project (Release, Win32).
     2. Run the tests  -> require exit 0 AND "Tests Leaked : 0".
     3. Build VittixRunner.
@@ -94,6 +96,28 @@ function Invoke-Msbuild([string]$ProjectRelative, [string]$Target) {
   }
   if ($LASTEXITCODE -ne 0) {
     Fail "msbuild failed ($ProjectRelative /t:$Target), exit $LASTEXITCODE"
+  }
+}
+
+# --- Gate 0: repository checks (the same scripts GitHub runs) ---------------
+Write-Step 'Repository checks: hygiene and consistency'
+$Python = $null
+foreach ($Candidate in @(@('python'), @('py', '-3'))) {
+  if ($null -eq (Get-Command $Candidate[0] -ErrorAction SilentlyContinue)) { continue }
+  # The Windows Store alias exists without Python behind it, so try it.
+  $Rest = @($Candidate | Select-Object -Skip 1)
+  & $Candidate[0] @Rest -c 'pass' | Out-Null
+  if ($LASTEXITCODE -eq 0) { $Python = $Candidate; break }
+}
+if ($null -eq $Python) {
+  Write-Host '  WARNING: Python not found; repository checks skipped (GitHub still runs them).' -ForegroundColor Yellow
+} else {
+  $Rest = @($Python | Select-Object -Skip 1)
+  foreach ($Script in @('tools\ci\hygiene_checks.py', 'tools\ci\consistency_checks.py')) {
+    & $Python[0] @Rest $Script
+    if ($LASTEXITCODE -ne 0) {
+      Fail "$Script exited $LASTEXITCODE"
+    }
   }
 }
 

@@ -21,6 +21,10 @@ type
   4 = CSV, 5 = Text, 6 = All files. }
 function PreviewExportFileFilter: string;
 
+{ ATitle reduced to a safe file name without extension; 'Report' when nothing
+  is left. }
+function SafePdfBaseName(const ATitle: string): string;
+
 { The extension (without dot) the dialog should default to for a format. }
 function PreviewExportDefaultExt(AFormat: TPreviewExportFormat): string;
 
@@ -56,6 +60,19 @@ begin
     'CSV (*.csv)|*.csv|' +
     'Text (*.txt)|*.txt|' +
     'All Files (*.*)|*.*';
+end;
+
+function SafePdfBaseName(const ATitle: string): string;
+var
+  C: Char;
+begin
+  Result := '';
+  for C in Trim(ATitle) do
+    if CharInSet(C, ['A'..'Z', 'a'..'z', '0'..'9', ' ', '-', '_']) then
+      Result := Result + C;
+  Result := Trim(Result);
+  if Result = '' then
+    Result := 'Report';
 end;
 
 function PreviewExportDefaultExt(AFormat: TPreviewExportFormat): string;

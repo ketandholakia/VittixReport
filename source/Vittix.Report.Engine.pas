@@ -261,6 +261,15 @@ type
     { Cursor position up to which the page counts as new: the top margin, or
       below the page and column headers that opened it. }
     FNewPageBottom: Integer;
+    { Column layout. The columns of a page start where its first column band
+      prints (FColumnTop, -1 until then); FColumnNewBottom is the position up
+      to which the current column counts as empty, FColumnBottom the lowest
+      point any column of the page has reached. }
+    FColumnCount: Integer;
+    FColumnIndex: Integer;
+    FColumnTop: Integer;
+    FColumnNewBottom: Integer;
+    FColumnBottom: Integer;
     FLastPlacedRow: Integer; // last master row placed on any page, 0 = none
     FGroupEndBookmarks: TBookmarkDynArray;
     FHasGroupStartBookmarks: TBooleanDynArray;
@@ -302,6 +311,11 @@ type
     function HeaderForCurrentPage: TReportBand;
     function FooterForCurrentPage: TReportBand;
     procedure PrintPageHeader(AIncludeColumnHeader: Boolean = False);
+    procedure SetUpColumns;
+    procedure ResetPageColumns;
+    procedure EndColumns;
+    function InColumns(ABand: TReportBand): Boolean;
+    function ColumnWidth: Integer;
     procedure EnsurePageSpaceForBand(ABand: TReportBand; RequiredHeight: Integer; PrintColumnHeader: Boolean = False);
     procedure BeginPass(ATotalPages: Integer; AReportProgress: Boolean; out ATotalRows, ARowNumber: Integer);
     procedure PrintFirstPageBands;
@@ -980,10 +994,78 @@ begin
   // but StartNewPage safely resets these coordinates.
 end;
 
+function TReportEngine.ColumnWidth: Integer;
+begin
+  Result := (FPageWidth - FReport.PageSettings.Margins.Left -
+    FReport.PageSettings.Margins.Right -
+    (FColumnCount - 1) * FReport.PageSettings.ColumnGap) div FColumnCount;
+end;
+
+{ Whether the band is laid out inside a column; the others span the page. }
+function TReportEngine.InColumns(ABand: TReportBand): Boolean;
+begin
+  Result := (FColumnCount > 1) and Assigned(ABand) and
+    (ABand.BandType in [btMasterData, btDetail, btGroupHeader, btGroupFooter,
+      btColumnHeader]);
+end;
+
+{ Sub-report rows continue across page breaks by their own rules, which know
+  nothing of columns: such a report prints in one column. }
+procedure TReportEngine.SetUpColumns;
+
+  function HasSubReport(ABand: TReportBand): Boolean;
+  begin
+    Result := False;
+    if Assigned(ABand) then
+      for var Child in ABand.Children do
+        if Child is TReportSubReportObject then
+          Exit(True);
+  end;
+
+var
+  Found: Boolean;
+begin
+  FColumnCount := FReport.PageSettings.ColumnCount;
+  if (FColumnCount > 1) and (ColumnWidth < 1) then
+    FColumnCount := 1;
+  if FColumnCount <= 1 then
+    Exit;
+
+  Found := HasSubReport(FMasterBand) or HasSubReport(FColumnHeaderBand);
+  for var Band in FDetailBands do
+    Found := Found or HasSubReport(Band);
+  for var Band in FGroupHeaders do
+    Found := Found or HasSubReport(Band);
+  for var Band in FGroupFooters do
+    Found := Found or HasSubReport(Band);
+  if Found then
+  begin
+    FColumnCount := 1;
+    ReportDiagnostic(MakeReportDiagnostic(rdkColumnsSubReport, '', ''));
+  end;
+end;
+
+procedure TReportEngine.ResetPageColumns;
+begin
+  FColumnIndex := 0;
+  FColumnTop := -1;
+  FColumnNewBottom := 0;
+  FColumnBottom := 0;
+end;
+
+{ A band that spans the page starts below the longest column. }
+procedure TReportEngine.EndColumns;
+begin
+  if (FColumnCount > 1) and (FColumnTop >= 0) then
+    FPlanner.SetCursor(Max(FPlanner.CursorY, FColumnBottom));
+  ResetPageColumns;
+end;
+
 procedure TReportEngine.StartNewPage;
 begin
   EndCurrentPage; // the old page's footer still sees its rows
   FPageFirstRow := 0;
+  ResetPageColumns;
 
   // Phase A: the planner owns page numbering, export-page allocation and
   // the cursor reset.  Canvas/metafile creation below remains engine-owned.
@@ -1222,6 +1304,21 @@ procedure TReportEngine.EnsurePageSpaceForBand(
 begin
   if CheckSpace(RequiredHeight) then
     Exit;
+
+  // The next column comes before the next page, unless this one is still
+  // empty: every column of the page starts at the same height.
+  if InColumns(ABand) and (FColumnIndex < FColumnCount - 1) and
+     (FColumnTop >= 0) and (FPlanner.CursorY > FColumnNewBottom) then
+  begin
+    Inc(FColumnIndex);
+    FPlanner.SetCursor(FColumnTop);
+    FColumnNewBottom := FColumnTop;
+    if PrintColumnHeader and Assigned(FColumnHeaderBand) then
+      PrintBandWithSpaceCheck(FColumnHeaderBand, FDataSet);
+    if ABand <> FColumnHeaderBand then
+      EnsurePageSpaceForBand(ABand, RequiredHeight, PrintColumnHeader);
+    Exit;
+  end;
 
   if Assigned(ABand) and ABand.OverridePageSettings then
     ApplyPageSettings(ABand.PageSettings);
@@ -1751,6 +1848,8 @@ begin
     end;
   end;
   ARowNumber := 0;
+  ResetPageColumns;
+  SetUpColumns;
 
   FGroupStartBookmark := nil;
   FGroupEndBookmark := nil;
@@ -2158,7 +2257,8 @@ begin
     GH := FGroupHeaders[I];
     // No break on a page that is still new: it would leave a blank page.
     if GH.StartNewPage and
-       ((FPlanner.CursorY > FNewPageBottom) or GH.OverridePageSettings) then
+       ((FPlanner.CursorY > FNewPageBottom) or (FColumnIndex > 0) or
+        GH.OverridePageSettings) then
     begin
       if GH.OverridePageSettings then
         ApplyPageSettings(GH.PageSettings);
@@ -2175,8 +2275,11 @@ begin
     begin
       ColumnHeaderH := ComputeEffectiveBandHeight(FColumnHeaderBand, FDataSet);
       PageBeforeColumnHeader := FPlanner.PageNumber;
+      var ColumnBefore := FColumnIndex;
       EnsurePageSpaceForBand(FColumnHeaderBand, ColumnHeaderH, True);
-      if FPlanner.PageNumber = PageBeforeColumnHeader then
+      // A new page or column has already printed it.
+      if (FPlanner.PageNumber = PageBeforeColumnHeader) and
+         (FColumnIndex = ColumnBefore) then
         PrintBand(FColumnHeaderBand, FDataSet, ColumnHeaderH);
     end;
 
@@ -2215,6 +2318,7 @@ begin
   if (ARowsProcessed > 0) or not Assigned(FNoDataBand) or
      not Assigned(FMasterBand) then
     Exit;
+  EndColumns;
   PrintBandWithSpaceCheck(FNoDataBand, FDataSet, FUserDataSet);
 end;
 
@@ -2225,6 +2329,7 @@ begin
   if not Assigned(FSummaryBand) then
     Exit;
 
+  EndColumns;
   EffH := ComputeEffectiveBandHeight(FSummaryBand, FDataSet);
   EnsurePageSpaceForBand(FSummaryBand, EffH);
   PrintBand(FSummaryBand, FDataSet, EffH);
@@ -2288,12 +2393,13 @@ begin
   if not ABand.Visible then Exit;
 
   if (ABand.StartNewPage or BandHasChildPageBreak(ABand, True)) and
-     (FPlanner.CursorY > FReport.PageSettings.Margins.Top) and
+     ((FPlanner.CursorY > FReport.PageSettings.Margins.Top) or
+      (FColumnIndex > 0)) and
      not FPrintingFooter and
      // No break on a page that is still new: it would leave a blank page. A
      // group header was already given its new page when the group opened; a
      // data band overriding page settings still needs a page to apply them.
-     not ((FPlanner.CursorY <= FNewPageBottom) and
+     not ((FPlanner.CursorY <= FNewPageBottom) and (FColumnIndex = 0) and
        (((ABand.BandType = btGroupHeader) and
          (ABand.StartNewPage or not ABand.OverridePageSettings)) or
         ((ABand.BandType = btMasterData) and not ABand.OverridePageSettings))) then
@@ -2305,6 +2411,19 @@ begin
   end;
 
   var StartY := FPlanner.CursorY;
+  var BandLeft := FReport.PageSettings.Margins.Left;
+  var BandWidth := FPageWidth - FReport.PageSettings.Margins.Left -
+    FReport.PageSettings.Margins.Right;
+  if InColumns(ABand) then
+  begin
+    if FColumnTop < 0 then
+    begin
+      FColumnTop := StartY;
+      FColumnNewBottom := StartY;
+    end;
+    BandWidth := ColumnWidth;
+    Inc(BandLeft, FColumnIndex * (BandWidth + FReport.PageSettings.ColumnGap));
+  end;
 
   // Page totals: a master row belongs to the page its band starts on. Noted
   // after any page break above and before PrintWhen, so hidden rows count.
@@ -2473,18 +2592,18 @@ begin
   try
     SaveDC(FCanvas.Handle);
     try
-      FExportOriginX := FReport.PageSettings.Margins.Left;
+      FExportOriginX := BandLeft;
       FExportOriginY := FPlanner.CursorY;
       SetViewportOrgEx(
         FCanvas.Handle,
-        FReport.PageSettings.Margins.Left,
+        BandLeft,
         FPlanner.CursorY,
         nil);
       IntersectClipRect(
         FCanvas.Handle,
         0,
         0,
-        FPageWidth - FReport.PageSettings.Margins.Left - FReport.PageSettings.Margins.Right,
+        BandWidth,
         FPageHeight);
       var SavedRole := FExportBandRole;
       case ABand.BandType of
@@ -2552,6 +2671,13 @@ begin
   if (ABand.BandType in [btPageHeader, btFirstPageHeader, btColumnHeader]) and
      (StartY <= FNewPageBottom) then
     FNewPageBottom := FPlanner.CursorY;
+
+  if InColumns(ABand) then
+  begin
+    if (ABand.BandType = btColumnHeader) and (StartY <= FColumnNewBottom) then
+      FColumnNewBottom := FPlanner.CursorY;
+    FColumnBottom := Max(FColumnBottom, FPlanner.CursorY);
+  end;
 
   if BandHasChildPageBreak(ABand, False) and not FPrintingFooter then
   begin
