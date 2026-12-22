@@ -1,92 +1,183 @@
 unit Frm.DataConnection;
 
+{
+  Report > Data Connection: asks for a SQLite or Firebird database and one
+  query. The connecting itself is in Frm.DataConnection.Helpers.
+}
+
 interface
 
 uses
-  Winapi.Windows, Winapi.Messages, System.SysUtils, System.Variants, System.Classes, Vcl.Graphics,
-  Vcl.Controls, Vcl.Forms, Vcl.Dialogs, Vcl.StdCtrls,
-  FireDAC.Stan.Intf, FireDAC.Stan.Option, FireDAC.Stan.Error, FireDAC.UI.Intf,
-  FireDAC.Phys.Intf, FireDAC.Stan.Def, FireDAC.Stan.Pool, FireDAC.Stan.Async,
-  FireDAC.Phys, FireDAC.VCLUI.Wait, Data.DB, FireDAC.Comp.Client,
-  FireDAC.Phys.SQLite, FireDAC.Phys.SQLiteDef, FireDAC.Stan.ExprFuncs,
-  FireDAC.Phys.SQLiteWrapper.Stat, FireDAC.Stan.Param, FireDAC.DatS,
-  FireDAC.DApt.Intf, FireDAC.DApt, FireDAC.Comp.DataSet;
+  System.SysUtils,
+  System.Classes,
+  Vcl.Controls,
+  Vcl.Forms,
+  Vcl.Dialogs,
+  Vcl.StdCtrls,
+  Frm.DataConnection.Helpers;
 
 type
   TfrmDataConnection = class(TForm)
+    lblType: TLabel;
+    cboType: TComboBox;
     lblDatabase: TLabel;
     edtDatabase: TEdit;
     btnBrowse: TButton;
+    lblServer: TLabel;
+    edtServer: TEdit;
+    lblUser: TLabel;
+    edtUser: TEdit;
+    lblPassword: TLabel;
+    edtPassword: TEdit;
+    lblClient: TLabel;
+    edtClient: TEdit;
+    btnClient: TButton;
     lblSQL: TLabel;
     mmoSQL: TMemo;
     btnTest: TButton;
     btnOK: TButton;
     btnCancel: TButton;
     dlgOpen: TOpenDialog;
-    FDConnection: TFDConnection;
-    FDQuery: TFDQuery;
-    FDPhysSQLiteDriverLink: TFDPhysSQLiteDriverLink;
+    procedure cboTypeChange(Sender: TObject);
     procedure btnBrowseClick(Sender: TObject);
+    procedure btnClientClick(Sender: TObject);
     procedure btnTestClick(Sender: TObject);
     procedure btnOKClick(Sender: TObject);
   private
-    { Private declarations }
+    FConnection: TDesignerDbConnection;
+    function OpenConnection: TDesignerDbConnection;
   public
-    { Public declarations }
-    function GetActiveDataSet: TDataSet;
+    destructor Destroy; override;
+    procedure LoadSettings(const ASettings: TDesignerDbSettings;
+      const APassword: string);
+    function Settings: TDesignerDbSettings;
+    function Password: string;
+    { The connection opened by OK. The caller owns it from here on. }
+    function TakeConnection: TDesignerDbConnection;
   end;
-
-var
-  frmDataConnection: TfrmDataConnection;
 
 implementation
 
 {$R *.dfm}
 
+destructor TfrmDataConnection.Destroy;
+begin
+  FConnection.Free;
+  inherited;
+end;
+
+procedure TfrmDataConnection.LoadSettings(const ASettings: TDesignerDbSettings;
+  const APassword: string);
+begin
+  cboType.ItemIndex := Ord(ASettings.Kind);
+  edtDatabase.Text := ASettings.Database;
+  edtServer.Text := ASettings.Server;
+  edtUser.Text := ASettings.UserName;
+  edtPassword.Text := APassword;
+  edtClient.Text := ASettings.ClientLibrary;
+  mmoSQL.Text := ASettings.SQL;
+  cboTypeChange(nil);
+end;
+
+function TfrmDataConnection.Settings: TDesignerDbSettings;
+begin
+  Result := Default(TDesignerDbSettings);
+  if cboType.ItemIndex = Ord(dbFirebird) then
+    Result.Kind := dbFirebird;
+  Result.Database := Trim(edtDatabase.Text);
+  Result.Server := Trim(edtServer.Text);
+  Result.UserName := Trim(edtUser.Text);
+  Result.ClientLibrary := Trim(edtClient.Text);
+  Result.SQL := mmoSQL.Text;
+end;
+
+function TfrmDataConnection.Password: string;
+begin
+  Result := edtPassword.Text;
+end;
+
+function TfrmDataConnection.TakeConnection: TDesignerDbConnection;
+begin
+  Result := FConnection;
+  FConnection := nil;
+end;
+
+procedure TfrmDataConnection.cboTypeChange(Sender: TObject);
+var
+  Firebird: Boolean;
+begin
+  Firebird := cboType.ItemIndex = Ord(dbFirebird);
+  lblServer.Enabled := Firebird;
+  edtServer.Enabled := Firebird;
+  lblUser.Enabled := Firebird;
+  edtUser.Enabled := Firebird;
+  lblPassword.Enabled := Firebird;
+  edtPassword.Enabled := Firebird;
+  lblClient.Enabled := Firebird;
+  edtClient.Enabled := Firebird;
+  btnClient.Enabled := Firebird;
+end;
+
 procedure TfrmDataConnection.btnBrowseClick(Sender: TObject);
 begin
-  dlgOpen.Filter := 'SQLite Databases (*.db;*.sqlite)|*.db;*.sqlite|All Files (*.*)|*.*';
+  if cboType.ItemIndex = Ord(dbFirebird) then
+    dlgOpen.Filter := 'Firebird databases (*.fdb;*.gdb)|*.fdb;*.gdb|All files (*.*)|*.*'
+  else
+    dlgOpen.Filter := 'SQLite databases (*.db;*.sqlite;*.sqlite3)|*.db;*.sqlite;*.sqlite3|All files (*.*)|*.*';
   if dlgOpen.Execute then
     edtDatabase.Text := dlgOpen.FileName;
 end;
 
-procedure TfrmDataConnection.btnTestClick(Sender: TObject);
+procedure TfrmDataConnection.btnClientClick(Sender: TObject);
 begin
-  try
-    FDConnection.Close;
-    FDConnection.Params.Clear;
-    FDConnection.Params.Add('DriverID=SQLite');
-    FDConnection.Params.Add('Database=' + edtDatabase.Text);
-    FDConnection.LoginPrompt := False;
-    
-    FDQuery.Close;
-    FDQuery.SQL.Text := mmoSQL.Text;
-    
-    FDConnection.Open;
-    FDQuery.Open;
+  dlgOpen.Filter := 'Firebird client library (*.dll)|*.dll|All files (*.*)|*.*';
+  if dlgOpen.Execute then
+    edtClient.Text := dlgOpen.FileName;
+end;
 
-    ShowMessage('Connection successful!' + sLineBreak +
-                'Rows returned: ' + IntToStr(FDQuery.RecordCount));
-  except
-    on E: Exception do
-      ShowMessage('Error: ' + E.Message);
+// nil, after telling the user why, when the query cannot be opened.
+function TfrmDataConnection.OpenConnection: TDesignerDbConnection;
+begin
+  Result := TDesignerDbConnection.Create(nil);
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      Result.Connect(Settings, Password);
+    except
+      on E: Exception do
+      begin
+        FreeAndNil(Result);
+        Screen.Cursor := crDefault;
+        MessageDlg(E.Message, mtError, [mbOK], 0);
+      end;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+end;
+
+procedure TfrmDataConnection.btnTestClick(Sender: TObject);
+var
+  Connection: TDesignerDbConnection;
+begin
+  Connection := OpenConnection;
+  if not Assigned(Connection) then
+    Exit;
+  try
+    MessageDlg(Format('Connected. %d rows, %d fields.',
+      [Connection.DataSet.RecordCount, Connection.DataSet.FieldCount]),
+      mtInformation, [mbOK], 0);
+  finally
+    Connection.Free;
   end;
 end;
 
 procedure TfrmDataConnection.btnOKClick(Sender: TObject);
 begin
-  // Validate by attempting a silent connection test
-  btnTestClick(nil);
-  if FDQuery.Active then
+  FreeAndNil(FConnection);
+  FConnection := OpenConnection;
+  if Assigned(FConnection) then
     ModalResult := mrOk;
-end;
-
-function TfrmDataConnection.GetActiveDataSet: TDataSet;
-begin
-  if FDQuery.Active then
-    Result := FDQuery
-  else
-    Result := nil;
 end;
 
 end.

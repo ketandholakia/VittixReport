@@ -22,7 +22,7 @@ uses
   Winapi.Windows,
   Frm.Main in 'Frm.Main.pas' {frmMain},
   Frm.DataConnection.Helpers in 'Frm.DataConnection.Helpers.pas',
-  Frm.DataConnection in 'Frm.DataConnection.pas',
+  Frm.DataConnection in 'Frm.DataConnection.pas' {frmDataConnection},
   Frm.DesignerOptions in 'Frm.DesignerOptions.pas' {frmDesignerOptions},
   Frm.ScriptEditor in 'Frm.ScriptEditor.pas' {frmScriptEditor},
   Frm.BandManager in 'Frm.BandManager.pas' {frmBandManager},

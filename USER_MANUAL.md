@@ -24,6 +24,15 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 - **EAN/UPC add-ons**: on EAN-13, UPC-A and UPC-E, write a 2- or 5-digit supplement after a `+` in the value or data field, for example `9780306406157+90000` (ISBN with price). Any other add-on length, or a non-digit, draws no bars. With `ShowText` on, the add-on bars are shorter and its digits sit above them; on a very low object all bars keep full height and the whole value is printed below. An add-on makes the symbol wider (by more than half for 5 digits), so widen the object to keep it scannable.
 - **Zoom/View**: Zoom in/out, toggle grid/rulers/margins.
 
+## Designing with your own data
+The designer starts with built-in sample data. **Report > Data Connection...** replaces it with the result of one query on a SQLite or Firebird database: the field list, the canvas, the expression helper and the preview then use that query.
+- Only a single `SELECT` (or `WITH ... SELECT`) statement is accepted, and the database is opened read-only.
+- For Firebird, leave **Server** empty for a database on this computer. The Firebird client library (`fbclient.dll`) must be installed, or chosen in **Client library**; it has to match the designer (32-bit).
+- The connection and query are remembered in the designer's preferences. The password is not saved (it is kept only until the designer closes), and nothing is stored in the `.vrt` file.
+- The whole result is loaded, so limit large tables in the query (for example `select first 500 ...` on Firebird, `... limit 500` on SQLite).
+- **Report > Use Sample Data** switches back. Opening a built-in sample, template or demo report also switches back.
+- This is for designing only. Your application still supplies its own dataset to the report at runtime.
+
 ## Keyboard Shortcuts
 | Action | Shortcut |
 |--------|----------|

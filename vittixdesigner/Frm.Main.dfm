@@ -934,6 +934,17 @@ object frmMain: TfrmMain
         Caption = '&Styles...'
         OnClick = mnuStylesClick
       end
+      object mnuSepData: TMenuItem
+        Caption = '-'
+      end
+      object mnuDataConnection: TMenuItem
+        Caption = '&Data Connection...'
+        OnClick = mnuDataConnectionClick
+      end
+      object mnuSampleData: TMenuItem
+        Caption = '&Use Sample Data'
+        OnClick = mnuSampleDataClick
+      end
       object mnuSep11: TMenuItem
         Caption = '-'
       end

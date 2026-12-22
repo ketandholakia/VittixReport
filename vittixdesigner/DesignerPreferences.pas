@@ -9,6 +9,7 @@ uses
   System.IOUtils,
   System.Generics.Collections,
   System.IniFiles,
+  System.NetEncoding,
   Vcl.Controls,
   Vcl.Forms,
   Vcl.Graphics,
@@ -334,12 +335,54 @@ end;
 
 procedure TDesignerPreferencesService.LoadDataConnection(
   var ASettings: TDesignerDbSettings);
+var
+  Ini: TCustomIniFile;
+  OwnsIni: Boolean;
+  Encoded: string;
 begin
+  Ini := AcquireIni(OwnsIni);
+  try
+    if SameText(Ini.ReadString('DataConnection', 'Type', ''), 'Firebird') then
+      ASettings.Kind := dbFirebird
+    else
+      ASettings.Kind := dbSQLite;
+    ASettings.Database := Ini.ReadString('DataConnection', 'Database', '');
+    ASettings.Server := Ini.ReadString('DataConnection', 'Server', '');
+    ASettings.UserName := Ini.ReadString('DataConnection', 'User', '');
+    ASettings.ClientLibrary := Ini.ReadString('DataConnection', 'ClientLibrary', '');
+    // The query is encoded because an INI value cannot span lines.
+    Encoded := Ini.ReadString('DataConnection', 'Query', '');
+    try
+      ASettings.SQL := TNetEncoding.Base64String.Decode(Encoded);
+    except
+      ASettings.SQL := ''; // a hand-edited value must not stop the dialog
+    end;
+  finally
+    ReleaseIni(Ini, OwnsIni, False);
+  end;
 end;
 
 procedure TDesignerPreferencesService.SaveDataConnection(
   const ASettings: TDesignerDbSettings);
+var
+  Ini: TCustomIniFile;
+  OwnsIni: Boolean;
 begin
+  Ini := AcquireIni(OwnsIni);
+  try
+    if ASettings.Kind = dbFirebird then
+      Ini.WriteString('DataConnection', 'Type', 'Firebird')
+    else
+      Ini.WriteString('DataConnection', 'Type', 'SQLite');
+    Ini.WriteString('DataConnection', 'Database', ASettings.Database);
+    Ini.WriteString('DataConnection', 'Server', ASettings.Server);
+    Ini.WriteString('DataConnection', 'User', ASettings.UserName);
+    Ini.WriteString('DataConnection', 'ClientLibrary', ASettings.ClientLibrary);
+    Ini.WriteString('DataConnection', 'Query',
+      TNetEncoding.Base64String.Encode(ASettings.SQL));
+  finally
+    ReleaseIni(Ini, OwnsIni, True);
+  end;
 end;
 
 procedure TDesignerPreferencesService.LoadRecentFiles(ARecentFiles: TList<string>);

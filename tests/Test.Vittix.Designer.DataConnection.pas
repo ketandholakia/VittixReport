@@ -206,7 +206,7 @@ end;
 
 procedure TDesignerDataConnectionTests.Test_Firebird_ReadsAndRefusesWrites;
 var
-  C: TDesignerDbConnection;
+  C, Second: TDesignerDbConnection;
   Setup: TFDConnection;
   S: TDesignerDbSettings;
   Password: string;
@@ -245,6 +245,14 @@ begin
     C.Connect(S, Password);
     Assert.IsNotNull(C.DataSet);
     Assert.AreEqual('a', C.DataSet.Fields[0].AsString);
+    // Changing the query opens a second connection before the first is freed.
+    Second := TDesignerDbConnection.Create(nil);
+    try
+      Second.Connect(S, Password);
+      Assert.AreEqual('a', Second.DataSet.Fields[0].AsString);
+    finally
+      Second.Free;
+    end;
     Assert.WillRaiseAny(
       procedure
       begin
@@ -317,11 +325,16 @@ begin
     Assert.IsTrue(Host.Connected);
     Assert.IsTrue(Source.DataSet <> Sample);
     Assert.AreEqual('Name', Source.DataSet.Fields[0].FieldName);
+    // The query's fields win over the names saved in the report.
+    Designer.Report.FieldNames.Add('Saved');
+    Assert.AreEqual('Name,Qty', string.Join(',', Host.FieldNames));
     Assert.IsTrue(Designer.DataSet = Source.DataSet);
 
     Host.DropConnection(Sample);
     Assert.IsFalse(Host.Connected);
     Assert.IsTrue(Source.DataSet = Sample);
+    Assert.AreEqual('Saved', string.Join(',', Host.FieldNames));
+    Assert.AreEqual(0, Designer.Report.FieldNames.IndexOf('Saved'), 'untouched');
     Assert.IsTrue(Designer.DataSet = Sample);
   finally
     Host.Free;

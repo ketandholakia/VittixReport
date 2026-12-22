@@ -139,7 +139,8 @@ click **Apply Properties** to commit the change back to the object via
 
 ## Wiring a Live DataSet at Runtime
 
-The designer itself uses `nil` for the dataset. In your own host application
+The designer works on built-in sample data, or on a query chosen with
+Report → Data Connection… (see `USER_MANUAL.md`). In your own host application
 you can embed `TVittixReportDesigner` and drive the engine like this:
 
 ```delphi
