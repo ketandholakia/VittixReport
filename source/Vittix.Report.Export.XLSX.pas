@@ -609,8 +609,10 @@ begin
       else
         FontId := 0;
 
-      // Underlined and struck-out cells need a font of their own.
-      if Cell.FontStyle * [fsUnderline, fsStrikeOut] <> [] then
+      // Underlined, struck-out and italic-only cells need a font of their own:
+      // the three built-in ones cover plain, bold and bold italic.
+      if (Cell.FontStyle * [fsUnderline, fsStrikeOut] <> []) or
+         (Cell.FontStyle * [fsBold, fsItalic] = [fsItalic]) then
       begin
         DecoratedFont := '<font>';
         if fsBold in Cell.FontStyle then
