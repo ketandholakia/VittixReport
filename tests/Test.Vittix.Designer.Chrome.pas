@@ -13,6 +13,7 @@ uses
   System.Classes,
   Vcl.Forms,
   Vcl.ExtCtrls,
+  Vcl.StdCtrls,
   Vittix.Report.Objects,
   Vittix.Report.Objects.Chart,
   Vittix.Report.Objects.CrossTab,
@@ -30,6 +31,7 @@ type
   public
     [Test] procedure Test_PageSetup_BannerIsPainted;
     [Test] procedure Test_BandManager_BannerIsPainted;
+    [Test] procedure Test_BandManager_TitleIsNotGarbled;
     [Test] procedure Test_EveryObjectHasItsOwnToolIcon;
     [Test] procedure Test_TreeIcons_ChartCrossTabUnknown;
   end;
@@ -66,6 +68,19 @@ begin
   Form := TfrmBandManager.Create(nil);
   try
     AssertBannerPainted(Form);
+  finally
+    Form.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_BandManager_TitleIsNotGarbled;
+var
+  Form: TfrmBandManager;
+begin
+  Form := TfrmBandManager.Create(nil);
+  try
+    Assert.Contains((Form.FindComponent('lblTitle') as TLabel).Caption,
+      'Band Manager ' + #$2014 + ' Add');
   finally
     Form.Free;
   end;
