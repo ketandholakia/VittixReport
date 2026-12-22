@@ -790,6 +790,8 @@ and must keep `.vrt` backward compatibility.
    Still parked: N-up/booklet, paper trays.
 2. **Preview export menu.** `Frm.Preview.pas` offers only Print and Save as PDF;
    add export-to-HTML/XLSX/Text and email from preview (exporters already exist).
+   HTML, Excel, CSV and (2026-12-22) Text are in the preview's Save dialog;
+   email from preview remains parked.
 3. **PDF navigation.** Outline/bookmarks and TOC, hyperlinks (note
    `LayoutBookmarks.pas` is dataset-record bookmarks, not PDF navigation).
    **Slices A, B and C DONE (post-1.0):** `TReportExportDocument.Bookmarks` + the vector
@@ -827,7 +829,9 @@ and must keep `.vrt` backward compatibility.
    DISTINCT/conditional aggregates and median/stddev/variance (DONE
    2026-12-22, modern mode: MEDIAN, VARIANCE, STDDEV, VARIANCEP, STDDEVP,
    COUNTDISTINCT; conditional sums use AGG(IF(cond, x, NULL))),
-   running/page/group-scoped totals, cross-dataset lookup, user-defined
+   running totals (DONE 2026-12-22: RUNNINGSUM, RUNNINGCOUNT,
+   REPORTRUNNINGSUM on master data rows), page totals / carried forward (DONE
+   2026-12-22: PAGESUM, PAGECOUNT, REPORTRUNNINGSUM in page bands), cross-dataset lookup, user-defined
    functions (UDS aggregates = BUG-005 above).
 8. **Conditional formatting.** DONE (colours): ordered `StyleRules` on text
    objects (condition + optional font/background/border colour, later rule wins,
@@ -835,13 +839,18 @@ and must keep `.vrt` backward compatibility.
    (`StyleName` on an object, `RuleStyle` on a rule). Parked: designer editors
    for rules and styles DONE (Report > Styles..., and the Style Rules row in the
    property panel). Renaming a style in that dialog now also updates every
-   object and rule that used it (DONE 2026-12-22). Parked: bold / italic / size in rules
-   (they change text measurement), non-text objects, multi-object rule editing.
-9. **Designer data access.** Connection dialog is SQLite-only; query builder
-   for other `TDataSet` providers, group-sorting controls, filter UI.
+   object and rule that used it (DONE 2026-12-22). Bold / italic in named styles
+   and rules (on / off / unchanged) DONE 2026-12-22. Font size, underline
+   and strikeout in named styles and rules DONE 2026-12-22. Parked: non-text
+   objects, multi-object rule editing.
+9. **Designer data access.** Designing against one read-only SQLite or Firebird
+   query (Report > Data Connection...) DONE 2026-12-22. Parked: report-level
+   sorting and filtering (file format change), more than one named query, a
+   query builder, other `TDataSet` providers.
 
 *P3 — new exporters and PDF hardening*
-10. **Formats.** CSV (escaped/typed), JSON data, DOCX, RTF, ODT, PNG/TIFF
+10. **Formats.** CSV DONE 2026-12-22 (from the rendered pages, values as
+    displayed). Parked: typed values / JSON data, DOCX, RTF, ODT, PNG/TIFF
     multipage image export.
 11. **PDF extras.** PDF/A, encryption/permissions, digital signatures,
     attachments, tagged/accessible output.
@@ -856,8 +865,9 @@ and must keep `.vrt` backward compatibility.
     Code 93 supports the 43 standard characters; Full ASCII DONE
     2026-12-22 as its own `Symbology` value (plain Code 93 still upcases). Slice 2 also fixed the EAN-13
     even-parity code for digit 2.)* ITF-14 bearer bars DONE 2026-12-22 (`BearerBar`
-    property, default off, key written only when on). Still parked: PDF417,
-    DataMatrix, Aztec, GS1, EAN/UPC add-ons, EAN-style text placement.
+    property, default off, key written only when on). EAN/UPC add-ons DONE
+    2026-12-22 (`value+12` / `value+12345`; no new property). Still parked:
+    PDF417, DataMatrix, Aztec, GS1, EAN-style text placement.
     (EAN-8 etc. are linear; the engine unit is `Objects.Barcode.pas`.)
 16. **Text:** rich-text editor, rotation/vertical text (today: HTML subset via
     `AllowHTML` in `MemoExport.pas`).

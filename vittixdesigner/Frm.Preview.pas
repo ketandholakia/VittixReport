@@ -1050,7 +1050,7 @@ begin
     try
       // Reuse the export document captured by LoadReport; do not rerun the
       // engine just to save the file.  The file extension picks the format
-      // (PDF, HTML or Excel); the selected filter is the fallback.
+      // (PDF, HTML, Excel, CSV or text); the selected filter is the fallback.
       ExportPreviewDocument(FExportDocument, Dlg.FileName,
         PreviewExportFormatFor(Dlg.FileName, Dlg.FilterIndex));
       FLastExportDir := ExtractFileDir(Dlg.FileName);

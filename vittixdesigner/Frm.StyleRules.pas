@@ -4,8 +4,8 @@ unit Frm.StyleRules;
   Frm.StyleRules
   ==============
   "Style Rules" dialog: edit the ordered conditional style rules of one text
-  object. Each rule has a condition, an optional named style and optional font /
-  background / border colours; every rule whose condition is true applies in
+  object. Each rule has a condition, an optional named style, optional font /
+  background / border colours and bold / italic; every rule whose condition is true applies in
   list order and a later rule overrides an earlier one.
 
   The form is built in code and holds no report state; the caller loads rows
@@ -13,7 +13,8 @@ unit Frm.StyleRules;
   and warnings live in Frm.StyleRules.Helpers (pure, unit-tested).
 
   Double-click: Condition opens the caller's expression editor, Style offers the
-  defined styles, a colour cell opens the colour picker.
+  defined styles, a colour cell opens the colour picker, Bold / Italic steps
+  through empty, On and Off.
 }
 
 interface
@@ -83,6 +84,11 @@ const
   COL_FONT = 2;
   COL_BACK = 3;
   COL_BORDER = 4;
+  COL_BOLD = 5;
+  COL_ITALIC = 6;
+  COL_UNDERLINE = 7;
+  COL_STRIKEOUT = 8;
+  COL_SIZE = 9;
 
 constructor TfrmStyleRules.Create(AOwner: TComponent);
 begin
@@ -90,41 +96,52 @@ begin
   Caption := 'Style Rules';
   BorderStyle := bsDialog;
   Position := poMainFormCenter;
-  ClientWidth := 640;
+  ClientWidth := 906;
   ClientHeight := 372;
   FMode := emLegacy;
 
   FHint := TLabel.Create(Self);
   FHint.Parent := Self;
-  FHint.SetBounds(16, 12, 608, 48);
+  FHint.SetBounds(16, 12, 874, 48);
   FHint.AutoSize := False;
   FHint.WordWrap := True;
   FHint.Caption :=
     'Rules apply top to bottom: every rule whose condition is true applies, ' +
-    'and a later rule overrides an earlier one for any colour both set. ' +
-    'Double-click Condition to edit it, Style to pick a named style, or a ' +
-    'colour cell to pick a colour. An empty colour is left unchanged.';
+    'and a later rule overrides an earlier one for anything both set. ' +
+    'Double-click Condition to edit it, Style to pick a named style, a ' +
+    'colour cell to pick a colour, or Bold, Italic, Underline or Strikeout ' +
+    'to switch it; type the Size in points. An empty cell is left unchanged.';
 
   FGrid := TStringGrid.Create(Self);
   FGrid.Parent := Self;
-  FGrid.SetBounds(16, 68, 608, 224);
-  FGrid.ColCount := 5;
+  FGrid.SetBounds(16, 68, 874, 224);
+  FGrid.ColCount := 10;
   FGrid.RowCount := 2;
   FGrid.FixedRows := 1;
   FGrid.FixedCols := 0;
   FGrid.Options := FGrid.Options + [goEditing, goColSizing, goTabs] -
     [goRangeSelect];
   FGrid.DefaultRowHeight := 22;
-  FGrid.ColWidths[COL_COND] := 200;
+  FGrid.ColWidths[COL_COND] := 190;
   FGrid.ColWidths[COL_STYLE] := 100;
   FGrid.ColWidths[COL_FONT] := 96;
   FGrid.ColWidths[COL_BACK] := 96;
   FGrid.ColWidths[COL_BORDER] := 96;
+  FGrid.ColWidths[COL_BOLD] := 56;
+  FGrid.ColWidths[COL_ITALIC] := 56;
+  FGrid.ColWidths[COL_UNDERLINE] := 62;
+  FGrid.ColWidths[COL_STRIKEOUT] := 62;
+  FGrid.ColWidths[COL_SIZE] := 40;
   FGrid.Cells[COL_COND, 0] := 'Condition';
   FGrid.Cells[COL_STYLE, 0] := 'Style';
   FGrid.Cells[COL_FONT, 0] := 'Font colour';
   FGrid.Cells[COL_BACK, 0] := 'Background';
   FGrid.Cells[COL_BORDER, 0] := 'Border colour';
+  FGrid.Cells[COL_BOLD, 0] := 'Bold';
+  FGrid.Cells[COL_ITALIC, 0] := 'Italic';
+  FGrid.Cells[COL_UNDERLINE, 0] := 'Underline';
+  FGrid.Cells[COL_STRIKEOUT, 0] := 'Strikeout';
+  FGrid.Cells[COL_SIZE, 0] := 'Size';
   FGrid.OnDblClick := GridDblClick;
   FGrid.OnDrawCell := GridDrawCell;
   FGrid.Row := 1;
@@ -162,14 +179,14 @@ begin
 
   FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := Self;
-  FBtnOK.SetBounds(456, 332, 80, 28);
+  FBtnOK.SetBounds(722, 332, 80, 28);
   FBtnOK.Caption := 'OK';
   FBtnOK.Default := True;
   FBtnOK.ModalResult := mrOk;
 
   FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := Self;
-  FBtnCancel.SetBounds(544, 332, 80, 28);
+  FBtnCancel.SetBounds(810, 332, 80, 28);
   FBtnCancel.Caption := 'Cancel';
   FBtnCancel.Cancel := True;
   FBtnCancel.ModalResult := mrCancel;
@@ -197,6 +214,11 @@ begin
     FGrid.Cells[COL_FONT, I + 1] := ARows[I].FontColor;
     FGrid.Cells[COL_BACK, I + 1] := ARows[I].Background;
     FGrid.Cells[COL_BORDER, I + 1] := ARows[I].BorderColor;
+    FGrid.Cells[COL_BOLD, I + 1] := ARows[I].Bold;
+    FGrid.Cells[COL_ITALIC, I + 1] := ARows[I].Italic;
+    FGrid.Cells[COL_UNDERLINE, I + 1] := ARows[I].Underline;
+    FGrid.Cells[COL_STRIKEOUT, I + 1] := ARows[I].StrikeOut;
+    FGrid.Cells[COL_SIZE, I + 1] := ARows[I].FontSize;
   end;
   if FGrid.RowCount < 2 then
     FGrid.RowCount := 2; // keep one blank editable row; blank rows are skipped
@@ -216,9 +238,16 @@ begin
     R.FontColor := Trim(FGrid.Cells[COL_FONT, I]);
     R.Background := Trim(FGrid.Cells[COL_BACK, I]);
     R.BorderColor := Trim(FGrid.Cells[COL_BORDER, I]);
+    R.Bold := Trim(FGrid.Cells[COL_BOLD, I]);
+    R.Italic := Trim(FGrid.Cells[COL_ITALIC, I]);
+    R.Underline := Trim(FGrid.Cells[COL_UNDERLINE, I]);
+    R.StrikeOut := Trim(FGrid.Cells[COL_STRIKEOUT, I]);
+    R.FontSize := Trim(FGrid.Cells[COL_SIZE, I]);
     // A completely blank row is just spare grid space, not a rule.
     if (R.Condition = '') and (R.StyleName = '') and (R.FontColor = '') and
-       (R.Background = '') and (R.BorderColor = '') then
+       (R.Background = '') and (R.BorderColor = '') and (R.Bold = '') and
+       (R.Italic = '') and (R.Underline = '') and (R.StrikeOut = '') and
+       (R.FontSize = '') then
       Continue;
     SetLength(Result, N + 1);
     Result[N] := R;
@@ -335,6 +364,10 @@ begin
           Menu.Free;
         end;
       end;
+    COL_SIZE: ; // typed, not picked
+    COL_BOLD, COL_ITALIC, COL_UNDERLINE, COL_STRIKEOUT:
+      FGrid.Cells[FGrid.Col, FGrid.Row] :=
+        NextStyleFlagText(FGrid.Cells[FGrid.Col, FGrid.Row]);
   else
     Dlg := TColorDialog.Create(Self);
     try
@@ -355,7 +388,7 @@ var
   C: TColor;
   Sw: TRect;
 begin
-  if (ARow < 1) or (ACol < COL_FONT) then Exit;
+  if (ARow < 1) or not (ACol in [COL_FONT, COL_BACK, COL_BORDER]) then Exit;
   if TryStyleTextToColor(FGrid.Cells[ACol, ARow], C) and (C <> clNone) then
   begin
     Sw := System.Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,

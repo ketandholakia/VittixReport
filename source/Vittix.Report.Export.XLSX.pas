@@ -38,7 +38,8 @@ uses
   System.Math,
   System.StrUtils,
   System.Types,
-  Winapi.Windows;
+  Winapi.Windows,
+  Vittix.Report.Export.Grid;
 
 type
   // Helper to store grouped text objects for grid mapping
@@ -415,10 +416,12 @@ var
   FillsXml, BordersXml, CellXfsXml: string;
   SheetXml: string;
   CurrentRow: Integer;
-  RowCounter, ColumnIndex: Integer;
+  RowCounter: Integer;
   ColumnPositions: TList<Integer>;
   FillOrder, BorderOrder: TList<Integer>;  // deterministic creation order
   XfOrder: TList<string>;
+  DecoratedFonts: TArray<string>; // underlined / struck-out fonts, ids 3..
+  DecoratedFont, DecoratedXml: string;
 begin
   AllCells := TList<TXLSXCell>.Create;
   ColWidths := TDictionary<Integer, Integer>.Create;
@@ -488,11 +491,7 @@ begin
     AllCells.Sort(TComparer<TXLSXCell>.Construct(
       function(const Left, Right: TXLSXCell): Integer
       begin
-        // Group by roughly 5 pixels
-        if Abs(Left.Y - Right.Y) > 5 then
-          Result := Left.Y - Right.Y
-        else
-          Result := Left.X - Right.X;
+        Result := CompareGridPosition(Left.X, Left.Y, Right.X, Right.Y);
       end));
 
     // R-04: establish one geometry-derived column map for the whole
@@ -501,16 +500,9 @@ begin
     // column, matching the tolerance already used for row grouping.
     for I := 0 to AllCells.Count - 1 do
     begin
-      ColumnIndex := -1;
-      for Key := 0 to ColumnPositions.Count - 1 do
-        if Abs(AllCells[I].X - ColumnPositions[Key]) <= 5 then
-        begin
-          ColumnIndex := Key;
-          Break;
-        end;
-      if ColumnIndex < 0 then
+      if GridColumnOf(ColumnPositions, AllCells[I].X) = 0 then
       begin
-        ColumnPositions.Add(AllCells[I].X);
+        AddGridColumn(ColumnPositions, AllCells[I].X);
         // R-11: fail early, before the O(cells x columns) mapping and the
         // sheet assembly below do any more work on an unrepresentable grid.
         TReportXLSXExporter.ValidateGridLimits(0, ColumnPositions.Count);
@@ -526,20 +518,14 @@ begin
     for I := 0 to AllCells.Count - 1 do
     begin
       Cell := AllCells[I];
-      if Abs(Cell.Y - LastY) > 5 then
+      if not SameGridLine(Cell.Y, LastY) then
       begin
         Inc(RowCounter);
         LastY := Cell.Y;
       end;
       TReportXLSXExporter.ValidateGridLimits(RowCounter, ColumnPositions.Count);
       Cell.Row := RowCounter;
-      Cell.Col := 0;
-      for ColumnIndex := 0 to ColumnPositions.Count - 1 do
-        if Abs(Cell.X - ColumnPositions[ColumnIndex]) <= 5 then
-        begin
-          Cell.Col := ColumnIndex + 1;
-          Break;
-        end;
+      Cell.Col := GridColumnOf(ColumnPositions, Cell.X);
       if Cell.Col = 0 then
         raise Exception.CreateFmt(
           'Internal XLSX column mapping failed for X=%d.', [Cell.X]);
@@ -623,6 +609,31 @@ begin
       else
         FontId := 0;
 
+      // Underlined, struck-out and italic-only cells need a font of their own:
+      // the three built-in ones cover plain, bold and bold italic.
+      if (Cell.FontStyle * [fsUnderline, fsStrikeOut] <> []) or
+         (Cell.FontStyle * [fsBold, fsItalic] = [fsItalic]) then
+      begin
+        DecoratedFont := '<font>';
+        if fsBold in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<b/>';
+        if fsItalic in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<i/>';
+        if fsStrikeOut in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<strike/>';
+        if fsUnderline in Cell.FontStyle then
+          DecoratedFont := DecoratedFont + '<u/>';
+        DecoratedFont := DecoratedFont +
+          '<sz val="11"/><name val="Calibri"/></font>';
+        FontId := 0;
+        while (FontId < Length(DecoratedFonts)) and
+              (DecoratedFonts[FontId] <> DecoratedFont) do
+          Inc(FontId);
+        if FontId = Length(DecoratedFonts) then
+          DecoratedFonts := DecoratedFonts + [DecoratedFont];
+        Inc(FontId, 3);
+      end;
+
       if Cell.FillColor = clNone then
         FillId := 0
       else if not FillIds.TryGetValue(Cell.FillColor, FillId) then
@@ -689,12 +700,17 @@ begin
         [Parts[0], Parts[1], Parts[2]]);
     end;
 
+    DecoratedXml := '';
+    for DecoratedFont in DecoratedFonts do
+      DecoratedXml := DecoratedXml + DecoratedFont;
+
     Styles := TStringStream.Create('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<fonts count="3">' +
+      '<fonts count="' + IntToStr(3 + Length(DecoratedFonts)) + '">' +
       '<font><sz val="11"/><name val="Calibri"/></font>' +                          // style 0: default
       '<font><b/><sz val="11"/><name val="Calibri"/></font>' +                      // style 1: bold
       '<font><b/><i/><sz val="11"/><name val="Calibri"/></font>' +                  // style 2: bold+italic
+      DecoratedXml +
       '</fonts>' +
       '<fills count="' + IntToStr(2 + FillOrder.Count) + '">' +
       '<fill><patternFill patternType="none"/></fill>' +
@@ -813,6 +829,8 @@ begin
               SheetXml := SheetXml + '<b/>';
             if fsItalic in Run.FontStyle then
               SheetXml := SheetXml + '<i/>';
+            if fsStrikeOut in Run.FontStyle then
+              SheetXml := SheetXml + '<strike/>';
             if fsUnderline in Run.FontStyle then
               SheetXml := SheetXml + '<u/>';
 

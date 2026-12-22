@@ -28,6 +28,9 @@ type
     [Test] procedure Test_Export_Html_WritesHtmlDocument;
     [Test] procedure Test_Export_Xlsx_WritesZipPackage;
     [Test] procedure Test_Export_MissingDirectory_RaisesForEveryFormat;
+    [Test] procedure Test_Text_IsOfferedAfterCsv;
+    [Test] procedure Test_Export_Text_RowsAndPages;
+    [Test] procedure Test_Export_Text_EmptyDocument;
   end;
 
 implementation
@@ -73,7 +76,7 @@ end;
 procedure TPreviewExportTests.Test_Filter_ListsPdfHtmlExcelInOrder;
 var
   F: string;
-  PPdf, PHtml, PXlsx: Integer;
+  PPdf, PHtml, PXlsx, PCsv: Integer;
 begin
   F := PreviewExportFileFilter;
   PPdf := Pos('*.pdf', F);
@@ -82,6 +85,11 @@ begin
   Assert.IsTrue(PPdf > 0, 'filter offers PDF');
   Assert.IsTrue(PHtml > PPdf, 'filter offers HTML after PDF');
   Assert.IsTrue(PXlsx > PHtml, 'filter offers Excel after HTML');
+  PCsv := Pos('*.csv', F);
+  Assert.IsTrue(PCsv > PXlsx, 'filter offers CSV after Excel');
+  Assert.AreEqual(Ord(pefCsv), Ord(PreviewExportFormatFor('a', 4)));
+  Assert.AreEqual(Ord(pefCsv), Ord(PreviewExportFormatFor('a.CSV', 1)));
+  Assert.AreEqual('csv', PreviewExportDefaultExt(pefCsv));
 end;
 
 procedure TPreviewExportTests.Test_Format_ExtensionBeatsFilterIndex;
@@ -97,12 +105,12 @@ begin
   Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a', 1)));
   Assert.AreEqual(Ord(pefHtml), Ord(PreviewExportFormatFor('a', 2)));
   Assert.AreEqual(Ord(pefXlsx), Ord(PreviewExportFormatFor('a', 3)));
-  Assert.AreEqual(Ord(pefHtml), Ord(PreviewExportFormatFor('a.txt', 2)));
+  Assert.AreEqual(Ord(pefHtml), Ord(PreviewExportFormatFor('a.dat', 2)));
 end;
 
 procedure TPreviewExportTests.Test_Format_UnknownEverything_IsPdf;
 begin
-  Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a.txt', 4)));
+  Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a.dat', 6)));
   Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('a', 0)));
   Assert.AreEqual(Ord(pefPdf), Ord(PreviewExportFormatFor('', 99)));
 end;
@@ -183,6 +191,74 @@ begin
   finally
     Doc.Free;
   end;
+end;
+
+procedure TPreviewExportTests.Test_Text_IsOfferedAfterCsv;
+var
+  F: string;
+begin
+  F := PreviewExportFileFilter;
+  Assert.IsTrue(Pos('*.txt', F) > Pos('*.csv', F), 'filter offers Text after CSV');
+  Assert.IsTrue(Pos('*.*', F) > Pos('*.txt', F), 'All Files stays last');
+  Assert.AreEqual(Ord(pefText), Ord(PreviewExportFormatFor('a', 5)));
+  Assert.AreEqual(Ord(pefText), Ord(PreviewExportFormatFor('a.TXT', 1)));
+  Assert.AreEqual('txt', PreviewExportDefaultExt(pefText));
+end;
+
+procedure TPreviewExportTests.Test_Export_Text_RowsAndPages;
+var
+  Doc: TReportExportDocument;
+  Dest: string;
+  Bytes: TBytes;
+
+  procedure Add(APage: TReportExportPage; ALeft, ATop: Integer;
+    const AText: string);
+  var
+    Cmd: TReportExportTextCommand;
+  begin
+    Cmd := TReportExportTextCommand.Create;
+    Cmd.Bounds := Rect(ALeft, ATop, ALeft + 100, ATop + 20);
+    Cmd.Text := AText;
+    APage.Commands.Add(Cmd);
+  end;
+
+var
+  Page: TReportExportPage;
+begin
+  Dest := TPath.Combine(FTempDir, 'out.txt');
+  Doc := TReportExportDocument.Create;
+  try
+    Page := Doc.AddPage(600, 800);
+    Add(Page, 200, 10, 'Qty');
+    Add(Page, 10, 10, 'Name');
+    Add(Page, 10, 40, #$0A95#$0AC7#$0AB3#$0AC1); // Gujarati
+    Page := Doc.AddPage(600, 800);
+    Add(Page, 10, 10, 'Page two');
+    ExportPreviewDocument(Doc, Dest, pefText);
+  finally
+    Doc.Free;
+  end;
+  Bytes := TFile.ReadAllBytes(Dest);
+  Assert.IsTrue((Length(Bytes) > 3) and (Bytes[0] = $EF) and (Bytes[1] = $BB)
+    and (Bytes[2] = $BF), 'UTF-8 with a byte order mark');
+  Assert.AreEqual('Name'#9'Qty'#13#10 + #$0A95#$0AC7#$0AB3#$0AC1 +
+    #13#10#13#10'Page two'#13#10, TFile.ReadAllText(Dest, TEncoding.UTF8));
+end;
+
+procedure TPreviewExportTests.Test_Export_Text_EmptyDocument;
+var
+  Doc: TReportExportDocument;
+  Dest: string;
+begin
+  Dest := TPath.Combine(FTempDir, 'empty.txt');
+  Doc := TReportExportDocument.Create;
+  try
+    ExportPreviewDocument(Doc, Dest, pefText);
+  finally
+    Doc.Free;
+  end;
+  Assert.IsTrue(TFile.Exists(Dest));
+  Assert.AreEqual('', TFile.ReadAllText(Dest, TEncoding.UTF8));
 end;
 
 initialization

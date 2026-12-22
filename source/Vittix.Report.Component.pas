@@ -55,6 +55,7 @@ uses
   Vittix.Report.Export.Text,
   Vittix.Report.Export.HTML,
   Vittix.Report.Export.XLSX,
+  Vittix.Report.Export.CSV,
   Vittix.Report.Interfaces,
   Vittix.Report.UserDataSet;
 
@@ -194,6 +195,12 @@ type
     procedure ExportToXLSX(const AFileName: string); overload;
     procedure ExportToXLSX(AStream: TStream); overload;
     procedure ExportToText(const AFileName: string);
+    procedure ExportToCSV(const AFileName: string); overload;
+    procedure ExportToCSV(AStream: TStream); overload;
+    procedure ExportToCSV(const AFileName: string;
+      const AOptions: TReportCSVOptions); overload;
+    procedure ExportToCSV(AStream: TStream;
+      const AOptions: TReportCSVOptions); overload;
     procedure ExportWith(const AExporter: IReportExporter; const AFileName: string);
 
     { Returns a freshly deserialised model — caller must free }
@@ -988,6 +995,42 @@ begin
     procedure(const ADoc: TReportExportDocument)
     begin
       TReportXLSXExporter.ExportToStream(ADoc.Pages, AStream);
+    end);
+end;
+
+procedure TVittixReport.ExportToCSV(const AFileName: string);
+begin
+  ExportToCSV(AFileName, TReportCSVOptions.Defaults);
+end;
+
+procedure TVittixReport.ExportToCSV(AStream: TStream);
+begin
+  ExportToCSV(AStream, TReportCSVOptions.Defaults);
+end;
+
+procedure TVittixReport.ExportToCSV(const AFileName: string;
+  const AOptions: TReportCSVOptions);
+var
+  Options: TReportCSVOptions;
+begin
+  Options := AOptions; // an anonymous method cannot capture a const record
+  RunPreparedExportDoc(
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportCSVExporter.ExportToFile(ADoc.Pages, AFileName, Options);
+    end);
+end;
+
+procedure TVittixReport.ExportToCSV(AStream: TStream;
+  const AOptions: TReportCSVOptions);
+var
+  Options: TReportCSVOptions;
+begin
+  Options := AOptions;
+  RunPreparedExportDoc(AStream,
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportCSVExporter.ExportToStream(ADoc.Pages, AStream, Options);
     end);
 end;
 

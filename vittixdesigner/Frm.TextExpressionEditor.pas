@@ -247,6 +247,11 @@ begin
   FFunctionList.Items.Add('VARIANCEP([FieldName])');
   FFunctionList.Items.Add('STDDEVP([FieldName])');
   FFunctionList.Items.Add('COUNTDISTINCT([FieldName])');
+  FFunctionList.Items.Add('RUNNINGSUM([FieldName])');
+  FFunctionList.Items.Add('RUNNINGCOUNT([FieldName])');
+  FFunctionList.Items.Add('REPORTRUNNINGSUM([FieldName])');
+  FFunctionList.Items.Add('PAGESUM([FieldName])');
+  FFunctionList.Items.Add('PAGECOUNT([FieldName])');
 end;
 
 procedure TfrmTextExpressionEditor.UpdateGuidance;

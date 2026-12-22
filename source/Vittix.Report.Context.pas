@@ -45,11 +45,20 @@ uses
 
 type
   { A named, reusable text style. clNone (System.UITypes) = colour not set. }
+  { Bold / italic in a named style or style rule: keep what came before, or
+    switch it on or off. Default(...) gives rsfUnchanged. }
+  TReportStyleFlag = (rsfUnchanged, rsfOn, rsfOff);
+
   TReportStyleDef = record
     Name: string;
     FontColor: TColor;
     Background: TColor;
     BorderColor: TColor;
+    Bold: TReportStyleFlag;
+    Italic: TReportStyleFlag;
+    FontSize: Integer;   // points; 0 = unchanged
+    Underline: TReportStyleFlag;
+    StrikeOut: TReportStyleFlag;
   end;
 
   IReportRenderHooks = interface;
@@ -98,6 +107,16 @@ type
     PageNumber:  Integer;   // 1-based current page number
     TotalPages:  Integer;   // 0 until the engine finishes (two-pass becomes possible later)
     RowNumber:   Integer;   // 1-based master row number; 0 outside data rows
+    // Row number of the first row of the current group, for running totals:
+    // 0 = no group (count from the first row), -1 = not on the master data
+    // rows (running totals are then null).
+    GroupStartRow: Integer;
+    // Page totals. PageFirstRow: in a page footer, the first data row placed on
+    // the page, or -1 when it holds none; 0 elsewhere. PageLastRow: in a page
+    // header or footer, the last data row placed so far, or -1 when none yet;
+    // 0 elsewhere.
+    PageFirstRow: Integer;
+    PageLastRow: Integer;
     PageBottom:   Integer;   // printable page bottom in the current canvas coordinate space
 
     { Report metadata }

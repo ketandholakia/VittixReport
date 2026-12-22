@@ -30,6 +30,11 @@ type
     FontColor: string;
     Background: string;
     BorderColor: string;
+    Bold: string;    // '' (unchanged), 'On' or 'Off'
+    Italic: string;
+    FontSize: string; // '' (unchanged) or points
+    Underline: string;
+    StrikeOut: string;
   end;
 
   TRuleRows = TArray<TRuleRow>;
@@ -72,6 +77,11 @@ begin
     Result[I].FontColor := ColorToStyleText(ARules[I].FontColor);
     Result[I].Background := ColorToStyleText(ARules[I].Background);
     Result[I].BorderColor := ColorToStyleText(ARules[I].BorderColor);
+    Result[I].Bold := StyleFlagToText(ARules[I].Bold);
+    Result[I].Italic := StyleFlagToText(ARules[I].Italic);
+    Result[I].Underline := StyleFlagToText(ARules[I].Underline);
+    Result[I].StrikeOut := StyleFlagToText(ARules[I].StrikeOut);
+    Result[I].FontSize := StyleSizeToText(ARules[I].FontSize);
   end;
 end;
 
@@ -97,6 +107,11 @@ begin
     Result[I].FontColor := ColourOf(ARows[I].FontColor);
     Result[I].Background := ColourOf(ARows[I].Background);
     Result[I].BorderColor := ColourOf(ARows[I].BorderColor);
+    TryStyleTextToFlag(ARows[I].Bold, Result[I].Bold);
+    TryStyleTextToFlag(ARows[I].Italic, Result[I].Italic);
+    TryStyleTextToFlag(ARows[I].Underline, Result[I].Underline);
+    TryStyleTextToFlag(ARows[I].StrikeOut, Result[I].StrikeOut);
+    TryStyleTextToSize(ARows[I].FontSize, Result[I].FontSize);
   end;
 end;
 
@@ -104,7 +119,9 @@ function ValidateRuleRows(const ARows: TRuleRows;
   const AStyles: TArray<TReportStyleDef>; out AMessage: string): Boolean;
 var
   I, J: Integer;
+  Size: Integer;
   C: TColor;
+  F: TReportStyleFlag;
   Found: Boolean;
 begin
   AMessage := '';
@@ -126,6 +143,36 @@ begin
     begin
       AMessage := Format('Row %d: "%s" is not a valid border colour (use #RRGGBB or leave empty).',
         [I + 1, ARows[I].BorderColor]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Bold, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Bold value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Bold]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Italic, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Italic value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Italic]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Underline, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Underline value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Underline]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].StrikeOut, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Strikeout value (use On, Off or leave empty).',
+        [I + 1, ARows[I].StrikeOut]);
+      Exit(False);
+    end;
+    if not TryStyleTextToSize(ARows[I].FontSize, Size) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid font size (use 1 to 400 or leave empty).',
+        [I + 1, ARows[I].FontSize]);
       Exit(False);
     end;
     if Trim(ARows[I].StyleName) <> '' then

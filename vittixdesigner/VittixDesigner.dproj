@@ -110,6 +110,10 @@
         <DelphiCompile Include="$(MainSource)">
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
+        <DCCReference Include="Frm.DataConnection.Helpers.pas"/>
+        <DCCReference Include="Frm.DataConnection.pas">
+            <Form>frmDataConnection</Form>
+        </DCCReference>
         <DCCReference Include="Frm.Main.pas">
             <Form>frmMain</Form>
         </DCCReference>

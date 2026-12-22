@@ -94,6 +94,8 @@ contains
   Vittix.Report.Export.VectorPDF.EMF in '..\source\Vittix.Report.Export.VectorPDF.EMF.pas',
   Vittix.Report.Export.VectorPDF.Subset in '..\source\Vittix.Report.Export.VectorPDF.Subset.pas',
   Vittix.Report.Export.XLSX in '..\source\Vittix.Report.Export.XLSX.pas',
+  Vittix.Report.Export.CSV in '..\source\Vittix.Report.Export.CSV.pas',
+  Vittix.Report.Export.Grid in '..\source\Vittix.Report.Export.Grid.pas',
   Vittix.Report.LoadResult      in '..\source\Vittix.Report.LoadResult.pas',
   Vittix.Report.Objects.Unknown in '..\source\Vittix.Report.Objects.Unknown.pas',
   { ThirdParty: QRCodeGenLib (vendored, MIT). Declared explicitly so the BPL

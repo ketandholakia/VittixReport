@@ -9,10 +9,12 @@ uses
   System.IOUtils,
   System.Generics.Collections,
   System.IniFiles,
+  System.NetEncoding,
   Vcl.Controls,
   Vcl.Forms,
   Vcl.Graphics,
-  Vittix.Report.DesignerControl;
+  Vittix.Report.DesignerControl,
+  Frm.DataConnection.Helpers;
 
 type
   TDesignerPreferences = record
@@ -59,6 +61,10 @@ type
     procedure SaveThemeName(const AThemeName: string);
     procedure LoadWindowBounds(AForm: TForm);
     procedure SaveWindowBounds(AForm: TForm);
+
+    { The designer's database connection, never its password. }
+    procedure LoadDataConnection(var ASettings: TDesignerDbSettings);
+    procedure SaveDataConnection(const ASettings: TDesignerDbSettings);
 
     procedure LoadRecentFiles(ARecentFiles: TList<string>);
     procedure SaveRecentFiles(ARecentFiles: TList<string>);
@@ -322,6 +328,58 @@ begin
     Ini.WriteBool('Designer', 'StructureCollapsed', AStructure);
     Ini.WriteBool('Designer', 'VariablesCollapsed', AVariables);
     Ini.WriteBool('Designer', 'FieldsCollapsed', AFields);
+  finally
+    ReleaseIni(Ini, OwnsIni, True);
+  end;
+end;
+
+procedure TDesignerPreferencesService.LoadDataConnection(
+  var ASettings: TDesignerDbSettings);
+var
+  Ini: TCustomIniFile;
+  OwnsIni: Boolean;
+  Encoded: string;
+begin
+  Ini := AcquireIni(OwnsIni);
+  try
+    if SameText(Ini.ReadString('DataConnection', 'Type', ''), 'Firebird') then
+      ASettings.Kind := dbFirebird
+    else
+      ASettings.Kind := dbSQLite;
+    ASettings.Database := Ini.ReadString('DataConnection', 'Database', '');
+    ASettings.Server := Ini.ReadString('DataConnection', 'Server', '');
+    ASettings.UserName := Ini.ReadString('DataConnection', 'User', '');
+    ASettings.ClientLibrary := Ini.ReadString('DataConnection', 'ClientLibrary', '');
+    // The query is encoded because an INI value cannot span lines.
+    Encoded := Ini.ReadString('DataConnection', 'Query', '');
+    try
+      ASettings.SQL := TNetEncoding.Base64String.Decode(Encoded);
+    except
+      ASettings.SQL := ''; // a hand-edited value must not stop the dialog
+    end;
+  finally
+    ReleaseIni(Ini, OwnsIni, False);
+  end;
+end;
+
+procedure TDesignerPreferencesService.SaveDataConnection(
+  const ASettings: TDesignerDbSettings);
+var
+  Ini: TCustomIniFile;
+  OwnsIni: Boolean;
+begin
+  Ini := AcquireIni(OwnsIni);
+  try
+    if ASettings.Kind = dbFirebird then
+      Ini.WriteString('DataConnection', 'Type', 'Firebird')
+    else
+      Ini.WriteString('DataConnection', 'Type', 'SQLite');
+    Ini.WriteString('DataConnection', 'Database', ASettings.Database);
+    Ini.WriteString('DataConnection', 'Server', ASettings.Server);
+    Ini.WriteString('DataConnection', 'User', ASettings.UserName);
+    Ini.WriteString('DataConnection', 'ClientLibrary', ASettings.ClientLibrary);
+    Ini.WriteString('DataConnection', 'Query',
+      TNetEncoding.Base64String.Encode(ASettings.SQL));
   finally
     ReleaseIni(Ini, OwnsIni, True);
   end;

@@ -20,6 +20,11 @@ type
     eckEllipse
   );
 
+  { Which kind of band produced a command. Set by the engine, so exporters
+    can treat repeated page and column headers differently. }
+  TReportExportBandRole = (ebrBody, ebrPageHeader, ebrColumnHeader,
+    ebrPageFooter, ebrOverlay);
+
   TReportExportCommand = class
   private
     FKind: TReportExportCommandKind;
@@ -27,6 +32,8 @@ type
     constructor Create(AKind: TReportExportCommandKind);
   public
     property Kind: TReportExportCommandKind read FKind;
+  public
+    BandRole: TReportExportBandRole;
   end;
 
   TReportExportTextRun = record

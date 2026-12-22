@@ -175,7 +175,14 @@ type
     fnVarianceP,
     fnStdDevP,
     { Slice 4. Appended. }
-    fnCountDistinct
+    fnCountDistinct,
+    { Running totals. Appended. }
+    fnRunningSum,
+    fnRunningCount,
+    fnReportRunningSum,
+    { Page totals (page footers). Appended. }
+    fnPageSum,
+    fnPageCount
   );
 
   TExpressionFunctionArity = record

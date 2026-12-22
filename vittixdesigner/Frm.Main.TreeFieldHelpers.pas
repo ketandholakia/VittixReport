@@ -18,18 +18,17 @@ uses
   Vittix.Report.Bands,
   Vittix.Report.DesignerControl;
 
-procedure RefreshFieldList(ALstFields: TListBox; ALblFields: TLabel; ADesigner: TVittixReportDesigner;
-  const AFilterText: string = '');
+procedure RefreshFieldList(ALstFields: TListBox; ALblFields: TLabel;
+  const ANames: TArray<string>; const AFilterText: string = '');
 function VariableTokenForNode(ANode: TTreeNode; out AToken: string; out ASupported: Boolean): Boolean;
 function CanInsertVariableIntoCurrentProperty(APropEditor: TValueListEditor; out AKey: string): Boolean;
 procedure InsertVariableToken(APropEditor: TValueListEditor; APropEditorDirty: TProc<Boolean>; AUpdateHint: TProc<Integer>; const AToken: string);
 
 implementation
 
-procedure RefreshFieldList(ALstFields: TListBox; ALblFields: TLabel; ADesigner: TVittixReportDesigner;
-  const AFilterText: string = '');
+procedure RefreshFieldList(ALstFields: TListBox; ALblFields: TLabel;
+  const ANames: TArray<string>; const AFilterText: string = '');
 var
-  Names: TArray<string>;
   N: string;
   FilterText: string;
   VisibleCount: Integer;
@@ -43,18 +42,12 @@ begin
   ALstFields.Items.BeginUpdate;
   try
     ALstFields.Items.Clear;
-    if Assigned(ADesigner) then
-    begin
-      Names := ADesigner.GetFieldNames;
-      for N in Names do
+    for N in ANames do
+      if (FilterText = '') or (Pos(UpperCase(FilterText), UpperCase(N)) > 0) then
       begin
-        if (FilterText = '') or (Pos(UpperCase(FilterText), UpperCase(N)) > 0) then
-        begin
-          ALstFields.Items.Add(N);
-          Inc(VisibleCount);
-        end;
+        ALstFields.Items.Add(N);
+        Inc(VisibleCount);
       end;
-    end;
   finally
     ALstFields.Items.EndUpdate;
   end;

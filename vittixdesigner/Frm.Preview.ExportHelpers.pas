@@ -15,10 +15,10 @@ uses
   Vittix.Report.Export.Commands;
 
 type
-  TPreviewExportFormat = (pefPdf, pefHtml, pefXlsx);
+  TPreviewExportFormat = (pefPdf, pefHtml, pefXlsx, pefCsv, pefText);
 
 { File-dialog filter string; filter index 1 = PDF, 2 = HTML, 3 = Excel,
-  4 = All files. }
+  4 = CSV, 5 = Text, 6 = All files. }
 function PreviewExportFileFilter: string;
 
 { The extension (without dot) the dialog should default to for a format. }
@@ -30,7 +30,9 @@ function PreviewExportDefaultExt(AFormat: TPreviewExportFormat): string;
 function PreviewExportFormatFor(const AFileName: string;
   AFilterIndex: Integer): TPreviewExportFormat;
 
-{ Writes ADocument to AFileName atomically in the given format. }
+{ Writes ADocument to AFileName atomically in the given format.  Text is the
+  same as the preview's Copy All: tabs within a line, a blank line between
+  pages. }
 procedure ExportPreviewDocument(ADocument: TReportExportDocument;
   const AFileName: string; AFormat: TPreviewExportFormat);
 
@@ -38,9 +40,12 @@ implementation
 
 uses
   System.SysUtils,
+  System.Classes,
+  Frm.Preview.CopyText,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.Export.HTML,
-  Vittix.Report.Export.XLSX;
+  Vittix.Report.Export.XLSX,
+  Vittix.Report.Export.CSV;
 
 function PreviewExportFileFilter: string;
 begin
@@ -48,6 +53,8 @@ begin
     'PDF Files (*.pdf)|*.pdf|' +
     'HTML Files (*.html;*.htm)|*.html;*.htm|' +
     'Excel Workbook (*.xlsx)|*.xlsx|' +
+    'CSV (*.csv)|*.csv|' +
+    'Text (*.txt)|*.txt|' +
     'All Files (*.*)|*.*';
 end;
 
@@ -56,6 +63,8 @@ begin
   case AFormat of
     pefHtml: Result := 'html';
     pefXlsx: Result := 'xlsx';
+    pefCsv:  Result := 'csv';
+    pefText: Result := 'txt';
   else
     Result := 'pdf';
   end;
@@ -73,11 +82,36 @@ begin
     Exit(pefHtml);
   if Ext = '.xlsx' then
     Exit(pefXlsx);
+  if Ext = '.csv' then
+    Exit(pefCsv);
+  if Ext = '.txt' then
+    Exit(pefText);
   case AFilterIndex of
     2: Result := pefHtml;
     3: Result := pefXlsx;
+    4: Result := pefCsv;
+    5: Result := pefText;
   else
     Result := pefPdf;
+  end;
+end;
+
+procedure SaveAsText(ADocument: TReportExportDocument; const AFileName: string);
+var
+  Lines: TStringList;
+  TooLarge: Boolean;
+begin
+  Lines := TStringList.Create;
+  try
+    // The size limit of Copy All protects the clipboard; a file has none.
+    Lines.Text := DocumentToPlainText(ADocument, MaxInt, TooLarge);
+    TReportExportFileWriter.WriteAtomic(AFileName,
+      procedure(AStream: TStream)
+      begin
+        Lines.SaveToStream(AStream, TEncoding.UTF8);
+      end);
+  finally
+    Lines.Free;
   end;
 end;
 
@@ -87,6 +121,8 @@ begin
   case AFormat of
     pefHtml: TReportHTMLExporter.ExportDocument(ADocument, AFileName);
     pefXlsx: TReportXLSXExporter.ExportToFile(ADocument.Pages, AFileName);
+    pefCsv:  TReportCSVExporter.ExportToFile(ADocument.Pages, AFileName);
+    pefText: SaveAsText(ADocument, AFileName);
   else
     TReportVectorPDFExporter.ExportDocumentAtomic(ADocument, AFileName);
   end;

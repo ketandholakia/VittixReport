@@ -83,6 +83,10 @@ uses
   Test.Vittix.Report.Export.Commands in 'Test.Vittix.Report.Export.Commands.pas',
   Test.Vittix.Report.SilentFailures in 'Test.Vittix.Report.SilentFailures.pas',
   Test.Vittix.Report.Export.XLSX in 'Test.Vittix.Report.Export.XLSX.pas',
+  Test.Vittix.Report.Export.CSV in 'Test.Vittix.Report.Export.CSV.pas',
+  Test.Vittix.Designer.DataConnection in 'Test.Vittix.Designer.DataConnection.pas',
+  Test.Vittix.Report.FontDecorations in 'Test.Vittix.Report.FontDecorations.pas',
+  Test.Vittix.Report.StyleFontOptions in 'Test.Vittix.Report.StyleFontOptions.pas',
   Test.Vittix.Report.DesignerLoad in 'Test.Vittix.Report.DesignerLoad.pas',
   Test.Vittix.Report.DesignerZoom in 'Test.Vittix.Report.DesignerZoom.pas',
   Test.Vittix.Report.Pagination.Planner in 'Test.Vittix.Report.Pagination.Planner.pas',
@@ -123,7 +127,12 @@ uses
   Test.Vittix.Designer.StyleCosmetics in 'Test.Vittix.Designer.StyleCosmetics.pas',
   Test.Vittix.Designer.StyleRename in 'Test.Vittix.Designer.StyleRename.pas',
   Test.Vittix.Expression.StatAggregates in 'Test.Vittix.Expression.StatAggregates.pas',
-  Test.Vittix.Expression.DistinctAggregates in 'Test.Vittix.Expression.DistinctAggregates.pas';
+  Test.Vittix.Expression.DistinctAggregates in 'Test.Vittix.Expression.DistinctAggregates.pas',
+  Test.Vittix.Report.BarcodeAddOns in 'Test.Vittix.Report.BarcodeAddOns.pas',
+  Test.Vittix.Expression.RunningTotals in 'Test.Vittix.Expression.RunningTotals.pas',
+  Test.Vittix.Expression.PageTotals in 'Test.Vittix.Expression.PageTotals.pas',
+  Test.Vittix.Report.GroupPageBreaks in 'Test.Vittix.Report.GroupPageBreaks.pas',
+  Test.Vittix.Report.StyleFonts in 'Test.Vittix.Report.StyleFonts.pas';
 
 var
   runner : ITestRunner;

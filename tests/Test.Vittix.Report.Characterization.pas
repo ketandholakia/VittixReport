@@ -87,9 +87,9 @@ type
 
     // --- 5. Font Underline/StrikeOut serialization round-trip ---
     [Test]
-    procedure Test_FontUnderline_SerializationLosesProperty_CurrentBehavior;
+    procedure Test_FontUnderline_SerializationKeepsProperty;
     [Test]
-    procedure Test_FontStrikeOut_SerializationLosesProperty_CurrentBehavior;
+    procedure Test_FontStrikeOut_SerializationKeepsProperty;
 
     // --- 6. Aggregates with TVittixUserDataSet ---
     [Test]
@@ -535,15 +535,14 @@ end;
 
 { --- 5. Font Underline/StrikeOut serialization round-trip --- }
 
-procedure TTestCharacterization.Test_FontUnderline_SerializationLosesProperty_CurrentBehavior;
+procedure TTestCharacterization.Test_FontUnderline_SerializationKeepsProperty;
 var
   M1, M2: TReportModel;
   Band: TReportBand;
   Text: TReportTextObject;
   JSON: string;
 begin
-  // Characterization: FontToJSON only writes Bold and Italic.
-  // Underline and StrikeOut are silently lost.
+  // Was a characterized gap: only Bold and Italic used to be written.
   M1 := TReportModel.Create;
   try
     Band := TReportBand.Create;
@@ -561,9 +560,9 @@ begin
       Assert.IsTrue(fsBold in Text.Font.Style, 'Bold should survive');
       Assert.IsTrue(fsItalic in Text.Font.Style, 'Italic should survive');
 
-      // CURRENT BEHAVIOR: Underline is lost.
-      Assert.IsFalse(fsUnderline in Text.Font.Style,
-        'Underline should be lost (current behavior)');
+      // Underline survives too.
+      Assert.IsTrue(fsUnderline in Text.Font.Style,
+        'Underline should survive');
     finally
       M2.Free;
     end;
@@ -572,7 +571,7 @@ begin
   end;
 end;
 
-procedure TTestCharacterization.Test_FontStrikeOut_SerializationLosesProperty_CurrentBehavior;
+procedure TTestCharacterization.Test_FontStrikeOut_SerializationKeepsProperty;
 var
   M1, M2: TReportModel;
   Band: TReportBand;
@@ -592,9 +591,9 @@ begin
     try
       Text := TReportTextObject(TReportBand(M2.Objects[0]).Children[0]);
 
-      // CURRENT BEHAVIOR: StrikeOut is lost.
-      Assert.IsFalse(fsStrikeOut in Text.Font.Style,
-        'StrikeOut should be lost (current behavior)');
+      // StrikeOut survives too.
+      Assert.IsTrue(fsStrikeOut in Text.Font.Style,
+        'StrikeOut should survive');
     finally
       M2.Free;
     end;

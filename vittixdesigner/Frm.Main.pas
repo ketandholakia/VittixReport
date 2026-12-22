@@ -88,6 +88,8 @@ uses
   Frm.Main.PropertyPanelEvents,
   Frm.Main.PropertyPanelState,
   Frm.Main.SampleDataHelpers,
+  Frm.DataConnection,
+  Frm.DataConnection.Helpers,
   Frm.Main.QuickActions,
   Frm.Main.UiStateHelpers,
   Frm.Main.DialogHelpers,
@@ -174,6 +176,9 @@ type
       mnuBandMgr    : TMenuItem;
       mnuParameters : TMenuItem;
       mnuStyles : TMenuItem;
+      mnuSepData    : TMenuItem;
+      mnuDataConnection: TMenuItem;
+      mnuSampleData : TMenuItem;
       mnuSep11      : TMenuItem;
       mnuReportProps: TMenuItem;
     mnuHelp        : TMenuItem;
@@ -328,6 +333,8 @@ type
     procedure mnuBandMgrClick(Sender: TObject);
     procedure mnuParametersClick(Sender: TObject);
     procedure mnuStylesClick(Sender: TObject);
+    procedure mnuDataConnectionClick(Sender: TObject);
+    procedure mnuSampleDataClick(Sender: TObject);
     procedure mnuReportPropsClick(Sender: TObject);
     procedure mnuCreateSimpleSampleReportClick(Sender: TObject);
     procedure mnuCreateSampleGroupedReportClick(Sender: TObject);
@@ -452,6 +459,8 @@ type
     // Created dynamically in FormCreate (not streamed from DFM)
     FDesigner   : TVittixReportDesigner;
     FDataSource1: TDataSource;
+    FDataHost: TDesignerDataHost;
+    FDbPassword: string;   // this session only, never saved
     FIconIndex  : TDictionary<string, Integer>;   // icon name -> ImageList1 index
     FSplStructureVariables: TSplitter;
     FPnlFields  : TPanel;
@@ -619,6 +628,7 @@ type
     procedure VariableListDblClick(Sender: TObject);
     procedure VariableListMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure UseSampleDataSet;
+    function AvailableFieldNames: TArray<string>;
     procedure RuntimeEventDemoCopyClick(Sender: TObject);
     function  ZoomValueFromEdit: Integer;
     function  ZoomPercentFromText(const AText: string): Integer;
@@ -1076,6 +1086,7 @@ begin
   // Connect the shared DataSource so the designer sees whatever dataset
   // is assigned at runtime.
   FDesigner.DataSource := FDataSource1;
+  FDataHost := TDesignerDataHost.Create(FDataSource1, FDesigner);
   UseSampleDataSet;
 
   // File dialogs
@@ -1355,6 +1366,7 @@ end;
 
 procedure TfrmMain.FormDestroy(Sender: TObject);
 begin
+  FreeAndNil(FDataHost);
   FreeAndNil(FPreferences);
   FreeAndNil(FIconIndex);
   FreeAndNil(FRecentFiles);
@@ -2494,6 +2506,35 @@ begin
   end;
 end;
 
+procedure TfrmMain.mnuDataConnectionClick(Sender: TObject);
+var
+  Frm: TfrmDataConnection;
+  Settings: TDesignerDbSettings;
+begin
+  Settings := Default(TDesignerDbSettings);
+  FPreferences.LoadDataConnection(Settings);
+  Frm := TfrmDataConnection.Create(Application);
+  try
+    Frm.LoadSettings(Settings, FDbPassword);
+    if Frm.ShowModal <> mrOk then
+      Exit;
+    Settings := Frm.Settings;
+    FDbPassword := Frm.Password;
+    FDataHost.UseConnection(Frm.TakeConnection);
+  finally
+    Frm.Free;
+  end;
+  FPreferences.SaveDataConnection(Settings);
+  RefreshFieldList;
+  StatusBar1.Panels[1].Text := 'Data: ' + ExtractFileName(Settings.Database);
+end;
+
+procedure TfrmMain.mnuSampleDataClick(Sender: TObject);
+begin
+  UseSampleDataSet;
+  StatusBar1.Panels[1].Text := 'Data: sample data';
+end;
+
 procedure TfrmMain.mnuStylesClick(Sender: TObject);
 var
   Frm: TfrmStyles;
@@ -3129,7 +3170,7 @@ end;
 
 procedure TfrmMain.ConfigurePropertyEditors;
 begin
-  Frm.Main.PropertyEditorHelpers.ConfigurePropertyEditors(PropEditor, CurrentPropertyTarget, FDesigner.GetFieldNames);
+  Frm.Main.PropertyEditorHelpers.ConfigurePropertyEditors(PropEditor, CurrentPropertyTarget, AvailableFieldNames);
 end;
 
 procedure TfrmMain.ApplyPropertyPanel;
@@ -3674,7 +3715,7 @@ begin
   begin
     Report := FDesigner.Report;
     try
-      FieldNames := FDesigner.GetFieldNames;
+      FieldNames := AvailableFieldNames;
     except
       FieldNames := nil;
     end;
@@ -4279,8 +4320,16 @@ end;
 
 procedure TfrmMain.RefreshFieldList;
 begin
-  Frm.Main.TreeFieldHelpers.RefreshFieldList(FLstFields, FLblFields, FDesigner,
-    FEdtFieldFilter.Text);
+  Frm.Main.TreeFieldHelpers.RefreshFieldList(FLstFields, FLblFields,
+    AvailableFieldNames, FEdtFieldFilter.Text);
+end;
+
+function TfrmMain.AvailableFieldNames: TArray<string>;
+begin
+  if Assigned(FDataHost) then
+    Result := FDataHost.FieldNames
+  else
+    Result := FDesigner.GetFieldNames;
 end;
 
 procedure TfrmMain.FieldListDblClick(Sender: TObject);
@@ -4448,7 +4497,7 @@ begin
 
   CurrentValue := PropEditor.Values[KeyName];
   EditedValue := CurrentValue;
-  BaseFields := FDesigner.GetFieldNames;
+  BaseFields := AvailableFieldNames;
   EditorFields := BaseFields;
   DataSetNames := TStringList.Create;
   try
@@ -4534,7 +4583,7 @@ begin
   if not TReportExpression.ModeFromLanguageVersion(
        FDesigner.Report.ExpressionLanguageVersion, Mode) then
     Mode := emLegacy;
-  Fields := FDesigner.GetFieldNames;
+  Fields := AvailableFieldNames;
 
   Dlg := TfrmStyleRules.Create(Application);
   try
@@ -4690,7 +4739,7 @@ begin
   try
     if not Helper.PromptExpression(
       CurrentValue,
-      FDesigner.GetFieldNames,
+      AvailableFieldNames,
       KeyName,
       function: TExpressionContext
       begin
@@ -4833,6 +4882,9 @@ end;
 
 procedure TfrmMain.UseSampleDataSet;
 begin
+  // Built-in samples and demos are written for the sample fields.
+  if Assigned(FDataHost) then
+    FDataHost.DropConnection(nil);
   Frm.Main.SampleDataHelpers.UseSampleDataSet(
     Self,
     FSampleDataSet,

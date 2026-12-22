@@ -145,6 +145,7 @@ implementation
 
 uses
   System.NetEncoding,
+  System.Math,
   Vittix.Report.Context,
   Vcl.Graphics,
   Vcl.Controls,
@@ -168,6 +169,28 @@ procedure JSONToPageSettings(O: TJSONObject; PS: TReportPageSettings); forward;
 
 // Rect helpers
 // ---------------------------------------------------------------------------
+
+// Bold / italic of a style or rule: a boolean, absent when unchanged, so
+// files that do not use it save as before. Anything else reads as unchanged.
+procedure AddStyleFlag(O: TJSONObject; const AKey: string;
+  AFlag: TReportStyleFlag);
+begin
+  if AFlag <> rsfUnchanged then
+    O.AddPair(AKey, TJSONBool.Create(AFlag = rsfOn));
+end;
+
+function ReadStyleFlag(O: TJSONObject; const AKey: string): TReportStyleFlag;
+var
+  V: TJSONValue;
+begin
+  V := O.GetValue(AKey);
+  if not (V is TJSONBool) then
+    Result := rsfUnchanged
+  else if TJSONBool(V).AsBoolean then
+    Result := rsfOn
+  else
+    Result := rsfOff;
+end;
 
 function RectToJSON(const R: TRect): TJSONObject;
 begin
@@ -413,6 +436,11 @@ begin
   JSON.AddPair('FontColor',      TJSONNumber.Create(T.Font.Color));
   JSON.AddPair('FontBold',       TJSONBool.Create(fsBold   in T.Font.Style));
   JSON.AddPair('FontItalic',     TJSONBool.Create(fsItalic in T.Font.Style));
+  // Optional: written only when on, so existing files serialise as before.
+  if fsUnderline in T.Font.Style then
+    JSON.AddPair('FontUnderline', TJSONBool.Create(True));
+  if fsStrikeOut in T.Font.Style then
+    JSON.AddPair('FontStrikeOut', TJSONBool.Create(True));
   JSON.AddPair('HAlign',         TJSONNumber.Create(Ord(T.HAlign)));
   JSON.AddPair('VAlign',         TJSONNumber.Create(Ord(T.VAlign)));
   JSON.AddPair('Background',     TJSONNumber.Create(T.Background));
@@ -451,6 +479,12 @@ begin
         RuleObj.AddPair('RuleBackground', TJSONNumber.Create(T.StyleRules[I].Background));
       if T.StyleRules[I].BorderColor <> clNone then
         RuleObj.AddPair('RuleBorderColor', TJSONNumber.Create(T.StyleRules[I].BorderColor));
+      AddStyleFlag(RuleObj, 'RuleBold', T.StyleRules[I].Bold);
+      AddStyleFlag(RuleObj, 'RuleItalic', T.StyleRules[I].Italic);
+      AddStyleFlag(RuleObj, 'RuleUnderline', T.StyleRules[I].Underline);
+      AddStyleFlag(RuleObj, 'RuleStrikeOut', T.StyleRules[I].StrikeOut);
+      if T.StyleRules[I].FontSize > 0 then
+        RuleObj.AddPair('RuleFontSize', TJSONNumber.Create(T.StyleRules[I].FontSize));
       RulesArr.AddElement(RuleObj);
     end;
     JSON.AddPair('StyleRules', RulesArr);
@@ -478,6 +512,8 @@ begin
   Style := [];
   if JSON.GetValue<Boolean>('FontBold',   False) then Include(Style, fsBold);
   if JSON.GetValue<Boolean>('FontItalic', False) then Include(Style, fsItalic);
+  if JSON.GetValue<Boolean>('FontUnderline', False) then Include(Style, fsUnderline);
+  if JSON.GetValue<Boolean>('FontStrikeOut', False) then Include(Style, fsStrikeOut);
   T.Font.Style     := Style;
   T.HAlign         := TAlignment(Trunc(JSON.GetValue<Double>('HAlign',  0)));
   T.VAlign         := TVerticalAlignment(Trunc(JSON.GetValue<Double>('VAlign', 2)));
@@ -517,6 +553,11 @@ begin
         Rules[I].FontColor := Trunc(RuleObj.GetValue<Double>('RuleFontColor', Integer(clNone)));
         Rules[I].Background := Trunc(RuleObj.GetValue<Double>('RuleBackground', Integer(clNone)));
         Rules[I].BorderColor := Trunc(RuleObj.GetValue<Double>('RuleBorderColor', Integer(clNone)));
+        Rules[I].Bold := ReadStyleFlag(RuleObj, 'RuleBold');
+        Rules[I].Italic := ReadStyleFlag(RuleObj, 'RuleItalic');
+        Rules[I].Underline := ReadStyleFlag(RuleObj, 'RuleUnderline');
+        Rules[I].StrikeOut := ReadStyleFlag(RuleObj, 'RuleStrikeOut');
+        Rules[I].FontSize := Max(0, Trunc(RuleObj.GetValue<Double>('RuleFontSize', 0)));
       end;
     end;
     T.StyleRules := Rules;
@@ -1318,6 +1359,12 @@ begin
       O.AddPair('Background', TJSONNumber.Create(R.Styles[I].Background));
     if R.Styles[I].BorderColor <> clNone then
       O.AddPair('BorderColor', TJSONNumber.Create(R.Styles[I].BorderColor));
+    AddStyleFlag(O, 'Bold', R.Styles[I].Bold);
+    AddStyleFlag(O, 'Italic', R.Styles[I].Italic);
+    AddStyleFlag(O, 'Underline', R.Styles[I].Underline);
+    AddStyleFlag(O, 'StrikeOut', R.Styles[I].StrikeOut);
+    if R.Styles[I].FontSize > 0 then
+      O.AddPair('FontSize', TJSONNumber.Create(R.Styles[I].FontSize));
     Result.AddElement(O);
   end;
 end;
@@ -1351,6 +1398,11 @@ begin
     S.FontColor := Trunc(O.GetValue<Double>('FontColor', Integer(clNone)));
     S.Background := Trunc(O.GetValue<Double>('Background', Integer(clNone)));
     S.BorderColor := Trunc(O.GetValue<Double>('BorderColor', Integer(clNone)));
+    S.Bold := ReadStyleFlag(O, 'Bold');
+    S.Italic := ReadStyleFlag(O, 'Italic');
+    S.Underline := ReadStyleFlag(O, 'Underline');
+    S.StrikeOut := ReadStyleFlag(O, 'StrikeOut');
+    S.FontSize := Max(0, Trunc(O.GetValue<Double>('FontSize', 0)));
     Styles := Styles + [S];
   end;
   AModel.Styles := Styles;

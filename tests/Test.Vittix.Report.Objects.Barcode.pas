@@ -153,6 +153,7 @@ type
     [Test] procedure Test_ITF14_Bearer_BarsMatchPreview_ColumnParity;
     [Test] procedure Test_ITF14_Bearer_CaptureContainsTheFrame;
     [Test] procedure Test_QR_BarsMatchPreview_ColumnParity;
+    [Test] procedure Test_AddOn_BarsMatchPreview_ColumnParity;
   end;
 
 implementation
@@ -1676,6 +1677,12 @@ begin
   finally
     Bmp.Free;
   end;
+end;
+
+procedure TBarcodeParityTests.Test_AddOn_BarsMatchPreview_ColumnParity;
+begin
+  AssertColumnsEqual(bsEAN13, '9780306406157+90000', 300, 80);
+  AssertColumnsEqual(bsUPCE, '654321+53', 220, 60);
 end;
 
 class function TBarcodeParityTests.CaptureBarColumns(
