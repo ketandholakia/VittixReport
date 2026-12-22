@@ -121,7 +121,8 @@ uses
   Test.Vittix.Designer.StyleRows in 'Test.Vittix.Designer.StyleRows.pas',
   Test.Vittix.Designer.StyleRuleRows in 'Test.Vittix.Designer.StyleRuleRows.pas',
   Test.Vittix.Designer.StyleCosmetics in 'Test.Vittix.Designer.StyleCosmetics.pas',
-  Test.Vittix.Designer.StyleRename in 'Test.Vittix.Designer.StyleRename.pas';
+  Test.Vittix.Designer.StyleRename in 'Test.Vittix.Designer.StyleRename.pas',
+  Test.Vittix.Expression.StatAggregates in 'Test.Vittix.Expression.StatAggregates.pas';
 
 var
   runner : ITestRunner;
