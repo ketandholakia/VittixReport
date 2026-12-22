@@ -456,6 +456,7 @@ type
     FLoadDiagnostics: TStringList;
     FInsertBandMenu: TPopupMenu;
     FInsertAfterBand: TReportBand;
+    FBandToolMenu: TPopupMenu;
     FCommandPaletteItem: TMenuItem;
     FThemeMenu: TMenuItem;
     FThemeName: string;
@@ -526,6 +527,7 @@ type
     FCmdLineInputLoaded: Boolean;
 
     procedure BuildObjectToolStrip;
+    procedure BandToolClick(Sender: TObject);
     procedure BuildInsertMenu;
 
     procedure UpdateTitleBar;
@@ -2795,6 +2797,22 @@ begin
     'Insert mode: click inside a band to place a ' + Cls.DisplayName;
 end;
 
+procedure TfrmMain.BandToolClick(Sender: TObject);
+var
+  Button: TControl;
+  P: TPoint;
+begin
+  if not (Sender is TControl) then
+    Exit;
+  Button := TControl(Sender);
+  if not Assigned(FBandToolMenu) then
+    FBandToolMenu := TPopupMenu.Create(Self);
+  // Refilled each time, so it always matches the Insert menu.
+  Frm.Main.InsertMenuHelpers.FillBandMenu(mnuInsert, mnuSep5, FBandToolMenu);
+  P := Button.ClientToScreen(Point(Button.Width, 0));
+  FBandToolMenu.Popup(P.X, P.Y);
+end;
+
 { Builds the vertical object strip from the report object registry. Every
   registered class gets a tool button, so newly registered object types appear
   without touching this form. }
@@ -2826,6 +2844,15 @@ begin
       Btn.Hint := C.DisplayName + ': click, then click inside a band to place it';
       Btn.ShowHint := True;
       Btn.OnClick := ToolStripToolClick;
+
+      // A band goes into the report, not into another band: its button offers
+      // the band types instead of starting insert mode.
+      if C.InheritsFrom(TReportBand) then
+      begin
+        Btn.GroupIndex := 0;
+        Btn.Hint := 'Band: choose the type to add';
+        Btn.OnClick := BandToolClick;
+      end;
 
       if FIconIndex.TryGetValue(UpperCase(ReportObjectIconName(C)), Idx) then
         Btn.ImageIndex := Idx

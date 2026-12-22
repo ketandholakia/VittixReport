@@ -36,7 +36,8 @@ implementation
 
 uses
   Vittix.Report.Bands,
-  Frm.Main.Helpers;
+  Frm.Main.Helpers,
+  Frm.Main.Structure;
 
 procedure ConfigureViewToggleButtons(
   AGrid, ASnap, ARuler, AMargin: TToolButton);
@@ -68,7 +69,7 @@ end;
 
 function SelectionStatusText(AObj: TReportObject): string;
 begin
-  Result := 'Selected: ' + AObj.ClassName +
+  Result := 'Selected: ' + StructureObjectCaption(AObj) +
     ' | X=' + IntToStr(AObj.Bounds.Left) +
     ' Y=' + IntToStr(AObj.Bounds.Top) +
     ' W=' + IntToStr(AObj.Bounds.Width) +

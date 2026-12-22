@@ -28,7 +28,20 @@ procedure FillBandMenu(AInsertMenu, ASeparator: TMenuItem; APopup: TPopupMenu);
 implementation
 
 procedure FillBandMenu(AInsertMenu, ASeparator: TMenuItem; APopup: TPopupMenu);
+var
+  I: Integer;
+  Source, Item: TMenuItem;
 begin
+  APopup.Items.Clear;
+  for I := 0 to AInsertMenu.IndexOf(ASeparator) - 1 do
+  begin
+    Source := AInsertMenu.Items[I];
+    Item := TMenuItem.Create(APopup);
+    Item.Caption := Source.Caption;
+    Item.Tag := Source.Tag;
+    Item.OnClick := Source.OnClick;
+    APopup.Items.Add(Item);
+  end;
 end;
 
 procedure BuildInsertMenu(
