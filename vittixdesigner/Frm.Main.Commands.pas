@@ -31,6 +31,18 @@ type
     procedure Rollback; override;
   end;
 
+  TStyleRulesChangeCommand = class(TUndoableAction)
+  private
+    FObj: TReportTextObject;
+    FOldRules: TArray<TStyleRule>;
+    FNewRules: TArray<TStyleRule>;
+  public
+    constructor Create(AObj: TReportTextObject;
+      const AOldRules, ANewRules: TArray<TStyleRule>);
+    procedure Execute; override;
+    procedure Rollback; override;
+  end;
+
   TTextFontChangeCommand = class(TUndoableAction)
   private
     FObj: TReportTextObject;
@@ -64,7 +76,8 @@ type
     procedure ApplyJSON(const AJSON: string);
   public
     constructor Create(ADesigner: TVittixReportDesigner;
-      const ABeforeJSON, AAfterJSON: string);
+      const ABeforeJSON, AAfterJSON: string;
+      const AActionName: string = 'Band Manager Changes');
     { LoadReport frees the previous report model, so every older history
       entry holding TReportObject pointers into it dangles once this command
       runs. The manager must drop that history (DP-08). }
@@ -191,6 +204,28 @@ begin
     FObj.Font.Assign(FOldFont);
 end;
 
+constructor TStyleRulesChangeCommand.Create(AObj: TReportTextObject;
+  const AOldRules, ANewRules: TArray<TStyleRule>);
+begin
+  inherited Create;
+  ActionName := 'Style Rules Change';
+  FObj := AObj;
+  FOldRules := Copy(AOldRules);
+  FNewRules := Copy(ANewRules);
+end;
+
+procedure TStyleRulesChangeCommand.Execute;
+begin
+  if Assigned(FObj) then
+    FObj.StyleRules := FNewRules;
+end;
+
+procedure TStyleRulesChangeCommand.Rollback;
+begin
+  if Assigned(FObj) then
+    FObj.StyleRules := FOldRules;
+end;
+
 constructor TImagePictureChangeCommand.Create(AObj: TReportImageObject;
   const AOldPicture, ANewPicture: TPicture);
 begin
@@ -223,10 +258,10 @@ begin
 end;
 
 constructor TReportSnapshotCommand.Create(ADesigner: TVittixReportDesigner;
-  const ABeforeJSON, AAfterJSON: string);
+  const ABeforeJSON, AAfterJSON: string; const AActionName: string);
 begin
   inherited Create;
-  ActionName := 'Band Manager Changes';
+  ActionName := AActionName;
   FDesigner := ADesigner;
   FBeforeJSON := ABeforeJSON;
   FAfterJSON := AAfterJSON;

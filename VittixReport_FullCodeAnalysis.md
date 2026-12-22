@@ -772,6 +772,104 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
    `TVittixReport` — both add public API, so both need owner sign-off and a
    docs pass (`DEVELOPER_MANUAL.md`, `docs/EVENTS.md`).
 
+**Parked 2026-12-19 — feature-gap survey (post-v1.0.0 backlog candidates; none is a bug):**
+Source: read-only survey of `source/` and `vittixdesigner/`. Every item below is
+new functionality, so none is a `[fix]`. The v1.0 freeze is lifted (`v1.0.0`
+tagged 2026-10-25, `v1.0.1` 2026-12-11), so an item may be started, but only
+one at a time, each after its own analysis-first pass and owner approval
+(see `AGENTS.md`, "Post-1.0 status"). Per the 2026-10-07 clarification, tiers
+P1–P2 (workflow/fidelity of existing features) come ahead of P3–P4 (expanding
+the object palette). Each item needs owner sign-off where it adds public API,
+and must keep `.vrt` backward compatibility.
+
+*P1 — output control and document fidelity*
+1. **Print job options.** `TReportComponent` exposes `Print` and
+   `Print(Options)`. **Slices 1 and 2 DONE (post-1.0):** page range, copies,
+   collate (slice 1), then `PrinterName` and `Duplex` on `TPrintJobOptions`
+   (slice 2; device access behind `IPrintJobDevice`, restored after the job).
+   Still parked: N-up/booklet, paper trays.
+2. **Preview export menu.** `Frm.Preview.pas` offers only Print and Save as PDF;
+   add export-to-HTML/XLSX/Text and email from preview (exporters already exist).
+3. **PDF navigation.** Outline/bookmarks and TOC, hyperlinks (note
+   `LayoutBookmarks.pas` is dataset-record bookmarks, not PDF navigation).
+   **Slices A, B and C DONE (post-1.0):** `TReportExportDocument.Bookmarks` + the vector
+   PDF writer emit the /Outlines tree; group header bands carry an optional
+   `BookmarkExpression` (`.vrt`, designer property panel) that the engine turns
+   into bookmarks on the final render pass. Text-object `Hyperlink` (`.vrt`,
+   designer panel, `[Field]` tokens) becomes PDF `/Link` annotations (http, https,
+   mailto only). Slice D (TOC) and image/per-run links remain parked.
+   The 21-byte xref entry finding (spec: 20) is FIXED (`fix/pdf-xref-entry-size`).
+4. **Report parameters.** Typed parameters, defaults, lookup lists and a
+   value-prompt dialog before preview, plus a designer editor (`Parameters:
+   TStrings` and `PARAM()` already exist).
+   **Slices A-D DONE (post-1.0):** typed declarations with defaults (`.vrt`,
+   engine), the designer editor (Report > Parameters...), and the value prompt
+   before designer Preview. Slice D DONE: fixed lookup lists (`Choices`, drop-down in the prompt); dataset-backed lists remain parked.
+5. **Preview usability.** **Text search DONE (post-1.0):** Ctrl+F find bar in the
+   designer preview (case option, F3 stepping, object highlight via the new
+   `TVittixReportPreview.SetHighlights`). **Thumbnail strip DONE:** F4 toggles an
+   owner-drawn page strip (new `PaintPageThumbnail` / `FitRectInBox`). **Copy
+   text DONE:** Ctrl+C copies the current page, Ctrl+Shift+C everything (designer
+   only; `Frm.Preview.CopyText`). Still parked: continuous multi-page view,
+   zoom-to-selection, drag-selection copy (overlaps long-term item 3 above).
+
+*P2 — page layout and expression power*
+6. **Page layout.** Multi-column/newspaper (`ColumnCount`), different first-page
+   header/footer, odd/even variants. *(No-data band: DONE 2026-12-21, `btNoData`,
+   regression report `46_no_data_band.vrt`. First-page header/footer and odd/even
+   variants: DONE 2026-12-21, `btFirstPageHeader`/`btFirstPageFooter` plus the
+   `PageVariant` band property, regression report `47_page_variants.vrt`. Only
+   multi-column (`ColumnCount`) remains parked; it needs its own analysis.)*
+7. **Expression functions.** *(Scalar string, number and date functions DONE
+   2026-12-21: REPLACE, LEFT, RIGHT, PADLEFT, PADRIGHT, SPLITPART, FLOOR, CEIL,
+   MOD, DATEADD, DATEDIFF, FORMATDATE, modern mode only.)* Still parked in the
+   closed `TExpressionFunction` enum (`Expression.Language.pas`):
+   DISTINCT/conditional aggregates and median/stddev/variance (DONE
+   2026-12-22, modern mode: MEDIAN, VARIANCE, STDDEV, VARIANCEP, STDDEVP,
+   COUNTDISTINCT; conditional sums use AGG(IF(cond, x, NULL))),
+   running/page/group-scoped totals, cross-dataset lookup, user-defined
+   functions (UDS aggregates = BUG-005 above).
+8. **Conditional formatting.** DONE (colours): ordered `StyleRules` on text
+   objects (condition + optional font/background/border colour, later rule wins,
+   after the legacy single conditions) and report-level named `Styles`
+   (`StyleName` on an object, `RuleStyle` on a rule). Parked: designer editors
+   for rules and styles DONE (Report > Styles..., and the Style Rules row in the
+   property panel). Renaming a style in that dialog now also updates every
+   object and rule that used it (DONE 2026-12-22). Parked: bold / italic / size in rules
+   (they change text measurement), non-text objects, multi-object rule editing.
+9. **Designer data access.** Connection dialog is SQLite-only; query builder
+   for other `TDataSet` providers, group-sorting controls, filter UI.
+
+*P3 — new exporters and PDF hardening*
+10. **Formats.** CSV (escaped/typed), JSON data, DOCX, RTF, ODT, PNG/TIFF
+    multipage image export.
+11. **PDF extras.** PDF/A, encryption/permissions, digital signatures,
+    attachments, tagged/accessible output.
+
+*P4 — object palette*
+12. **Chart:** multi-series, stacked, area, scatter, axes/ticks/gridlines, data labels.
+13. **CrossTab:** nested levels, multiple measures, sorting, subtotals, percentages.
+14. **Table:** dataset-bound repeating rows, per-cell styles, merged cells.
+15. **Barcodes:** *(EAN-8, UPC-A and ITF-14 DONE 2026-12-21; UPC-E and Code 93
+    DONE 2026-12-22 as slice 2: new `Symbology` values appended after QR,
+    check digit added for short values, wrong check digit draws nothing.
+    Code 93 supports the 43 standard characters; Full ASCII DONE
+    2026-12-22 as its own `Symbology` value (plain Code 93 still upcases). Slice 2 also fixed the EAN-13
+    even-parity code for digit 2.)* ITF-14 bearer bars DONE 2026-12-22 (`BearerBar`
+    property, default off, key written only when on). Still parked: PDF417,
+    DataMatrix, Aztec, GS1, EAN/UPC add-ons, EAN-style text placement.
+    (EAN-8 etc. are linear; the engine unit is `Objects.Barcode.pas`.)
+16. **Text:** rich-text editor, rotation/vertical text (today: HTML subset via
+    `AllowHTML` in `MemoExport.pas`).
+
+*P5 — designer authoring aids*
+17. Report wizard, mail-merge/label-sheet generator, snap-to-object guides,
+    object rotation, layers, RTL/BiDi mode, multi-language captions.
+18. `.vrt` password protection; report diff/merge tooling.
+19. Built-in script engine with debugging/sandboxed design-time execution
+    (`Scripting.pas` currently only delegates `OnBeforePrint`/`OnAfterPrint`
+    to host callbacks).
+
 ---
 
 ## 13. Quick Wins
@@ -794,6 +892,6 @@ Framed for the active **v1.0 freeze**: everything below is `[fix]`-with-failing-
 1. **High-DPI impact in practice (H-4):** the 96-dpi model is proven by code reading, but the *severity* on 125%/150% machines (and which app manifests make it visible) needs a live check — is the demo app DPI-aware? The designer explicitly is (`VittixDesigner.dpr:79-83`). Needs verification on a scaled display.
 2. **VectorPDF `/W` width math** (Low): the reading is that widths are inflated by the screen-DPI factor; only affects text-extraction metrics, not placement — needs a PDF text-extraction check to confirm.
 3. **CI package gate:** the local run failed at F2039 writing to the machine-global Bpl directory; the GitHub workflow is green on recent commits, so this is likely local-permission — but the underlying reliance on a machine-global output path is itself a packaging defect worth fixing.
-4. **`TReportSerializer.LoadFromFileEx` diagnostic-transfer loop** (`Serializer.pas:1503-1507`) — read as correct but subtle (Extract-while-iterating); worth a unit test if diagnostics ordering matters to the designer's Problems panel.
+4. **`TReportSerializer.LoadFromFileEx` diagnostic-transfer loop** (`Serializer.pas:1503-1507`) — read as correct but subtle (Extract-while-iterating); worth a unit test if diagnostics ordering matters to the designer's Problems panel. **Pinned (post-1.0):** `Test.Vittix.Report.LoadFromFileDiagnostics` (7 tests) characterizes count, order, ownership and the missing-file and unparseable-file paths; no production change was needed. **Pinned (post-1.0):** `Test.Vittix.Report.LoadFromFileDiagnostics` (7 tests) characterizes count, order, ownership and the missing-file and unparseable-file paths; no production change was needed.
 5. **Whether any real-world reports rely on the legacy behaviors flagged in H-2/M-5** (qualified-field discard, empty-range zero) — the compat oracle freezes them, so *any* fix must be behind a diagnostic-first change; product decision needed on whether legacy diagnostics surface in the designer Problems panel.
 6. **`demo/db/northwind.db` provenance** — assumed generated/test data; if it contains real data it should not be in a public MIT repo.

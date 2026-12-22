@@ -180,7 +180,8 @@ end;
 
 class function TModernExpressionParser.IsAggregateFunc(const AFunc: TExpressionFunction): Boolean;
 begin
-  Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax];
+  Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax,
+    fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP, fnCountDistinct];
 end;
 
 class function TModernExpressionParser.LookupFunction(const AName: string; out AFunc: TExpressionFunction): Boolean;
@@ -208,9 +209,27 @@ begin
   else if Upper = 'AVG' then AFunc := fnAvg
   else if Upper = 'MIN' then AFunc := fnMin
   else if Upper = 'MAX' then AFunc := fnMax
+  else if Upper = 'MEDIAN' then AFunc := fnMedian
+  else if Upper = 'VARIANCE' then AFunc := fnVariance
+  else if Upper = 'STDDEV' then AFunc := fnStdDev
+  else if Upper = 'VARIANCEP' then AFunc := fnVarianceP
+  else if Upper = 'STDDEVP' then AFunc := fnStdDevP
+  else if Upper = 'COUNTDISTINCT' then AFunc := fnCountDistinct
   else if Upper = 'YEAR' then AFunc := fnYear
   else if Upper = 'MONTH' then AFunc := fnMonth
   else if Upper = 'DAY' then AFunc := fnDay
+  else if Upper = 'REPLACE' then AFunc := fnReplace
+  else if Upper = 'LEFT' then AFunc := fnLeft
+  else if Upper = 'RIGHT' then AFunc := fnRight
+  else if Upper = 'PADLEFT' then AFunc := fnPadLeft
+  else if Upper = 'PADRIGHT' then AFunc := fnPadRight
+  else if Upper = 'SPLITPART' then AFunc := fnSplitPart
+  else if Upper = 'FLOOR' then AFunc := fnFloor
+  else if Upper = 'CEIL' then AFunc := fnCeil
+  else if Upper = 'MOD' then AFunc := fnMod
+  else if Upper = 'DATEADD' then AFunc := fnDateAdd
+  else if Upper = 'DATEDIFF' then AFunc := fnDateDiff
+  else if Upper = 'FORMATDATE' then AFunc := fnFormatDate
   else
     Result := False;
 end;
@@ -622,7 +641,8 @@ begin
     fnCoalesce:
       if Length(Args) < 1 then
         ArgErr := 'COALESCE expects at least 1 argument';
-    fnAbs, fnUpper, fnLower, fnTrim, fnLen, fnYear, fnMonth, fnDay:
+    fnAbs, fnUpper, fnLower, fnTrim, fnLen, fnYear, fnMonth, fnDay,
+    fnFloor, fnCeil:
       if Length(Args) <> 1 then
         ArgErr := Format('%s expects 1 argument, got %d', [AToken.Text, Length(Args)]);
     fnRound:
@@ -631,6 +651,12 @@ begin
     fnSubstr:
       if Length(Args) <> 3 then
         ArgErr := Format('SUBSTR expects 3 arguments, got %d', [Length(Args)]);
+    fnLeft, fnRight, fnMod, fnFormatDate:
+      if Length(Args) <> 2 then
+        ArgErr := Format('%s expects 2 arguments, got %d', [AToken.Text, Length(Args)]);
+    fnReplace, fnPadLeft, fnPadRight, fnSplitPart, fnDateAdd, fnDateDiff:
+      if Length(Args) <> 3 then
+        ArgErr := Format('%s expects 3 arguments, got %d', [AToken.Text, Length(Args)]);
     fnContains, fnStartsWith, fnEndsWith:
       if Length(Args) <> 2 then
         ArgErr := Format('%s expects 2 arguments, got %d', [AToken.Text, Length(Args)]);
@@ -1140,6 +1166,37 @@ var
   N: Double;
   CacheKey: string;
   Cached: Variant;
+  // Statistical aggregates: Welford's running mean and sum of squared
+  // deviations (stable for large, close values); MEDIAN keeps the values.
+  Mean, M2, Delta: Double;
+  Values: TArray<Double>;
+  // COUNTDISTINCT: one key per different value, tagged by value kind.
+  Seen: TDictionary<string, Byte>;
+
+  function DistinctKey(const AValue: TExpressionValue): string;
+  var
+    D: Double;
+  begin
+    case AValue.Kind of
+      vkBoolean:
+        Result := 'B' + BoolToStr(AValue.AsBoolean);
+      vkNumber, vkDateTime:
+        begin
+          if AValue.Kind = vkNumber then
+            D := AValue.AsNumber
+          else
+            D := AValue.AsDateTime;
+          if D = 0 then
+            D := 0; // -0.0 and 0.0 are one value
+          Result := IfThen(AValue.Kind = vkNumber, 'N', 'D') +
+            IntToHex(PInt64(@D)^, 16); // exact value, not its display text
+        end;
+    else
+      // Case-insensitive, like the = operator (CompareText).
+      Result := 'S' + System.SysUtils.UpperCase(AValue.AsString);
+    end;
+  end;
+
 begin
   Result := TExpressionValue.MakeNull;
   Func := ANode.Func;
@@ -1177,7 +1234,14 @@ begin
   Count := 0;
   NonNull := 0;
   FirstVal := True;
+  Mean := 0.0;
+  M2 := 0.0;
+  Values := nil;
+  Seen := nil;
 
+  if Func = fnCountDistinct then
+    Seen := TDictionary<string, Byte>.Create;
+  try
   SaveBM := FContext.DataSet.GetBookmark;
   FContext.DataSet.DisableControls;
   try
@@ -1209,6 +1273,8 @@ begin
         Inc(NonNull);
         if Func = fnCount then
           Inc(Count)
+        else if Func = fnCountDistinct then
+          Seen.AddOrSetValue(DistinctKey(V), 0)
         else if ToNumber(V, N) then
         begin
           if Func = fnSum then Sum := Sum + N
@@ -1226,6 +1292,20 @@ begin
           begin
             if FirstVal or (N > MaxVal) then MaxVal := N;
             FirstVal := False;
+          end
+          else if Func = fnMedian then
+          begin
+            if Count >= Length(Values) then
+              SetLength(Values, Count * 2 + 16);
+            Values[Count] := N;
+            Inc(Count);
+          end
+          else if Func in [fnVariance, fnStdDev, fnVarianceP, fnStdDevP] then
+          begin
+            Inc(Count);
+            Delta := N - Mean;
+            Mean := Mean + Delta / Count;
+            M2 := M2 + Delta * (N - Mean);
           end;
         end
         else
@@ -1259,6 +1339,36 @@ begin
     fnMax:
       if NonNull = 0 then Result := TExpressionValue.MakeNull
       else Result := TExpressionValue.MakeNumber(MaxVal);
+    fnMedian:
+      if Count = 0 then Result := TExpressionValue.MakeNull
+      else
+      begin
+        SetLength(Values, Count);
+        TArray.Sort<Double>(Values);
+        if Odd(Count) then
+          Result := TExpressionValue.MakeNumber(Values[Count div 2])
+        else
+          Result := TExpressionValue.MakeNumber(
+            (Values[Count div 2 - 1] + Values[Count div 2]) / 2);
+      end;
+    // Sample forms (n-1) need two values; population forms (n) need one.
+    fnVariance:
+      if Count < 2 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(M2 / (Count - 1));
+    fnStdDev:
+      if Count < 2 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(Sqrt(M2 / (Count - 1)));
+    fnVarianceP:
+      if Count = 0 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(M2 / Count);
+    fnStdDevP:
+      if Count = 0 then Result := TExpressionValue.MakeNull
+      else Result := TExpressionValue.MakeNumber(Sqrt(M2 / Count));
+    fnCountDistinct:
+      Result := TExpressionValue.MakeNumber(Seen.Count);
+  end;
+  finally
+    Seen.Free;
   end;
 
   if Assigned(FContext.Hooks) then
@@ -1338,6 +1448,51 @@ begin
   end;
 end;
 
+{ Fixed English settings for FORMATDATE: nothing here may follow the machine's
+  regional configuration, so output is identical everywhere. }
+function InvariantDateSettings: TFormatSettings;
+const
+  LongMonths: array[1..12] of string = ('January', 'February', 'March',
+    'April', 'May', 'June', 'July', 'August', 'September', 'October',
+    'November', 'December');
+  LongDays: array[1..7] of string = ('Sunday', 'Monday', 'Tuesday',
+    'Wednesday', 'Thursday', 'Friday', 'Saturday');
+var
+  I: Integer;
+begin
+  Result := TFormatSettings.Create;
+  Result.DateSeparator := '/';
+  Result.TimeSeparator := ':';
+  Result.ShortDateFormat := 'yyyy-mm-dd';
+  Result.LongDateFormat := 'dddd, mmmm d, yyyy';
+  Result.ShortTimeFormat := 'hh:nn';
+  Result.LongTimeFormat := 'hh:nn:ss';
+  Result.TimeAMString := 'AM';
+  Result.TimePMString := 'PM';
+  for I := 1 to 12 do
+  begin
+    Result.LongMonthNames[I] := LongMonths[I];
+    Result.ShortMonthNames[I] := Copy(LongMonths[I], 1, 3);
+  end;
+  for I := 1 to 7 do
+  begin
+    Result.LongDayNames[I] := LongDays[I];
+    Result.ShortDayNames[I] := Copy(LongDays[I], 1, 3);
+  end;
+end;
+
+{ 'd' / 'm' / 'y' (case-insensitive) -> lower-case code; #0 when unknown. }
+function DateUnitCode(const AText: string): Char;
+var
+  U: string;
+begin
+  U := System.SysUtils.LowerCase(System.SysUtils.Trim(AText));
+  if (U = 'd') or (U = 'm') or (U = 'y') then
+    Result := U[1]
+  else
+    Result := #0;
+end;
+
 function TModernExpressionEvaluator.EvalCall2(ANode: TExpressionNode;
   Func: TExpressionFunction; const Args: TArray<TExpressionNode>): TExpressionValue;
 var
@@ -1347,9 +1502,222 @@ var
   I: Integer;
   Y, M, D: Word;
   FnName: string;
+  S2, S3: string;
+  A, B, T: Double;
+  Cnt, P, Start: Integer;
+  Dt, Dt2: TDateTime;
+  UnitCode: Char;
+  Y2, M2, D2: Word;
 begin
   Result := TExpressionValue.MakeNull;
   case Func of
+    fnDateAdd:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD expects a date value'));
+        Dt := V.AsDateTime;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD count argument is not numeric'));
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        UnitCode := DateUnitCode(DisplayValue(V).AsString);
+        if UnitCode = #0 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD unit must be d, m or y'));
+        try
+          // A fractional count is truncated toward zero. Month and year steps
+          // clamp to the end of a shorter month (31 Jan + 1 month = 28 Feb).
+          case UnitCode of
+            'd': Dt2 := Dt + Trunc(N);
+            'm': Dt2 := IncMonth(Dt, Trunc(N));
+          else
+            Dt2 := IncMonth(Dt, Trunc(N) * 12);
+          end;
+        except
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEADD result is out of range'));
+        end;
+        Result := TExpressionValue.MakeDateTime(Dt2);
+      end;
+    fnDateDiff:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEDIFF expects a date value'));
+        Dt := V.AsDateTime;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEDIFF expects a date value'));
+        Dt2 := V.AsDateTime;
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        UnitCode := DateUnitCode(DisplayValue(V).AsString);
+        if UnitCode = #0 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'DATEDIFF unit must be d, m or y'));
+        // Calendar boundaries crossed, not elapsed time: the time of day is
+        // ignored, and 31 Dec -> 1 Jan is one month and one year apart.
+        Y := 0; M := 0; D := 0; Y2 := 0; M2 := 0; D2 := 0;
+        DecodeDate(Dt, Y, M, D);
+        DecodeDate(Dt2, Y2, M2, D2);
+        case UnitCode of
+          'd': T := Int(Dt2) - Int(Dt);
+          'm': T := (Integer(Y2) - Integer(Y)) * 12 + (Integer(M2) - Integer(M));
+        else
+          T := Integer(Y2) - Integer(Y);
+        end;
+        Result := TExpressionValue.MakeNumber(T);
+      end;
+    fnFormatDate:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not V.IsDateTime then
+          Exit(Fail(InvalidArgument, ANode.Position, 'FORMATDATE expects a date value'));
+        Dt := V.AsDateTime;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        if S = '' then
+          Exit(Fail(InvalidArgument, ANode.Position, 'FORMATDATE pattern is empty'));
+        try
+          Result := TExpressionValue.MakeString(
+            FormatDateTime(S, Dt, InvariantDateSettings));
+        except
+          Exit(Fail(InvalidArgument, ANode.Position, 'FORMATDATE pattern is invalid'));
+        end;
+      end;
+    fnReplace:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        S2 := DisplayValue(V).AsString;
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        S3 := DisplayValue(V).AsString;
+        // Case-sensitive. An empty search string returns the input
+        // unchanged: it must neither loop nor insert.
+        if S2 = '' then
+          Result := TExpressionValue.MakeString(S)
+        else
+          Result := TExpressionValue.MakeString(
+            System.SysUtils.StringReplace(S, S2, S3, [rfReplaceAll]));
+      end;
+    fnLeft, fnRight:
+      begin
+        if Func = fnLeft then FnName := 'LEFT' else FnName := 'RIGHT';
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' length argument is not numeric'));
+        if N < 0 then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' length must not be negative'));
+        // Longer than the text clamps instead of failing.
+        if N > Length(S) then Cnt := Length(S) else Cnt := Trunc(N);
+        if Func = fnLeft then
+          Result := TExpressionValue.MakeString(Copy(S, 1, Cnt))
+        else
+          Result := TExpressionValue.MakeString(Copy(S, Length(S) - Cnt + 1, Cnt));
+      end;
+    fnPadLeft, fnPadRight:
+      begin
+        if Func = fnPadLeft then FnName := 'PADLEFT' else FnName := 'PADRIGHT';
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' width argument is not numeric'));
+        if (N < 0) or (N > 100000) then
+          Exit(Fail(InvalidArgument, ANode.Position,
+            FnName + ' width must be between 0 and 100000'));
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        S2 := DisplayValue(V).AsString;
+        if S2 = '' then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' fill character is empty'));
+        // Pads up to the width with the first fill character; never truncates.
+        Cnt := Trunc(N) - Length(S);
+        if Cnt <= 0 then
+          Result := TExpressionValue.MakeString(S)
+        else if Func = fnPadLeft then
+          Result := TExpressionValue.MakeString(StringOfChar(S2[1], Cnt) + S)
+        else
+          Result := TExpressionValue.MakeString(S + StringOfChar(S2[1], Cnt));
+      end;
+    fnSplitPart:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        S := DisplayValue(V).AsString;
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        S2 := DisplayValue(V).AsString;
+        V := EvalNode(Args[2]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'SPLITPART index argument is not numeric'));
+        if S2 = '' then
+          Exit(Fail(InvalidArgument, ANode.Position, 'SPLITPART delimiter is empty'));
+        if N < 1 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'SPLITPART index must be 1 or greater'));
+        // 1-based; an index past the last part gives an empty string; empty
+        // parts between delimiters are kept.
+        if N > 1000000000 then
+          Exit(TExpressionValue.MakeString(''));
+        Start := 1;
+        for I := 1 to Trunc(N) - 1 do
+        begin
+          P := PosEx(S2, S, Start);
+          if P = 0 then
+            Exit(TExpressionValue.MakeString(''));
+          Start := P + Length(S2);
+        end;
+        P := PosEx(S2, S, Start);
+        if P = 0 then
+          Result := TExpressionValue.MakeString(Copy(S, Start, MaxInt))
+        else
+          Result := TExpressionValue.MakeString(Copy(S, Start, P - Start));
+      end;
+    fnFloor, fnCeil:
+      begin
+        if Func = fnFloor then FnName := 'FLOOR' else FnName := 'CEIL';
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, N) then
+          Exit(Fail(InvalidArgument, ANode.Position, FnName + ' argument is not numeric'));
+        T := Int(N);
+        if (Func = fnFloor) and (N < 0) and (T <> N) then
+          T := T - 1
+        else if (Func = fnCeil) and (N > 0) and (T <> N) then
+          T := T + 1;
+        Result := TExpressionValue.MakeNumber(T);
+      end;
+    fnMod:
+      begin
+        V := EvalNode(Args[0]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, A) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'MOD arguments must be numeric'));
+        V := EvalNode(Args[1]);
+        if FFailed or V.IsNull then Exit;
+        if not ToNumber(V, B) then
+          Exit(Fail(InvalidArgument, ANode.Position, 'MOD arguments must be numeric'));
+        if B = 0 then
+          Exit(Fail(InvalidArgument, ANode.Position, 'MOD divisor is zero'));
+        // Remainder takes the sign of the dividend (same as SQL MOD / fmod).
+        Result := TExpressionValue.MakeNumber(A - B * Int(A / B));
+      end;
     fnUpper, fnLower, fnTrim:
       begin
         V := EvalNode(Args[0]);

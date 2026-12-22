@@ -51,6 +51,7 @@ uses
   Vittix.Report.PropertyBridge,
   Vittix.Report.Context,
   Vittix.Report.Expressions,
+  Vittix.Report.Expression.Mode,
   Vittix.Report.Scripting,
   Vittix.Report.Undo,
   Vittix.Report.Engine,
@@ -171,6 +172,8 @@ type
       mnuPreview    : TMenuItem;
       mnuPageSetup  : TMenuItem;
       mnuBandMgr    : TMenuItem;
+      mnuParameters : TMenuItem;
+      mnuStyles : TMenuItem;
       mnuSep11      : TMenuItem;
       mnuReportProps: TMenuItem;
     mnuHelp        : TMenuItem;
@@ -323,6 +326,8 @@ type
     procedure mnuPreviewClick(Sender: TObject);
     procedure mnuPageSetupClick(Sender: TObject);
     procedure mnuBandMgrClick(Sender: TObject);
+    procedure mnuParametersClick(Sender: TObject);
+    procedure mnuStylesClick(Sender: TObject);
     procedure mnuReportPropsClick(Sender: TObject);
     procedure mnuCreateSimpleSampleReportClick(Sender: TObject);
     procedure mnuCreateSampleGroupedReportClick(Sender: TObject);
@@ -544,6 +549,7 @@ type
     function  EditSubReportObject(ASubReportObj: TReportSubReportObject): Boolean;
     function  EditEmbeddedImagePropertyRow(ARow: Integer): Boolean;
     function  EditExpressionPropertyRow(ARow: Integer): Boolean;
+    function  EditStyleRulesPropertyRow(ARow: Integer): Boolean;
     function  EditBandEventScriptRow(ARow: Integer): Boolean;
     function  EditColorPropertyRow(ARow: Integer): Boolean;
     function  EditFontPropertyRow(ARow: Integer): Boolean;
@@ -586,7 +592,8 @@ type
     function  TryGetPreviewDataSet(out ADataSet: TDataSet): Boolean;
     procedure GetReportPropertiesDialogValues(out ATitle, AAuthor: string);
     function  PageSettingsChanged(const AOldSettings, ANewSettings: TReportPageSettings): Boolean;
-    procedure ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string);
+    procedure ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string;
+      const AActionName: string = 'Band Manager Changes');
     procedure ShowReportPropertiesDialog;
     function  IsTextEditingControlFocused: Boolean;
     procedure SendMessageToFocusedControl(AMsg: Cardinal);
@@ -639,6 +646,13 @@ uses
   Frm.BandManager,
   Frm.PageSettings,
   Frm.ReportProperties,
+  Frm.ParameterDeclarations,
+  Frm.ParameterDeclarations.Helpers,
+  Frm.Styles,
+  Frm.StyleRules,
+  Frm.StyleRules.Helpers,
+  Frm.Styles.Helpers,
+  Frm.ParameterPrompt,
   Frm.Preview,
   Frm.About,
   Frm.Main.RuntimeDemoUI,
@@ -2351,6 +2365,7 @@ procedure TfrmMain.mnuPreviewClick(Sender: TObject);
 var
   Frm: TfrmPreview;
   DS: TDataSet;
+  PreviewParams: TStringList;
 begin
   try
     CommitReportMetadataChanges(True);
@@ -2363,12 +2378,22 @@ begin
       Exit;
     end;
 
-    Frm := TfrmPreview.Create(Application);
+    PreviewParams := TStringList.Create;
     try
-      Frm.LoadReport(FDesigner.Report, DS);
-      Frm.ShowModal;
+      // Reports that declare parameters ask for their values first; others
+      // preview exactly as before.
+      if FDesigner.Report.ParameterDeclarations.Count > 0 then
+        if not PromptForParameters(FDesigner.Report, PreviewParams) then
+          Exit;
+      Frm := TfrmPreview.Create(Application);
+      try
+        Frm.LoadReport(FDesigner.Report, DS, PreviewParams);
+        Frm.ShowModal;
+      finally
+        Frm.Free;
+      end;
     finally
-      Frm.Free;
+      PreviewParams.Free;
     end;
     if Assigned(FDesigner) then
       FDesigner.Repaint;
@@ -2437,6 +2462,61 @@ begin
     end;
   finally
     StagedReport.Free;
+    Frm.Free;
+  end;
+end;
+
+procedure TfrmMain.mnuParametersClick(Sender: TObject);
+var
+  Frm: TfrmParameterDeclarations;
+  Staged: TReportModel;
+  BeforeJSON: string;
+  AfterJSON: string;
+begin
+  BeforeJSON := TReportSerializer.SaveToJSON(FDesigner.Report);
+  Staged := nil;
+  Frm := TfrmParameterDeclarations.Create(Application);
+  try
+    Frm.LoadRows(ParameterRowsFromModel(FDesigner.Report));
+    if Frm.ShowModal = mrOk then
+    begin
+      // Edit a clone and apply it as a snapshot command, like the Band
+      // Manager: the live model is not touched until the command runs, a no-op
+      // OK adds no history, and the change is undoable.
+      Staged := TReportSerializer.CloneReport(FDesigner.Report);
+      ApplyParameterRowsToModel(Frm.Rows, Staged);
+      AfterJSON := TReportSerializer.SaveToJSON(Staged);
+      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON, 'Parameters Change');
+    end;
+  finally
+    Staged.Free;
+    Frm.Free;
+  end;
+end;
+
+procedure TfrmMain.mnuStylesClick(Sender: TObject);
+var
+  Frm: TfrmStyles;
+  Staged: TReportModel;
+  BeforeJSON: string;
+  AfterJSON: string;
+begin
+  BeforeJSON := TReportSerializer.SaveToJSON(FDesigner.Report);
+  Staged := nil;
+  Frm := TfrmStyles.Create(Application);
+  try
+    Frm.LoadRows(StyleRowsFromModel(FDesigner.Report));
+    if Frm.ShowModal = mrOk then
+    begin
+      // Same staged-clone snapshot path as Parameters: undoable, and a no-op
+      // OK adds no history.
+      Staged := TReportSerializer.CloneReport(FDesigner.Report);
+      ApplyStyleRowsToModel(Frm.Rows, Staged);
+      AfterJSON := TReportSerializer.SaveToJSON(Staged);
+      ApplyBandManagerSnapshot(BeforeJSON, AfterJSON, 'Styles Change');
+    end;
+  finally
+    Staged.Free;
     Frm.Free;
   end;
 end;
@@ -2739,14 +2819,16 @@ begin
   Result := not PageSettingsEqual(AOldSettings, ANewSettings);
 end;
 
-procedure TfrmMain.ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string);
+procedure TfrmMain.ApplyBandManagerSnapshot(const ABeforeJSON, AAfterJSON: string;
+  const AActionName: string);
 var
   Cmd: TReportSnapshotCommand;
 begin
   if ABeforeJSON = AAfterJSON then
     Exit;
 
-  Cmd := TReportSnapshotCommand.Create(FDesigner, ABeforeJSON, AAfterJSON);
+  Cmd := TReportSnapshotCommand.Create(FDesigner, ABeforeJSON, AAfterJSON,
+    AActionName);
   if Assigned(FDesigner) and Assigned(FDesigner.Commands) then
     FDesigner.Commands.DoCommand(Cmd);
   if Assigned(FDesigner) then
@@ -3153,14 +3235,16 @@ end;
 
 procedure TfrmMain.PropEditorDblClick(Sender: TObject);
 begin
-  if not EditEmbeddedImagePropertyRow(PropEditor.Row) and
+  if not EditStyleRulesPropertyRow(PropEditor.Row) and
+     not EditEmbeddedImagePropertyRow(PropEditor.Row) and
      not EditTextExpressionPropertyRow(PropEditor.Row) then
     HandlePropEditorDblClick(PropEditor, EditFontPropertyRow);
 end;
 
 procedure TfrmMain.PropEditorEditButtonClick(Sender: TObject);
 begin
-  if not EditEmbeddedImagePropertyRow(PropEditor.Row) and
+  if not EditStyleRulesPropertyRow(PropEditor.Row) and
+     not EditEmbeddedImagePropertyRow(PropEditor.Row) and
      not EditTextExpressionPropertyRow(PropEditor.Row) then
     HandlePropEditorEditButtonClick(PropEditor, EditBandEventScriptRow,
       EditExpressionPropertyRow, EditColorPropertyRow, EditFontPropertyRow);
@@ -3664,6 +3748,9 @@ begin
   else
     Exit;   // the marker row itself
 
+  // Same refresh as the Undo/Redo menu: the selected object's values may
+  // have changed (otherwise the property panel shows stale text).
+  RefreshAfterUndoRedo;
   RefreshHistory;
 end;
 
@@ -3992,6 +4079,7 @@ begin
   FModified := False;
   FReportMetadataDirty := False;
   UpdateTitleBar;
+  UpdateStatusBar;  // file panel (Panels[2]): new name, no modified marker
   StatusBar1.Panels[1].Text := 'Saved: ' + ExtractFileName(FCurrentFile);
   AddRecentFile(FCurrentFile);
 end;
@@ -4417,6 +4505,65 @@ begin
   SetPropertyPanelDirty(True);
   ApplyPropertyPanel;
   Result := True;
+end;
+
+{ The 'Style Rules' panel row is not an RTTI property: it opens the rules
+  dialog and applies the result through its own undoable command (like the
+  embedded image row). }
+function TfrmMain.EditStyleRulesPropertyRow(ARow: Integer): Boolean;
+var
+  Target: TReportObject;
+  Obj: TReportTextObject;
+  Dlg: TfrmStyleRules;
+  Mode: TReportExpressionMode;
+  Fields: TArray<string>;
+  NewRules: TArray<TStyleRule>;
+  Cmd: TStyleRulesChangeCommand;
+begin
+  Result := False;
+  if (ARow <= 0) or (ARow >= PropEditor.RowCount) then
+    Exit;
+  if not SameText(Trim(PropEditor.Keys[ARow]), STYLE_RULES_ROW_KEY) then
+    Exit;
+  Target := CurrentPropertyTarget;
+  if not (Target is TReportTextObject) then
+    Exit;
+  Obj := TReportTextObject(Target);
+  Result := True; // the row is ours even if the user cancels
+
+  if not TReportExpression.ModeFromLanguageVersion(
+       FDesigner.Report.ExpressionLanguageVersion, Mode) then
+    Mode := emLegacy;
+  Fields := FDesigner.GetFieldNames;
+
+  Dlg := TfrmStyleRules.Create(Application);
+  try
+    Dlg.Setup(FDesigner.Report.Styles, Mode,
+      function(const ACurrent: string; out ANew: string): Boolean
+      begin
+        ANew := ACurrent;
+        Result := TfrmTextExpressionEditor.EditValue('Rule condition',
+          'Expression', Fields, ANew);
+      end);
+    Dlg.LoadRows(RuleRowsFromRules(Obj.StyleRules));
+    if Dlg.ShowModal <> mrOk then
+      Exit;
+    NewRules := RulesFromRuleRows(Dlg.Rows);
+  finally
+    Dlg.Free;
+  end;
+
+  Cmd := TStyleRulesChangeCommand.Create(Obj, Obj.StyleRules, NewRules);
+  if Assigned(FDesigner.Commands) then
+    FDesigner.Commands.DoCommand(Cmd)
+  else
+  begin
+    Obj.StyleRules := NewRules;
+    Cmd.Free;
+  end;
+  PropEditor.Values[STYLE_RULES_ROW_KEY] := RulesSummary(Obj.StyleRules);
+  FDesigner.RebuildLayout;
+  DesignerModified(FDesigner);
 end;
 
 function TfrmMain.EditEmbeddedImagePropertyRow(ARow: Integer): Boolean;

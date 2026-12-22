@@ -8,6 +8,10 @@ uses
   System.Generics.Collections,
   Vcl.StdCtrls;
 
+const
+  { Panel row (not an RTTI property) that opens the Style Rules dialog. }
+  STYLE_RULES_ROW_KEY = 'Style Rules';
+
 function IsVisualGroupRow(const AKey: string): Boolean;
 function IsFontDialogRowKey(const AKey: string): Boolean;
 function IsColorPropertyKey(const AKey: string): Boolean;

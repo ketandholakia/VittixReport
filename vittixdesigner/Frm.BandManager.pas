@@ -126,6 +126,9 @@ begin
     btColumnHeader:  Result := 'Column Header';
     btDetail:        Result := 'Detail';
     btOverlay:       Result := 'Overlay';
+    btNoData:        Result := 'No Data';
+    btFirstPageHeader: Result := 'First Page Header';
+    btFirstPageFooter: Result := 'First Page Footer';
   else
     Result := 'Band';
   end;

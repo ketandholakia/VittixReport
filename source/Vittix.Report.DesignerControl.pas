@@ -429,7 +429,10 @@ const
     $00F0FFF0,  // btGroupFooter   pale green
     $00E0F4FF,  // btColumnHeader  pale cyan
     $00FFFFFF,  // btDetail        white (same as MasterData)
-    $00ECE8FF   // btOverlay       pale lavender
+    $00ECE8FF,   // btOverlay       pale lavender
+    $00E8F0FF,   // btNoData        pale apricot
+    $00F8F0E8,   // btFirstPageHeader pale sky
+    $00F8F0E8    // btFirstPageFooter pale sky
   );
 
   BAND_LABEL_COLORS: array[TReportBandType] of TColor = (
@@ -442,7 +445,10 @@ const
     $0080B080,  // btGroupFooter
     $00609898,  // btColumnHeader  teal
     $00909090,  // btDetail
-    $007878A0   // btOverlay       slate
+    $007878A0,   // btOverlay       slate
+    $006090C0,   // btNoData        amber
+    $00C0A080,   // btFirstPageHeader
+    $00C0A080    // btFirstPageFooter
   );
 
   BAND_LABELS: array[TReportBandType] of string = (
@@ -450,7 +456,9 @@ const
     'Master Data',   'Page Footer',
     'Summary',       'Group Header',
     'Group Footer',  'Column Header',
-    'Detail',        'Overlay'
+    'Detail',        'Overlay',
+    'No Data',
+    'First Page Header', 'First Page Footer'
   );
 
   BAND_ORDER: array[TReportBandType] of Integer = (
@@ -463,7 +471,10 @@ const
     40,  // btGroupFooter
     2,   // btColumnHeader  â€” sorted just below PageHeader
     20,  // btDetail        â€” same sort order as MasterData
-    70   // btOverlay       â€” after everything
+    70,   // btOverlay       â€” after everything
+    25,  // btNoData        - after the master rows
+    1,   // btFirstPageHeader - beside the page header
+    50   // btFirstPageFooter - beside the page footer
   );
 
 { -- Register ---------------------------------------------------------------- }
@@ -1867,6 +1878,7 @@ begin
     Ctx.ReportTitle := FReport.Title;
     Ctx.ReportDate := Now;
     Ctx.PageBottom := FReport.PageSettings.PageHeight - PM.Bottom;
+    Ctx.Styles := FReport.Styles;
 
     for I := 0 to High(FBandLayouts) do
     begin
@@ -1981,6 +1993,7 @@ begin
     Ctx.ReportTitle := FReport.Title;
     Ctx.ReportDate := Now;
     Ctx.PageBottom := APageRect.Top + Scale(BL.Y + BL.Height + BAND_HDR_H);
+    Ctx.Styles := FReport.Styles;
 
     for Obj in BL.Band.Children do
       Obj.Draw(ACanvas, Ctx);

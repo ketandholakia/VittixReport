@@ -240,6 +240,13 @@ begin
   FFunctionList.Items.Add('AVG([FieldName])');
   FFunctionList.Items.Add('MIN([FieldName])');
   FFunctionList.Items.Add('MAX([FieldName])');
+  // Statistical aggregates: modern expression mode only.
+  FFunctionList.Items.Add('MEDIAN([FieldName])');
+  FFunctionList.Items.Add('VARIANCE([FieldName])');
+  FFunctionList.Items.Add('STDDEV([FieldName])');
+  FFunctionList.Items.Add('VARIANCEP([FieldName])');
+  FFunctionList.Items.Add('STDDEVP([FieldName])');
+  FFunctionList.Items.Add('COUNTDISTINCT([FieldName])');
 end;
 
 procedure TfrmTextExpressionEditor.UpdateGuidance;

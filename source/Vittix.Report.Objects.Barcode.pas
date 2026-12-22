@@ -22,7 +22,8 @@ uses
   Vittix.Report.Utils;
 
 type
-  TReportBarcodeSymbology = (bsLegacy, bsCode39, bsCode128, bsEAN13, bsQR);
+  TReportBarcodeSymbology = (bsLegacy, bsCode39, bsCode128, bsEAN13, bsQR,
+    bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full);
 
   { QR error correction level. Ordinals are persisted numerically — do not
     reorder. }
@@ -46,6 +47,7 @@ type
     FSymbology: TReportBarcodeSymbology;
     FErrorCorrection: TReportQRErrorCorrection;
     FShowText: Boolean;
+    FBearerBar: Boolean;
     FBarColor: TColor;
     FBackgroundColor: TColor;
   public
@@ -66,6 +68,9 @@ type
     property ErrorCorrection: TReportQRErrorCorrection
       read FErrorCorrection write FErrorCorrection default qrMedium;
     property ShowText: Boolean read FShowText write FShowText default True;
+    { ITF-14 only: draws a bearer-bar frame around the bars (ignored for other
+      symbologies). Written to the file only when True. }
+    property BearerBar: Boolean read FBearerBar write FBearerBar default False;
     property BarColor: TColor read FBarColor write FBarColor default clBlack;
     property BackgroundColor: TColor read FBackgroundColor write FBackgroundColor default clWhite;
   end;
@@ -89,8 +94,45 @@ function Code128EncodeValues(const AValue: string): TArray<Byte>;
   input is not exactly 12 digits. }
 function EAN13CheckDigit(const ATwelveDigits: string): Integer;
 
+{ Check digits (0..9) for the 7-digit EAN-8 body, the 11-digit UPC-A body and
+  the 13-digit ITF-14 (GTIN-14) body; -1 if the input is not exactly that many
+  digits. }
+function EAN8CheckDigit(const ASevenDigits: string): Integer;
+function UPCACheckDigit(const AElevenDigits: string): Integer;
+function ITF14CheckDigit(const AThirteenDigits: string): Integer;
+
+{ Expands a 6-digit UPC-E body to the 11-digit UPC-A body for number system
+  ANumberSystem (0 or 1); '' for any other input. }
+function UPCEExpandToUPCA(const ASixDigits: string;
+  ANumberSystem: Integer): string;
+
+{ Code 93: the 9-module bar/space pattern ('1' = bar) of one of the 43
+  standard characters or of '*' (start/stop); '' for anything else. }
+function Code93PatternBits(AChar: Char): string;
+
+{ ITF-14 bearer bars. Plans the four frame rectangles (top, bottom, left,
+  right) around the bars for the object rectangle R and moves ABarTop /
+  ABarBottom inside the frame. Returns no rectangles, and leaves ABarTop /
+  ABarBottom untouched, when the elements are empty or the object is too
+  small for a frame. Shared by the canvas drawer and the export capture. }
+function PlanITF14Bearer(const R: TRect; AShowText: Boolean;
+  const AElements: string; ADrawW: Integer;
+  var ABarTop, ABarBottom: Integer): TArray<TRect>;
+
+{ Code 93 Full ASCII: expands every character of AData (ASCII 0..127) to its
+  one- or two-symbol sequence, written in the notation used by
+  Code93CheckChars: a plain symbol is its own character, and the four special
+  prefix symbols are a = ($), b = (%), c = (/), d = (+). '' for an empty string
+  or a character above 127. }
+function Code93FullAsciiExpand(const AData: string): string;
+
+{ The two Code 93 check characters (C then K) for AData; '' when AData is
+  empty or holds a character outside the 43 standard ones. }
+function Code93CheckChars(const AData: string): string;
+
 { Encodes AValue for ASymbology as an element pattern (see above).  Supports
-  bsCode128 and bsEAN13; returns '' for other/invalid inputs. }
+  bsCode128, bsEAN13, bsEAN8, bsUPCA and bsITF14; returns '' for other/invalid
+  inputs. }
 function EncodeBarcodeElements(ASymbology: TReportBarcodeSymbology;
   const AValue: string): string;
 
@@ -708,7 +750,7 @@ begin
   case ADigit of
     0: Result := '0100111';
     1: Result := '0110011';
-    2: Result := '0111011';
+    2: Result := '0011011';
     3: Result := '0100001';
     4: Result := '0011101';
     5: Result := '0111001';
@@ -800,6 +842,66 @@ begin
   end;
 end;
 
+{ GS1 check digit for a body of AExpectedLen digits: weights 3,1,3,... from
+  the RIGHT of the body, i.e. 3 on the odd positions counted from the left
+  when the body length is odd (7, 11 and 13 digits all are). -1 for any other
+  input. }
+function GS1BodyCheckDigit(const ADigits: string; AExpectedLen: Integer): Integer;
+var
+  I, Sum: Integer;
+begin
+  Result := -1;
+  if Length(ADigits) <> AExpectedLen then
+    Exit;
+  Sum := 0;
+  for I := 1 to Length(ADigits) do
+  begin
+    if (ADigits[I] < '0') or (ADigits[I] > '9') then
+      Exit;
+    if Odd(I) then
+      Inc(Sum, 3 * (Ord(ADigits[I]) - 48))
+    else
+      Inc(Sum, Ord(ADigits[I]) - 48);
+  end;
+  Result := (10 - Sum mod 10) mod 10;
+end;
+
+function EAN8CheckDigit(const ASevenDigits: string): Integer;
+begin
+  Result := GS1BodyCheckDigit(ASevenDigits, 7);
+end;
+
+function UPCACheckDigit(const AElevenDigits: string): Integer;
+begin
+  Result := GS1BodyCheckDigit(AElevenDigits, 11);
+end;
+
+function ITF14CheckDigit(const AThirteenDigits: string): Integer;
+begin
+  Result := GS1BodyCheckDigit(AThirteenDigits, 13);
+end;
+
+{ Returns the digits of AValue completed with its check digit, or '' when AValue
+  is not all digits, is neither ABodyLen nor ABodyLen+1 long, or carries a wrong
+  check digit. }
+function CompleteGS1Digits(const AValue: string; ABodyLen: Integer): string;
+var
+  Body: string;
+  Check: Integer;
+begin
+  Result := '';
+  if (Length(AValue) <> ABodyLen) and (Length(AValue) <> ABodyLen + 1) then
+    Exit;
+  Body := Copy(AValue, 1, ABodyLen);
+  Check := GS1BodyCheckDigit(Body, ABodyLen);
+  if Check < 0 then
+    Exit; // non-digit in the body
+  if Length(AValue) = ABodyLen then
+    Exit(Body + Chr(48 + Check));
+  if (AValue[ABodyLen + 1] = Chr(48 + Check)) then
+    Result := AValue;
+end;
+
 function EAN13EncodeElements(const AValue: string): string;
 var
   Digits, Bits, Left: string;
@@ -845,6 +947,358 @@ begin
   Result := BitsToElementPattern(Bits);
 end;
 
+function UPCEExpandToUPCA(const ASixDigits: string;
+  ANumberSystem: Integer): string;
+var
+  D: string;
+  I: Integer;
+begin
+  Result := '';
+  if (Length(ASixDigits) <> 6) or ((ANumberSystem <> 0) and (ANumberSystem <> 1)) then
+    Exit;
+  for I := 1 to 6 do
+    if (ASixDigits[I] < '0') or (ASixDigits[I] > '9') then
+      Exit;
+  D := ASixDigits;
+  // Zero-suppression rule, selected by the last digit.
+  case D[6] of
+    '0', '1', '2':
+      Result := Copy(D, 1, 2) + D[6] + '0000' + Copy(D, 3, 3);
+    '3':
+      Result := Copy(D, 1, 3) + '00000' + Copy(D, 4, 2);
+    '4':
+      Result := Copy(D, 1, 4) + '00000' + D[5];
+  else
+    Result := Copy(D, 1, 5) + '0000' + D[6];
+  end;
+  Result := Chr(48 + ANumberSystem) + Result;
+end;
+
+function UPCEEncodeElements(const AValue: string): string;
+const
+  // Parity per UPC-A check digit for number system 0 (E = even, O = odd);
+  // number system 1 uses the inverse.
+  Parity0: array[0..9] of string = ('EEEOOO', 'EEOEOO', 'EEOOEO', 'EEOOOE',
+    'EOEEOO', 'EOOEEO', 'EOOOEE', 'EOEOEO', 'EOEOOE', 'EOOEOE');
+var
+  NS: Integer;
+  Six, Body, Parity, Bits: string;
+  Check, I, Digit: Integer;
+begin
+  Result := '';
+  case Length(AValue) of
+    6:
+      begin
+        NS := 0;
+        Six := AValue;
+      end;
+    7, 8:
+      begin
+        if (AValue[1] <> '0') and (AValue[1] <> '1') then
+          Exit;
+        NS := Ord(AValue[1]) - 48;
+        Six := Copy(AValue, 2, 6);
+      end;
+  else
+    Exit;
+  end;
+  Body := UPCEExpandToUPCA(Six, NS);
+  if Body = '' then
+    Exit; // non-digit input
+  Check := UPCACheckDigit(Body);
+  if (Length(AValue) = 8) and (AValue[8] <> Chr(48 + Check)) then
+    Exit; // supplied check digit is wrong
+  Parity := Parity0[Check];
+  Bits := '101'; // start guard
+  for I := 1 to 6 do
+  begin
+    Digit := Ord(Six[I]) - 48;
+    // Naming note: in this unit EAN13GCode holds the standard odd-parity
+    // patterns and EAN13LCode the even-parity (G) ones.
+    if (Parity[I] = 'E') = (NS = 0) then
+      Bits := Bits + EAN13LCode(Digit)
+    else
+      Bits := Bits + EAN13GCode(Digit);
+  end;
+  Bits := Bits + '010101'; // end guard
+  Result := BitsToElementPattern(Bits);
+end;
+
+const
+  { Code 93 value order 0..46: 0-9, A-Z, - . space $ / + %, then the shift
+    characters ($) (%) (/) (+).  Patterns: 1 = bar, 9 modules, bar first. }
+  CODE93_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%';
+  CODE93_START_STOP = '101011110';
+  CODE93_PATTERNS: array[0..46] of string = (
+    '100010100', '101001000', '101000100', '101000010', '100101000',
+    '100100100', '100100010', '101010000', '100010010', '100001010',
+    '110101000', '110100100', '110100010', '110010100', '110010010',
+    '110001010', '101101000', '101100100', '101100010', '100110100',
+    '100011010', '101011000', '101001100', '101000110', '100101100',
+    '100010110', '110110100', '110110010', '110101100', '110100110',
+    '110010110', '110011010', '101101100', '101100110', '100110110',
+    '100111010', '100101110', '111010100', '111010010', '111001010',
+    '101101110', '101110110', '110101110', '100100110', '111011010',
+    '111010110', '100110010');
+
+function Code93PatternBits(AChar: Char): string;
+var
+  P: Integer;
+begin
+  if AChar = '*' then
+    Exit(CODE93_START_STOP);
+  P := Pos(AChar, CODE93_CHARS);
+  if P = 0 then
+    Exit('');
+  Result := CODE93_PATTERNS[P - 1];
+end;
+
+{ Check character values C and K for a data value list; weights run 1..20
+  (C) and 1..15 (K) from the right, modulo 47. }
+procedure Code93CheckValues(const AValues: TArray<Integer>; out AC, AK: Integer);
+var
+  I, Sum, W: Integer;
+begin
+  Sum := 0;
+  W := 1;
+  for I := High(AValues) downto 0 do
+  begin
+    Inc(Sum, W * AValues[I]);
+    Inc(W);
+    if W > 20 then W := 1;
+  end;
+  AC := Sum mod 47;
+  Sum := AC; // weight 1
+  W := 2;
+  for I := High(AValues) downto 0 do
+  begin
+    Inc(Sum, W * AValues[I]);
+    Inc(W);
+    if W > 15 then W := 1;
+  end;
+  AK := Sum mod 47;
+end;
+
+{ Maps AData to symbol values; False for an empty string or a character
+  outside the 43 standard ones (lowercase letters are upcased). }
+function Code93DataValues(const AData: string;
+  out AValues: TArray<Integer>): Boolean;
+var
+  I, P: Integer;
+begin
+  Result := False;
+  AValues := nil;
+  if AData = '' then
+    Exit;
+  SetLength(AValues, Length(AData));
+  for I := 1 to Length(AData) do
+  begin
+    P := Pos(UpCase(AData[I]), CODE93_CHARS);
+    if (P = 0) or (P > 43) then
+      Exit;
+    AValues[I - 1] := P - 1;
+  end;
+  Result := True;
+end;
+
+function PlanITF14Bearer(const R: TRect; AShowText: Boolean;
+  const AElements: string; ADrawW: Integer;
+  var ABarTop, ABarBottom: Integer): TArray<TRect>;
+var
+  Total, T, L, Rt, Tp, Bt, NewTop, NewBottom: Integer;
+begin
+  Result := nil;
+  Total := BarcodeElementTotalUnits(AElements);
+  if Total <= 0 then
+    Exit;
+  // Thickness: two narrow modules (the standard's minimum), at least 2 px.
+  T := Round(2 * ADrawW / (Total + 2 * BARCODE_QUIET_UNITS));
+  if T < 2 then
+    T := 2;
+  L := R.Left + 2;
+  Rt := R.Right - 2;
+  Tp := R.Top + 2;
+  if AShowText then
+    Bt := R.Bottom - 15   // stop above the 12 px text strip
+  else
+    Bt := R.Bottom - 2;
+  NewTop := Tp + T + 1;
+  NewBottom := Bt - T - 1;
+  if NewBottom - NewTop < 4 then
+    Exit; // too small for a frame: keep the plain bars
+  SetLength(Result, 4);
+  Result[0] := Rect(L, Tp, Rt, Tp + T);          // top
+  Result[1] := Rect(L, Bt - T, Rt, Bt);          // bottom
+  Result[2] := Rect(L, Tp + T, L + T, Bt - T);   // left
+  Result[3] := Rect(Rt - T, Tp + T, Rt, Bt - T); // right
+  ABarTop := NewTop;
+  ABarBottom := NewBottom;
+end;
+
+function Code93FullAsciiExpand(const AData: string): string;
+var
+  I, C: Integer;
+  function Prefixed(APrefix: Char; ALetter: Integer): string;
+  begin
+    Result := APrefix + Chr(Ord('A') + ALetter);
+  end;
+begin
+  Result := '';
+  if AData = '' then
+    Exit;
+  for I := 1 to Length(AData) do
+  begin
+    C := Ord(AData[I]);
+    if C > 127 then
+      Exit('');
+    case C of
+      0:        Result := Result + Prefixed('b', 20);           // (%)U
+      1..26:    Result := Result + Prefixed('a', C - 1);        // ($)A..Z
+      27..31:   Result := Result + Prefixed('b', C - 27);       // (%)A..E
+      33..35:   Result := Result + Prefixed('c', C - 33);       // (/)A..C
+      38..42:   Result := Result + Prefixed('c', C - 38 + 5);   // (/)F..J
+      44:       Result := Result + Prefixed('c', 11);           // (/)L
+      58:       Result := Result + Prefixed('c', 25);           // (/)Z
+      59..63:   Result := Result + Prefixed('b', C - 59 + 5);   // (%)F..J
+      64:       Result := Result + Prefixed('b', 21);           // (%)V
+      91..95:   Result := Result + Prefixed('b', C - 91 + 10);  // (%)K..O
+      96:       Result := Result + Prefixed('b', 22);           // (%)W
+      97..122:  Result := Result + Prefixed('d', C - 97);       // (+)A..Z
+      123..126: Result := Result + Prefixed('b', C - 123 + 15); // (%)P..S
+      127:      Result := Result + Prefixed('b', 19);           // (%)T
+    else
+      // space, $ % + - . / 0-9 A-Z are their own symbols
+      Result := Result + Chr(C);
+    end;
+  end;
+end;
+
+function Code93CheckChars(const AData: string): string;
+var
+  Values: TArray<Integer>;
+  C, K: Integer;
+  function CharOf(AValue: Integer): Char;
+  begin
+    // Values 43..46 are the shift characters; they are shown as a..d.
+    if AValue <= 42 then
+      Result := CODE93_CHARS[AValue + 1]
+    else
+      Result := Chr(Ord('a') + AValue - 43);
+  end;
+begin
+  if not Code93DataValues(AData, Values) then
+    Exit('');
+  Code93CheckValues(Values, C, K);
+  Result := CharOf(C) + CharOf(K);
+end;
+
+function Code93ValuesToElements(const AValues: TArray<Integer>): string;
+var
+  Values: TArray<Integer>;
+  C, K, I: Integer;
+  Bits: string;
+begin
+  Values := AValues;
+  Code93CheckValues(Values, C, K);
+  Bits := CODE93_START_STOP;
+  for I := 0 to High(Values) do
+    Bits := Bits + CODE93_PATTERNS[Values[I]];
+  Bits := Bits + CODE93_PATTERNS[C] + CODE93_PATTERNS[K] + CODE93_START_STOP + '1';
+  Result := BitsToElementPattern(Bits);
+end;
+
+function Code93EncodeElements(const AValue: string): string;
+var
+  Values: TArray<Integer>;
+begin
+  Result := '';
+  if not Code93DataValues(AValue, Values) then
+    Exit;
+  Result := Code93ValuesToElements(Values);
+end;
+
+function Code93FullEncodeElements(const AValue: string): string;
+var
+  Symbols: string;
+  Values: TArray<Integer>;
+  I: Integer;
+begin
+  Result := '';
+  Symbols := Code93FullAsciiExpand(AValue);
+  if Symbols = '' then
+    Exit;
+  SetLength(Values, Length(Symbols));
+  for I := 1 to Length(Symbols) do
+    case Symbols[I] of
+      'a': Values[I - 1] := 43;
+      'b': Values[I - 1] := 44;
+      'c': Values[I - 1] := 45;
+      'd': Values[I - 1] := 46;
+    else
+      Values[I - 1] := Pos(Symbols[I], CODE93_CHARS) - 1;
+    end;
+  Result := Code93ValuesToElements(Values);
+end;
+
+function EAN8EncodeElements(const AValue: string): string;
+var
+  Digits, Bits: string;
+  I: Integer;
+begin
+  Digits := CompleteGS1Digits(AValue, 7);
+  if Digits = '' then
+    Exit('');
+  Bits := '101'; // start guard
+  // Naming note: in this unit EAN13GCode holds the standard left-hand
+  // odd-parity ("A" / L) patterns - the EAN-13 left half picks it for parity A.
+  for I := 1 to 4 do
+    Bits := Bits + EAN13GCode(Ord(Digits[I]) - 48);
+  Bits := Bits + '01010'; // center guard
+  for I := 5 to 8 do
+    Bits := Bits + EAN13RCode(Ord(Digits[I]) - 48);
+  Bits := Bits + '101'; // end guard
+  Result := BitsToElementPattern(Bits);
+end;
+
+function UPCAEncodeElements(const AValue: string): string;
+var
+  Digits: string;
+begin
+  // A UPC-A symbol is an EAN-13 symbol whose first digit is 0 (parity AAAAAA).
+  Digits := CompleteGS1Digits(AValue, 11);
+  if Digits = '' then
+    Exit('');
+  Result := EAN13EncodeElements('0' + Digits);
+end;
+
+function ITF14EncodeElements(const AValue: string): string;
+const
+  // Narrow (1) / wide (3) element widths of digits 0..9.
+  Pat: array[0..9] of string = ('11331', '31113', '13113', '33111', '11313',
+    '31311', '13311', '11133', '31131', '13131');
+var
+  Digits: string;
+  P, K: Integer;
+begin
+  Digits := CompleteGS1Digits(AValue, 13);
+  if Digits = '' then
+    Exit('');
+  Result := '1111'; // start: narrow bar, space, bar, space
+  P := 1;
+  while P < Length(Digits) do
+  begin
+    // Interleaved: the first digit of a pair is carried by the bars, the
+    // second by the spaces.
+    for K := 1 to 5 do
+    begin
+      Result := Result + Pat[Ord(Digits[P]) - 48][K];
+      Result := Result + Pat[Ord(Digits[P + 1]) - 48][K];
+    end;
+    Inc(P, 2);
+  end;
+  Result := Result + '311'; // stop: wide bar, narrow space, narrow bar
+end;
+
 { ================= Shared element drawing ================= }
 
 function BarcodeElementTotalUnits(const AElements: string): Integer;
@@ -873,6 +1327,18 @@ begin
       end;
     bsEAN13:
       Result := EAN13EncodeElements(AValue);
+    bsEAN8:
+      Result := EAN8EncodeElements(AValue);
+    bsUPCA:
+      Result := UPCAEncodeElements(AValue);
+    bsITF14:
+      Result := ITF14EncodeElements(AValue);
+    bsUPCE:
+      Result := UPCEEncodeElements(AValue);
+    bsCode93:
+      Result := Code93EncodeElements(AValue);
+    bsCode93Full:
+      Result := Code93FullEncodeElements(AValue);
   else
     Result := '';
   end;
@@ -956,6 +1422,8 @@ var
   S: string;
   Fld: TField;
   BarTop, BarBottom, DrawW: Integer;
+  Frame: TArray<TRect>;
+  FrameI: Integer;
 begin
   if not ShouldPrintBarcodeObject(Self, Context) then
     Exit;
@@ -1008,13 +1476,19 @@ begin
 
   DrawW := Max(1, R.Right - R.Left - 8);
 
+  // ITF-14 bearer bars: plan the frame first; it moves the bars inward.
+  Frame := nil;
+  if FBearerBar and (FSymbology = bsITF14) then
+    Frame := PlanITF14Bearer(R, FShowText, EncodeBarcodeElements(FSymbology, S),
+      DrawW, BarTop, BarBottom);
+
   C.Pen.Color := FBarColor;
   C.Pen.Width := 1;
 
   case FSymbology of
     bsCode39:
       DrawCode39Barcode(C, S, R, BarTop, BarBottom, DrawW);
-    bsCode128, bsEAN13:
+    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full:
       DrawBarcodeElements(C, EncodeBarcodeElements(FSymbology, S),
         R, BarTop, BarBottom, DrawW);
     bsQR:
@@ -1023,6 +1497,10 @@ begin
   else
     DrawLegacyBarcode(C, S, R, BarTop, BarBottom, DrawW);
   end;
+
+  C.Brush.Color := FBarColor;
+  for FrameI := 0 to High(Frame) do
+    C.FillRect(Frame[FrameI]);
 
   if FShowText then
   begin
@@ -1046,6 +1524,7 @@ var
   S: string;
   Fld: TField;
   Rects: TArray<TRect>;
+  Frame: TArray<TRect>;
   I: Integer;
   FillCmd: TReportExportFillRectangleCommand;
   RectCmd: TReportExportRectangleCommand;
@@ -1098,12 +1577,18 @@ begin
 
   DrawW := Max(1, R.Right - R.Left - 8);
 
+  // ITF-14 bearer bars: the same plan as the canvas drawer.
+  Frame := nil;
+  if FBearerBar and (FSymbology = bsITF14) then
+    Frame := PlanITF14Bearer(R, FShowText, EncodeBarcodeElements(FSymbology, S),
+      DrawW, BarTop, BarBottom);
+
   // DP-31 / M-13: one shared layout per symbology (the same functions the
   // canvas drawers use), so the captured bars match the preview exactly.
   case FSymbology of
     bsCode39:
       Rects := LayoutCode39BarRects(S, R, BarTop, BarBottom, DrawW);
-    bsCode128, bsEAN13:
+    bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full:
       Rects := LayoutElementBarRects(EncodeBarcodeElements(FSymbology, S),
         R, BarTop, BarBottom, DrawW);
     bsQR:
@@ -1120,6 +1605,14 @@ begin
       Continue;
     FillCmd := TReportExportFillRectangleCommand.Create;
     FillCmd.Bounds := BarRect;
+    FillCmd.FillColor := FBarColor;
+    ASink.AddCommand(FillCmd);
+  end;
+
+  for I := 0 to High(Frame) do
+  begin
+    FillCmd := TReportExportFillRectangleCommand.Create;
+    FillCmd.Bounds := Frame[I];
     FillCmd.FillColor := FBarColor;
     ASink.AddCommand(FillCmd);
   end;

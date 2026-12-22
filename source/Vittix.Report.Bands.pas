@@ -25,12 +25,21 @@ type
     // --- appended after v1; ordinals 7+ safe to add ---
     btColumnHeader,   // 7 — Below PageHeader; repeats after every group header
     btDetail,         // 8 — Detail rows; can bind to a secondary dataset
-    btOverlay         // 9 — Drawn last over the full page (watermark / stamp)
+    btOverlay,         // 9 — Drawn last over the full page (watermark / stamp)
+    btNoData,         // 10 - Prints once, after the page header, only when the data source has no rows
+    btFirstPageHeader, // 11 - Replaces the page header on page 1 only
+    btFirstPageFooter  // 12 - Replaces the page footer on page 1 only
   );
+
+type
+  { Which pages a page header/footer band serves: every page, or odd / even
+    pages only. Other band types ignore it. }
+  TPageVariant = (pvAll, pvOdd, pvEven);
 
 type
   TReportBand = class(TReportObject)
   private
+    FPageVariant:        TPageVariant;
     FBandType:           TReportBandType;
     FHeight:             Integer;
     FDataSetName:        string;
@@ -50,6 +59,7 @@ type
     FBackColorCondition: string;
     FOnBeforePrint:      string;
     FOnAfterPrint:       string;
+    FBookmarkExpression: string;
     FChildren: TObjectList<TReportObject>;
   public
     constructor Create; override;
@@ -72,6 +82,7 @@ type
     property BackColor: TColor          read FBackColor write FBackColor default clWhite;
     property ColorEven: TColor          read FColorEven write FColorEven default clNone;
     property ColorOdd:  TColor          read FColorOdd  write FColorOdd  default clNone;
+    property PageVariant: TPageVariant  read FPageVariant write FPageVariant default pvAll;
     property OverridePageSettings: Boolean read FOverridePageSettings write FOverridePageSettings default False;
     property PageSettings: TReportPageSettings read FPageSettings;
     property BackColorTransparent: Boolean
@@ -80,6 +91,13 @@ type
     property BackColorCondition: string read FBackColorCondition write FBackColorCondition;
     property OnBeforePrint: string read FOnBeforePrint write FOnBeforePrint;
     property OnAfterPrint:  string read FOnAfterPrint  write FOnAfterPrint;
+    /// <summary>
+    ///   Group header bands only: an expression (e.g. [Region]) evaluated each time
+    ///   the band prints; a non-empty result becomes a PDF bookmark at the band
+    ///   (nested by GroupLevel). Empty = no bookmark. Other band types ignore it.
+    /// </summary>
+    property BookmarkExpression: string
+      read FBookmarkExpression write FBookmarkExpression;
   end;
 
 implementation
@@ -98,6 +116,7 @@ begin
   FBackColor            := clWhite;
   FColorEven            := clNone;
   FColorOdd             := clNone;
+  FPageVariant          := pvAll;
   FOverridePageSettings := False;
   FPageSettings         := TReportPageSettings.Create;
   FBackColorTransparent := True;

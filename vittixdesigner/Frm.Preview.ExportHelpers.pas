@@ -1,0 +1,95 @@
+unit Frm.Preview.ExportHelpers;
+
+{
+  Preview "Save As" helpers.
+
+  The preview window saves the export document it captured when the report was
+  loaded.  This unit owns the (testable) decisions around that save: which
+  formats the dialog offers, which format a chosen file name means, and the
+  export call itself.  The form keeps only the dialog and error handling.
+}
+
+interface
+
+uses
+  Vittix.Report.Export.Commands;
+
+type
+  TPreviewExportFormat = (pefPdf, pefHtml, pefXlsx);
+
+{ File-dialog filter string; filter index 1 = PDF, 2 = HTML, 3 = Excel,
+  4 = All files. }
+function PreviewExportFileFilter: string;
+
+{ The extension (without dot) the dialog should default to for a format. }
+function PreviewExportDefaultExt(AFormat: TPreviewExportFormat): string;
+
+{ The format a saved file name means.  A recognised extension wins over the
+  filter the user happened to have selected; otherwise the filter index
+  decides; anything else is PDF (the historical behaviour). }
+function PreviewExportFormatFor(const AFileName: string;
+  AFilterIndex: Integer): TPreviewExportFormat;
+
+{ Writes ADocument to AFileName atomically in the given format. }
+procedure ExportPreviewDocument(ADocument: TReportExportDocument;
+  const AFileName: string; AFormat: TPreviewExportFormat);
+
+implementation
+
+uses
+  System.SysUtils,
+  Vittix.Report.Export.VectorPDF,
+  Vittix.Report.Export.HTML,
+  Vittix.Report.Export.XLSX;
+
+function PreviewExportFileFilter: string;
+begin
+  Result :=
+    'PDF Files (*.pdf)|*.pdf|' +
+    'HTML Files (*.html;*.htm)|*.html;*.htm|' +
+    'Excel Workbook (*.xlsx)|*.xlsx|' +
+    'All Files (*.*)|*.*';
+end;
+
+function PreviewExportDefaultExt(AFormat: TPreviewExportFormat): string;
+begin
+  case AFormat of
+    pefHtml: Result := 'html';
+    pefXlsx: Result := 'xlsx';
+  else
+    Result := 'pdf';
+  end;
+end;
+
+function PreviewExportFormatFor(const AFileName: string;
+  AFilterIndex: Integer): TPreviewExportFormat;
+var
+  Ext: string;
+begin
+  Ext := LowerCase(ExtractFileExt(AFileName));
+  if Ext = '.pdf' then
+    Exit(pefPdf);
+  if (Ext = '.html') or (Ext = '.htm') then
+    Exit(pefHtml);
+  if Ext = '.xlsx' then
+    Exit(pefXlsx);
+  case AFilterIndex of
+    2: Result := pefHtml;
+    3: Result := pefXlsx;
+  else
+    Result := pefPdf;
+  end;
+end;
+
+procedure ExportPreviewDocument(ADocument: TReportExportDocument;
+  const AFileName: string; AFormat: TPreviewExportFormat);
+begin
+  case AFormat of
+    pefHtml: TReportHTMLExporter.ExportDocument(ADocument, AFileName);
+    pefXlsx: TReportXLSXExporter.ExportToFile(ADocument.Pages, AFileName);
+  else
+    TReportVectorPDFExporter.ExportDocumentAtomic(ADocument, AFileName);
+  end;
+end;
+
+end.

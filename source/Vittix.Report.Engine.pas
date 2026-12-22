@@ -238,14 +238,15 @@ type
     FTwoPassRendering: Boolean;
 
     FTitleBand:         TReportBand;
-    FHeaderBand:        TReportBand;
+    FHeaders:           TPageBandSet;  // page header candidates (first/odd/even/normal)
     FColumnHeaderBand:  TReportBand;   // btColumnHeader
     FMasterBand:        TReportBand;   // primary master loop band
     FDetailBands:       TObjectList<TReportBand>; // btDetail bands that use their own datasets
     FDetailKeyIndexes:  TObjectList<TDetailBandKeyIndex>; // per-pass master-detail key index
-    FFooterBand:        TReportBand;
+    FFooters:           TPageBandSet;  // page footer candidates
     FSummaryBand:       TReportBand;
     FOverlayBand:       TReportBand;   // btOverlay — drawn last over the full page
+    FNoDataBand:        TReportBand;   // btNoData - printed once when the source has no rows
     FPrintingFooter:    Boolean;       // guards against recursive page breaks inside footer rendering
 
     FGroupStartBookmark:    TBookmark;
@@ -290,6 +291,8 @@ type
     procedure ApplyPageSettings(ASettings: TReportPageSettings);
 
     procedure EndCurrentPage;
+    function HeaderForCurrentPage: TReportBand;
+    function FooterForCurrentPage: TReportBand;
     procedure PrintPageHeader(AIncludeColumnHeader: Boolean = False);
     procedure EnsurePageSpaceForBand(ABand: TReportBand; RequiredHeight: Integer; PrintColumnHeader: Boolean = False);
     procedure BeginPass(ATotalPages: Integer; AReportProgress: Boolean; out ATotalRows, ARowNumber: Integer);
@@ -299,6 +302,7 @@ type
     function ProcessCurrentMasterRecord(AReportProgress: Boolean; var ARowNumber: Integer): Boolean;
     function HasMasterLinkedDetailFor(AMasterDS: TDataSet): Boolean;
     procedure ProcessMasterDataLoop(const AActiveGroupHeader: TBooleanDynArray; AReportProgress: Boolean; var ARowNumber: Integer; var AHasOpenedGroups: Boolean);
+    procedure PrintNoDataBandIfEmpty(ARowsProcessed: Integer);
     procedure CaptureGroupStartBookmark(ALevel: Integer = -1);
     procedure CaptureGroupEndBookmark(ALevel: Integer = -1);
     function IsGroupLevelActive(const AActiveGroupHeader: TBooleanDynArray; ALevel: Integer): Boolean;
@@ -307,6 +311,8 @@ type
     procedure CloseRemainingGroups(const AActiveGroupHeader: TBooleanDynArray; AHasAnyActiveGroup: Boolean; AHasOpenedGroups: Boolean);
     procedure PrintSummaryWithSpaceCheck;
     function FinalizePass(const AActiveGroupHeader: TBooleanDynArray; AHasAnyActiveGroup, AHasOpenedGroups: Boolean): Integer;
+    procedure AddGroupBookmark(ABand: TReportBand;
+      const AContext: TExpressionContext);
     procedure PrintBand(ABand: TReportBand; ADataSet: TDataSet = nil;
       AEffectiveHeight: Integer = -1; AUserDataSet: TVittixUserDataSet = nil);
     procedure PrintBandWithSpaceCheck(ABand: TReportBand; ADataSet: TDataSet = nil;
@@ -571,8 +577,10 @@ const
   MAX_NESTED_STREAM_DEPTH = 16;
 
   { Aggregate call prefixes that force bookmark-based evaluation. }
-  CAggregateCallTokens: array[0..4] of string =
-    ('SUM(', 'COUNT(', 'AVG(', 'MIN(', 'MAX(');
+  CAggregateCallTokens: array[0..10] of string =
+    ('SUM(', 'COUNT(', 'AVG(', 'MIN(', 'MAX(',
+     'MEDIAN(', 'VARIANCE(', 'STDDEV(', 'VARIANCEP(', 'STDDEVP(',
+     'COUNTDISTINCT(');
 
 { True when one object needs bookmark-based evaluation (cross-tab/chart
   iterate their dataset through bookmarks; text objects with an aggregate
@@ -854,12 +862,13 @@ begin
   CacheReportBands(
     FReport,
     FTitleBand,
-    FHeaderBand,
+    FHeaders,
     FColumnHeaderBand,
     FMasterBand,
-    FFooterBand,
+    FFooters,
     FSummaryBand,
     FOverlayBand,
+    FNoDataBand,
     FGroupHeaders,
     FGroupFooters,
     FDetailBands);
@@ -983,18 +992,32 @@ begin
   end;
 end;
 
+function TReportEngine.HeaderForCurrentPage: TReportBand;
+begin
+  Result := SelectPageBand(FHeaders, FPlanner.PageNumber);
+end;
+
+function TReportEngine.FooterForCurrentPage: TReportBand;
+begin
+  Result := SelectPageBand(FFooters, FPlanner.PageNumber);
+end;
+
 procedure TReportEngine.PrintPageHeader(AIncludeColumnHeader: Boolean);
+var
+  Header: TReportBand;
 begin
   // Column headers are emitted after group headers, so callers that do not
   // own group-header ordering must opt in explicitly.
-  if Assigned(FHeaderBand) then
-    PrintBand(FHeaderBand);
+  Header := HeaderForCurrentPage;
+  if Assigned(Header) then
+    PrintBand(Header);
   if AIncludeColumnHeader and Assigned(FColumnHeaderBand) then
     PrintBandWithSpaceCheck(FColumnHeaderBand, FDataSet);
 end;
 
 procedure TReportEngine.EndCurrentPage;
 var
+  Footer: TReportBand;
   KeepPage: Boolean;
   OverlayOldBounds: TRect;
 begin
@@ -1004,12 +1027,13 @@ begin
   try
     try
       { footer forced to bottom }
-      if Assigned(FFooterBand) and (FFooterBand.Height > 0) then
+      Footer := FooterForCurrentPage;
+      if Assigned(Footer) and (Footer.Height > 0) then
       begin
-        FPlanner.SetCursor(FPageHeight - FReport.PageSettings.Margins.Bottom - FFooterBand.Height);
+        FPlanner.SetCursor(FPageHeight - FReport.PageSettings.Margins.Bottom - Footer.Height);
         FPrintingFooter := True;
         try
-          PrintBand(FFooterBand);
+          PrintBand(Footer);
         finally
           FPrintingFooter := False;
         end;
@@ -1036,6 +1060,7 @@ begin
           Ctx2.ReportDate  := FReportDate;
           Ctx2.Parameters  := FParameters;
           Ctx2.Variables   := FReport.Variables;
+          Ctx2.Styles      := FReport.Styles;
           Ctx2.IsCountingPass := not FIsRenderingPass;
           var CanPrintBand := True;
           if FIsRenderingPass and Assigned(FOnBeforeBand) then
@@ -1107,6 +1132,7 @@ begin
   Ctx.ReportDate  := FReportDate;
   Ctx.Parameters  := FParameters;
   Ctx.Variables   := FReport.Variables;
+  Ctx.Styles      := FReport.Styles;
   Ctx.IsCountingPass := not FIsRenderingPass;
   // Phase B: measurement contexts report the subreport's natural reserve
   // (bounds bottom) instead of stacking all pending rows.
@@ -1153,10 +1179,12 @@ function TReportEngine.CheckSpace(
   RequiredHeight: Integer): Boolean;
 var
   FooterH: Integer;
+  Footer: TReportBand;
 begin
   FooterH := 0;
-  if Assigned(FFooterBand) then
-    FooterH := FFooterBand.Height;
+  Footer := FooterForCurrentPage;
+  if Assigned(Footer) then
+    FooterH := Footer.Height;
 
   // Phase A: the fit decision is delegated to the planner (same
   // BandFitsOnPage math, planner-owned cursor and page metrics; the live
@@ -1345,6 +1373,7 @@ function TReportEngine.PrepareRowFor(AState: TSubReportStreamState;
   ARowHeight: Integer): Boolean;
 var
   FitBottom, UsableBottom: Integer;
+  Footer: TReportBand;
 begin
   Result := False;
   if AState = nil then Exit;
@@ -1374,8 +1403,9 @@ begin
 
   FitBottom := AState.NextRowY + ARowHeight;
   UsableBottom := FPageHeight - FReport.PageSettings.Margins.Bottom;
-  if Assigned(FFooterBand) then
-    Dec(UsableBottom, FFooterBand.Height);
+  Footer := FooterForCurrentPage;
+  if Assigned(Footer) then
+    Dec(UsableBottom, Footer.Height);
 
   if FitBottom <= UsableBottom then
   begin
@@ -1653,7 +1683,10 @@ var
 begin
   FPages.Clear;
   if AReportProgress and Assigned(FExportDocument) then
+  begin
     FExportDocument.Pages.Clear;
+    FExportDocument.Bookmarks.Clear;
+  end;
   FPlanner.ResetSession;
   // Phase C: never leak stream state into the next pass/report.
   ReleaseStreamsAbove(0);
@@ -2105,6 +2138,17 @@ begin
     end;
 end;
 
+{ No-data band: printed once, after the page header and before the summary,
+  only when a master band exists and the primary source produced no rows.
+  Reports with rows (or without the band) take no new path. }
+procedure TReportEngine.PrintNoDataBandIfEmpty(ARowsProcessed: Integer);
+begin
+  if (ARowsProcessed > 0) or not Assigned(FNoDataBand) or
+     not Assigned(FMasterBand) then
+    Exit;
+  PrintBandWithSpaceCheck(FNoDataBand, FDataSet, FUserDataSet);
+end;
+
 procedure TReportEngine.PrintSummaryWithSpaceCheck;
 var
   EffH: Integer;
@@ -2128,6 +2172,23 @@ begin
 end;
 
 { ================= Band Printing ================= }
+
+procedure TReportEngine.AddGroupBookmark(ABand: TReportBand;
+  const AContext: TExpressionContext);
+var
+  Title: string;
+begin
+  try
+    Title := Trim(VarToStr(
+      TReportExpression.Evaluate(ABand.BookmarkExpression, AContext)));
+  except
+    // An unusable expression adds no bookmark; the report still renders.
+    Exit;
+  end;
+  if Title = '' then Exit;
+  FExportDocument.AddBookmark(Title, ABand.GroupLevel + 1,
+    FPlanner.PageNumber - 1, FPlanner.CursorY);
+end;
 
 procedure TReportEngine.PrintBand(ABand: TReportBand; ADataSet: TDataSet;
   AEffectiveHeight: Integer; AUserDataSet: TVittixUserDataSet);
@@ -2183,6 +2244,7 @@ begin
     Ctx0.ReportDate  := FReportDate;
     Ctx0.Parameters  := FParameters;
     Ctx0.Variables   := FReport.Variables;
+    Ctx0.Styles      := FReport.Styles;
     Ctx0.IsCountingPass := not FIsRenderingPass;
     var PWResult: Variant;
     var ShouldPrint: Boolean;
@@ -2240,6 +2302,7 @@ begin
   Ctx.ReportDate  := FReportDate;
   Ctx.Parameters  := FParameters;
   Ctx.Variables   := FReport.Variables;
+  Ctx.Styles      := FReport.Styles;
   Ctx.IsCountingPass := not FIsRenderingPass;
   // Phase C: streaming coordination. RowStreaming switches MeasuredBottom to
   // the natural reserve during measurement below; RowStream hands Draw the
@@ -2254,6 +2317,12 @@ begin
     FOnBeforeBand(Self, Self, ABand, Ctx, CanPrintBand);
   if not CanPrintBand then
     Exit;
+
+  // PDF bookmark for a group header (final render pass only). The band's page
+  // and top are final here: page-break and space checks have already run.
+  if (ABand.BandType = btGroupHeader) and (ABand.BookmarkExpression <> '') and
+     IsCapturingExportCommands then
+    AddGroupBookmark(ABand, Ctx);
 
   // CanGrow / CanShrink — compute effective height using MeasuredBottom
   // (TReportMemoObject overrides MeasuredBottom to compute dynamic text height)
@@ -2948,6 +3017,7 @@ try
     HasAnyActiveGroup := InitializeActiveGroupHeaders(ActiveGroupHeader);
     HasOpenedGroups := False;
     ProcessMasterDataLoop(ActiveGroupHeader, AReportProgress, RowNumber, HasOpenedGroups);
+    PrintNoDataBandIfEmpty(RowNumber);
     Result := FinalizePass(ActiveGroupHeader, HasAnyActiveGroup, HasOpenedGroups);
   finally
     FIsRenderingPass := False;
@@ -2969,6 +3039,10 @@ begin
   StartMs := GetTickCount64;
 {$ENDIF}
   FDiagSeen.Clear;  // R-16: each Prepare reports its failures afresh
+  // Declared parameter defaults sit beneath whatever the host supplied; this
+  // is idempotent, so a second Prepare (two-pass) changes nothing.
+  if Assigned(FReport) then
+    FReport.ApplyParameterDefaults(FParameters);
   try
     CacheBands;
 

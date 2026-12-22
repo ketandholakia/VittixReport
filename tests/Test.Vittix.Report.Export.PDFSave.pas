@@ -68,6 +68,34 @@ function ConvertSecurityDescriptorToStringSecurityDescriptorW(
   var StringSecurityDescriptorLen: DWORD): BOOL; stdcall;
   external 'advapi32.dll' name 'ConvertSecurityDescriptorToStringSecurityDescriptorW';
 
+function IsProcessElevated: Boolean;
+var
+  Token: THandle;
+  Elevation: TOKEN_ELEVATION;
+  Returned: DWORD;
+begin
+  Result := False;
+  if not OpenProcessToken(GetCurrentProcess, TOKEN_QUERY, Token) then
+    Exit;
+  try
+    if GetTokenInformation(Token, TokenElevation, @Elevation,
+      SizeOf(Elevation), Returned) then
+      Result := Elevation.TokenIsElevated <> 0;
+  finally
+    CloseHandle(Token);
+  end;
+end;
+
+{ These tests protect the destination with an Administrators-only DACL
+  (SetAdminOnlyDacl) and then read it back, which a non-elevated token cannot
+  do.  DUnitX has no runtime skip, so a non-elevated run ends the test with
+  Assert.Pass and a message; run the suite elevated to exercise them. }
+procedure RequireElevation;
+begin
+  if not IsProcessElevated then
+    Assert.Pass('SKIPPED: needs an elevated process (Administrators-only DACL)');
+end;
+
 procedure SetAdminOnlyDacl(const AFileName: string);
 var
   SD: PSECURITY_DESCRIPTOR;
@@ -294,6 +322,7 @@ var
   Dest, DaclBefore: string;
   Raised: Boolean;
 begin
+  RequireElevation;
   Dest := TPath.Combine(FTempDir, 'report.pdf');
   TFile.WriteAllText(Dest, 'sentinel');
   SetAdminOnlyDacl(Dest);
@@ -327,6 +356,7 @@ var
   Dest, DaclBefore: string;
   Raised: Boolean;
 begin
+  RequireElevation;
   Dest := TPath.Combine(FTempDir, 'report.pdf');
   TFile.WriteAllText(Dest, 'sentinel');
   SetAdminOnlyDacl(Dest);
@@ -388,6 +418,7 @@ var
   Dest, DaclBefore, DaclAfter: string;
   HashBefore, HashAfter: string;
 begin
+  RequireElevation;
   Dest := TPath.Combine(FTempDir, 'restricted.pdf');
   TFile.WriteAllText(Dest, 'restricted-sentinel');
   SetAdminOnlyDacl(Dest);

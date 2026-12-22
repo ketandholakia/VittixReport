@@ -30,10 +30,34 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
+  Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.PageSettings;
 
 type
+  { Declared type of a report parameter (slice A: informational for the
+    designer/prompt; runtime values stay strings). }
+  TReportParameterType = (rptString, rptInteger, rptFloat, rptDate, rptBoolean);
+
+  { A parameter the report says it uses. Persisted in the .vrt file under
+    "ParameterDeclarations"; absent in older files. }
+  TReportParameterDecl = class
+  private
+    FName: string;
+    FDataType: TReportParameterType;
+    FDefaultValue: string;
+    FCaption: string;
+    FChoices: TArray<string>;
+  public
+    property Name: string read FName write FName;
+    property DataType: TReportParameterType read FDataType write FDataType;
+    property DefaultValue: string read FDefaultValue write FDefaultValue;
+    property Caption: string read FCaption write FCaption;
+    /// <summary>Fixed list of allowed values (designer prompt shows a drop-down).
+    /// Empty = free entry. Persisted as "Choices" only when non-empty.</summary>
+    property Choices: TArray<string> read FChoices write FChoices;
+  end;
+
   TReportModel = class(TPersistent)
   private
     FObjects:      TObjectList<TReportObject>;
@@ -41,6 +65,8 @@ type
     FFieldNames:   TStringList;
     FDataSetNames: TStringList;
     FVariables:    TStringList;              // design-time named constants
+    FParameterDeclarations: TObjectList<TReportParameterDecl>;
+    FStyles: TArray<TReportStyleDef>;
     FTitle:        string;
     FAuthor:       string;
     FDescription:  string;
@@ -96,6 +122,23 @@ type
     property Variables: TStringList read FVariables;
 
     /// <summary>
+    ///   Runtime parameters this report declares (name, type, default, caption).
+    ///   Empty for reports that predate declarations.
+    /// </summary>
+    property ParameterDeclarations: TObjectList<TReportParameterDecl>
+      read FParameterDeclarations;
+    /// <summary>Named, reusable text styles (colours). Referenced by name from
+    /// text objects (StyleName) and style rules. Empty by default.</summary>
+    property Styles: TArray<TReportStyleDef> read FStyles write FStyles;
+    function FindStyle(const AName: string; out AStyle: TReportStyleDef): Boolean;
+
+    /// <summary>
+    ///   Adds each declared default to AParameters unless the host already
+    ///   supplied that name (case-insensitive). Host values always win.
+    /// </summary>
+    procedure ApplyParameterDefaults(AParameters: TStrings);
+
+    /// <summary>
     ///   Expression language version for this report (Phase 4B-2B).
     ///   0 (default) = LEGACY semantics - existing reports stay unchanged.
     ///   1           = MODERN language opt-in.
@@ -113,7 +156,43 @@ type
     property Description: string read FDescription write FDescription;
   end;
 
+
+// Persisted/display names of the parameter types ('String', 'Integer', ...).
+function ReportParameterTypeName(AType: TReportParameterType): string;
+function TryParseReportParameterType(const AName: string;
+  out AType: TReportParameterType): Boolean;
+
 implementation
+
+function TReportModel.FindStyle(const AName: string;
+  out AStyle: TReportStyleDef): Boolean;
+begin
+  Result := FindReportStyle(FStyles, AName, AStyle);
+end;
+
+const
+  ParameterTypeNames: array[TReportParameterType] of string =
+    ('String', 'Integer', 'Float', 'Date', 'Boolean');
+
+function ReportParameterTypeName(AType: TReportParameterType): string;
+begin
+  Result := ParameterTypeNames[AType];
+end;
+
+function TryParseReportParameterType(const AName: string;
+  out AType: TReportParameterType): Boolean;
+var
+  T: TReportParameterType;
+begin
+  Result := False;
+  AType := rptString;
+  for T := Low(TReportParameterType) to High(TReportParameterType) do
+    if SameText(ParameterTypeNames[T], AName) then
+    begin
+      AType := T;
+      Exit(True);
+    end;
+end;
 
 { ================= Constructor / Destructor ================= }
 
@@ -126,6 +205,7 @@ begin
   FDataSetNames := TStringList.Create;
   FVariables    := TStringList.Create;
   FVariables.NameValueSeparator := '=';
+  FParameterDeclarations := TObjectList<TReportParameterDecl>.Create(True);
   FExpressionLanguageVersion := 0; // legacy by default
   FTitle        := 'New Report';
 end;
@@ -137,7 +217,26 @@ begin
   FFieldNames.Free;
   FDataSetNames.Free;
   FVariables.Free;
+  FParameterDeclarations.Free;
   inherited;
+end;
+
+procedure TReportModel.ApplyParameterDefaults(AParameters: TStrings);
+var
+  I: Integer;
+  D: TReportParameterDecl;
+begin
+  if not Assigned(AParameters) then Exit;
+  for I := 0 to FParameterDeclarations.Count - 1 do
+  begin
+    D := FParameterDeclarations[I];
+    if (D.Name = '') or (D.DefaultValue = '') then Continue;
+    // IndexOfName is case-insensitive for the default TStringList, matching
+    // the evaluator's own parameter lookup. A host entry with an empty value
+    // is still "supplied" and is left alone.
+    if AParameters.IndexOfName(D.Name) < 0 then
+      AParameters.Values[D.Name] := D.DefaultValue;
+  end;
 end;
 
 { ================= Clear ================= }

@@ -13,6 +13,7 @@ uses
   Vittix.Report.Bands,
   Vittix.Report.Objects.Barcode,
   Vittix.Report.DesignerControl,
+  Frm.StyleRules.Helpers,
   Frm.Main.PropertyHelpers;
 
 function PropertyHintText(AObj: TReportObject; const AKey: string): string;
@@ -56,6 +57,12 @@ begin
     Exit('Allow control height to shrink when content is empty')
   else if SameText(AKey, 'GroupField') then
     Exit('Field used for grouping band sections')
+  else if SameText(AKey, 'Hyperlink') then
+    Exit('Link target for PDF export: a URL (http, https, mailto), which may contain [Field] tokens (e.g. https://x/[Id]); empty = no link')
+  else if SameText(AKey, 'BookmarkExpression') then
+    Exit('Group header only: expression for the PDF bookmark title (e.g. [Region]); empty = no bookmark')
+  else if SameText(AKey, 'PageVariant') then
+    Exit('Page header/footer only: which pages this band serves - All, Odd or Even. Add one Odd and one Even band for alternating pages')
   else if SameText(AKey, 'MasterField') then
     Exit('Field from the master dataset used to link detail records')
   else if SameText(AKey, 'DetailField') then
@@ -102,15 +109,15 @@ end;
 
 procedure PromoteImportantProperties(APropEditor: TValueListEditor; AObj: TReportObject);
 const
-  BandKeys: array[0..16] of string = (
-    'BandType', 'Height', 'DataSetName', 'MasterField', 'DetailField',
-    'GroupField', 'GroupLevel',
+  BandKeys: array[0..18] of string = (
+    'BandType', 'PageVariant', 'Height', 'DataSetName', 'MasterField', 'DetailField',
+    'GroupField', 'GroupLevel', 'BookmarkExpression',
     'CanGrow', 'CanShrink', 'StartNewPage', 'Visible', 'PrintWhen',
     'BackColor', 'BackColorTransparent', 'BackColorCondition',
     'OnBeforePrint', 'OnAfterPrint'
   );
-  TextKeys: array[0..24] of string = (
-    'Text', 'DataField', 'Expression', 'DisplayFormat', 'EditMask',
+  TextKeys: array[0..25] of string = (
+    'Text', 'DataField', 'Expression', 'Hyperlink', 'DisplayFormat', 'EditMask',
     'Bounds', 'Left', 'Top', 'Width', 'Height',
     'FontName', 'FontSize', 'FontBold', 'FontItalic', 'FontColor',
     'WordWrap', 'AutoSize', 'Transparent', 'Background',
@@ -153,6 +160,10 @@ begin
     else
       APropEditor.Strings.Insert(1, 'Picture=(none)');
   end;
+  if (AObj is TReportTextObject) and
+     (APropEditor.Strings.IndexOfName(STYLE_RULES_ROW_KEY) < 0) then
+    APropEditor.Strings.Insert(1, STYLE_RULES_ROW_KEY + '=' +
+      RulesSummary(TReportTextObject(AObj).StyleRules));
   Keys := nil;
   if AObj is TReportBand then
     AddKeys(BandKeys)
@@ -234,7 +245,7 @@ begin
   if AObj is TReportBand then
   begin
     if APropEditor.Strings.IndexOfName('[Data]') < 0 then
-      InsertGroupAt('Data', FindFirstExistingIndex(['DataSetName', 'MasterField', 'DetailField', 'GroupField', 'GroupLevel']));
+      InsertGroupAt('Data', FindFirstExistingIndex(['DataSetName', 'MasterField', 'DetailField', 'GroupField', 'GroupLevel', 'BookmarkExpression']));
     if APropEditor.Strings.IndexOfName('[Behavior]') < 0 then
       InsertGroupAt('Behavior', FindFirstExistingIndex(['CanGrow', 'CanShrink', 'StartNewPage']));
   end;
@@ -253,6 +264,9 @@ begin
     btColumnHeader:  Result := 'Column Header';
     btDetail:        Result := 'Detail';
     btOverlay:       Result := 'Overlay';
+    btNoData:        Result := 'No Data';
+    btFirstPageHeader: Result := 'First Page Header';
+    btFirstPageFooter: Result := 'First Page Footer';
   else
     Result := 'Band';
   end;

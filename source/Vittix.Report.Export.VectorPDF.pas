@@ -6,6 +6,7 @@ uses
   System.Classes,
   System.IOUtils,
   System.Math,
+  System.StrUtils,
   System.SysUtils,
   System.Types,
   System.ZLib,
@@ -361,6 +362,134 @@ begin
   end;
 end;
 
+{ ---- Document outline (bookmarks) planning ---------------------------------
+  Pure: turns TReportExportDocument.Bookmarks into a validated tree so the
+  writer only has to number and print it. Bookmarks whose page is out of range
+  are dropped; levels are clamped so the tree is always valid (first item is
+  level 1, and no item is deeper than one below its predecessor). }
+type
+  TPdfOutlineItem = record
+    Title: string;
+    PageIndex: Integer;
+    Y: Integer;
+    Parent, Prev, Next, First, Last: Integer;  // item indexes, -1 = none
+    Count: Integer;                            // descendants, all open
+  end;
+
+{ Validates a hyperlink target and returns it as the body of a PDF literal
+  string (without the parentheses). Only http, https and mailto links are
+  accepted: report data can drive the value, so file:, javascript: and the
+  like never become link actions. Non-ASCII and space are percent-encoded
+  (UTF-8); parentheses and backslash are escaped. }
+function PdfLinkUriLiteral(const AUri: string; out ALiteral: AnsiString): Boolean;
+var
+  S: string;
+  Bytes: TBytes;
+  B: Byte;
+  I: Integer;
+begin
+  ALiteral := '';
+  S := Trim(AUri);
+  Result := False;
+  if S = '' then Exit;
+  for I := 1 to Length(S) do
+    if (Ord(S[I]) < 32) or (Ord(S[I]) = 127) then Exit;
+  if not (StartsText('http://', S) or StartsText('https://', S) or
+          StartsText('mailto:', S)) then Exit;
+  Bytes := TEncoding.UTF8.GetBytes(S);
+  for B in Bytes do
+    if (B <= $20) or (B >= $7F) then
+      ALiteral := ALiteral + AnsiString(Format('%%%.2X', [B]))
+    else if AnsiChar(B) in ['(', ')', '\'] then
+      ALiteral := ALiteral + '\' + AnsiChar(B)
+    else
+      ALiteral := ALiteral + AnsiChar(B);
+  Result := True;
+end;
+
+type
+  TPdfLinkAnnot = record
+    Bounds: TRect;
+    Literal: AnsiString;
+    ObjectNo: Integer;
+  end;
+
+function BuildPdfOutline(ADocument: TReportExportDocument): TArray<TPdfOutlineItem>;
+var
+  I, N, L, LastLevel, LastTop, P: Integer;
+  B: TReportExportBookmark;
+  Stack: TArray<Integer>;      // Stack[level-1] = item currently open at level
+  LastChild: TArray<Integer>;  // per item: its last child so far
+begin
+  Result := nil;
+  N := 0;
+  LastLevel := 0;
+  LastTop := -1;
+  for I := 0 to ADocument.Bookmarks.Count - 1 do
+  begin
+    B := ADocument.Bookmarks[I];
+    if (B.PageIndex < 0) or (B.PageIndex >= ADocument.Pages.Count) then
+      Continue;
+    L := B.Level;
+    if L < 1 then L := 1;
+    if L > LastLevel + 1 then L := LastLevel + 1;
+    LastLevel := L;
+
+    SetLength(Result, N + 1);
+    SetLength(LastChild, N + 1);
+    SetLength(Stack, L);
+    Result[N].Title := B.Title;
+    Result[N].PageIndex := B.PageIndex;
+    Result[N].Y := B.Y;
+    Result[N].Next := -1;
+    Result[N].First := -1;
+    Result[N].Last := -1;
+    Result[N].Count := 0;
+    LastChild[N] := -1;
+    if L = 1 then
+      Result[N].Parent := -1
+    else
+      Result[N].Parent := Stack[L - 2];
+    Stack[L - 1] := N;
+
+    // Sibling links: under the parent, or among the top-level items.
+    P := Result[N].Parent;
+    if P >= 0 then
+    begin
+      Result[N].Prev := LastChild[P];
+      if LastChild[P] >= 0 then Result[LastChild[P]].Next := N
+      else Result[P].First := N;
+      LastChild[P] := N;
+      Result[P].Last := N;
+    end
+    else
+    begin
+      Result[N].Prev := LastTop;
+      if LastTop >= 0 then Result[LastTop].Next := N;
+      LastTop := N;
+    end;
+
+    // Every ancestor counts this item as a descendant.
+    while P >= 0 do
+    begin
+      Inc(Result[P].Count);
+      P := Result[P].Parent;
+    end;
+    Inc(N);
+  end;
+end;
+
+{ PDF text string: UTF-16BE with a byte-order mark, as a hex string. }
+function PdfTextStringHex(const AText: string): AnsiString;
+var
+  I: Integer;
+begin
+  Result := '<FEFF';
+  for I := 1 to Length(AText) do
+    Result := Result + AnsiString(IntToHex(Ord(AText[I]), 4));
+  Result := Result + '>';
+end;
+
 class procedure TReportVectorPDFExporter.ExportDocument(
   ADocument: TReportExportDocument;
   AStream: TStream);
@@ -380,6 +509,13 @@ var
   Img: TPdfImageXObject;
   UnicodeFonts: TPdfUnicodeFontResourceArray;
   SubsetFontBytes: TBytes;
+  Outline: TArray<TPdfOutlineItem>;
+  OutlineRootObjNo: Integer;
+  OutlineItemObjNo: Integer;   // object number of outline item 0
+  PageLinks: TArray<TArray<TPdfLinkAnnot>>;
+  LinkCmd: TReportExportCommand;
+  LinkLiteral: AnsiString;
+  LinkAnnot: TPdfLinkAnnot;
 
   procedure WriteAnsi(const S: AnsiString);
   begin
@@ -2279,6 +2415,36 @@ begin
       Inc(NextObjNo);
     end;
 
+    // Outline objects follow the fonts so everything numbered above keeps its
+    // number: a document without bookmarks is written exactly as before.
+    Outline := BuildPdfOutline(ADocument);
+    OutlineRootObjNo := 0;
+    OutlineItemObjNo := 0;
+    if Length(Outline) > 0 then
+    begin
+      OutlineRootObjNo := NextObjNo;
+      Inc(NextObjNo);
+      OutlineItemObjNo := NextObjNo;
+      Inc(NextObjNo, Length(Outline));
+    end;
+
+    // Link annotations come last of all, so a document without hyperlinks keeps
+    // every object number it had before.
+    SetLength(PageLinks, ADocument.Pages.Count);
+    for PageIndex := 0 to ADocument.Pages.Count - 1 do
+      for LinkCmd in ADocument.Pages[PageIndex].Commands do
+        if (LinkCmd.Kind = eckText) and
+           PdfLinkUriLiteral(TReportExportTextCommand(LinkCmd).Hyperlink,
+             LinkLiteral) then
+        begin
+          LinkAnnot.Bounds := TReportExportTextCommand(LinkCmd).Bounds;
+          LinkAnnot.Literal := LinkLiteral;
+          LinkAnnot.ObjectNo := NextObjNo;
+          Inc(NextObjNo);
+          SetLength(PageLinks[PageIndex], Length(PageLinks[PageIndex]) + 1);
+          PageLinks[PageIndex][High(PageLinks[PageIndex])] := LinkAnnot;
+        end;
+
     ObjectCount := NextObjNo - 1;
     SetLength(Offsets, ObjectCount + 1);
 
@@ -2286,7 +2452,11 @@ begin
     WriteAnsi('%PDF-1.4' + #10);
 
     BeginObject(1);
-    WriteAnsi('<< /Type /Catalog /Pages 2 0 R >>' + #10);
+    if OutlineRootObjNo > 0 then
+      WriteAnsi(AnsiString('<< /Type /Catalog /Pages 2 0 R /Outlines ' +
+        IntToStr(OutlineRootObjNo) + ' 0 R /PageMode /UseOutlines >>') + #10)
+    else
+      WriteAnsi('<< /Type /Catalog /Pages 2 0 R >>' + #10);
     EndObject;
 
     BeginObject(2);
@@ -2323,7 +2493,15 @@ begin
       end;
 
       WriteAnsi(' >> /Contents ' +
-        AnsiString(IntToStr(PageContentObjNos[PageIndex])) + ' 0 R >>' + #10);
+        AnsiString(IntToStr(PageContentObjNos[PageIndex])) + ' 0 R');
+      if Length(PageLinks[PageIndex]) > 0 then
+      begin
+        WriteAnsi(' /Annots [');
+        for I := 0 to High(PageLinks[PageIndex]) do
+          WriteAnsi(AnsiString(IntToStr(PageLinks[PageIndex][I].ObjectNo) + ' 0 R '));
+        WriteAnsi(']');
+      end;
+      WriteAnsi(' >>' + #10);
       EndObject;
 
       BeginObject(PageContentObjNos[PageIndex]);
@@ -2433,12 +2611,79 @@ begin
       EndObject;
     end;
 
+    if Length(Outline) > 0 then
+    begin
+      BeginObject(OutlineRootObjNo);
+      // Top-level items: the first has no parent, the last has no next.
+      Content := '';
+      for I := 0 to High(Outline) do
+        if Outline[I].Parent = -1 then
+        begin
+          if Content = '' then
+            Content := AnsiString(' /First ' + IntToStr(OutlineItemObjNo + I) + ' 0 R');
+        end;
+      for I := High(Outline) downto 0 do
+        if Outline[I].Parent = -1 then
+        begin
+          Content := Content +
+            AnsiString(' /Last ' + IntToStr(OutlineItemObjNo + I) + ' 0 R');
+          Break;
+        end;
+      WriteAnsi('<< /Type /Outlines' + Content + ' /Count ' +
+        AnsiString(IntToStr(Length(Outline))) + ' >>' + #10);
+      EndObject;
+
+      for I := 0 to High(Outline) do
+      begin
+        BeginObject(OutlineItemObjNo + I);
+        Content := '<< /Title ' + PdfTextStringHex(Outline[I].Title);
+        if Outline[I].Parent >= 0 then
+          Content := Content + AnsiString(' /Parent ' +
+            IntToStr(OutlineItemObjNo + Outline[I].Parent) + ' 0 R')
+        else
+          Content := Content + AnsiString(' /Parent ' +
+            IntToStr(OutlineRootObjNo) + ' 0 R');
+        if Outline[I].Prev >= 0 then
+          Content := Content + AnsiString(' /Prev ' +
+            IntToStr(OutlineItemObjNo + Outline[I].Prev) + ' 0 R');
+        if Outline[I].Next >= 0 then
+          Content := Content + AnsiString(' /Next ' +
+            IntToStr(OutlineItemObjNo + Outline[I].Next) + ' 0 R');
+        if Outline[I].First >= 0 then
+          Content := Content + AnsiString(' /First ' +
+            IntToStr(OutlineItemObjNo + Outline[I].First) + ' 0 R /Last ' +
+            IntToStr(OutlineItemObjNo + Outline[I].Last) + ' 0 R /Count ' +
+            IntToStr(Outline[I].Count));
+        Content := Content + AnsiString(' /Dest [' +
+          IntToStr(PageObjNos[Outline[I].PageIndex]) + ' 0 R /XYZ 0 ') +
+          PdfNumber(ADocument.Pages[Outline[I].PageIndex].Height -
+            Outline[I].Y) + ' null] >>' + #10;
+        WriteAnsi(Content);
+        EndObject;
+      end;
+    end;
+
+    for PageIndex := 0 to High(PageLinks) do
+      for I := 0 to High(PageLinks[PageIndex]) do
+      begin
+        LinkAnnot := PageLinks[PageIndex][I];
+        BeginObject(LinkAnnot.ObjectNo);
+        WriteAnsi('<< /Type /Annot /Subtype /Link /Rect [' +
+          PdfNumber(LinkAnnot.Bounds.Left) + ' ' +
+          PdfNumber(ADocument.Pages[PageIndex].Height - LinkAnnot.Bounds.Bottom) + ' ' +
+          PdfNumber(LinkAnnot.Bounds.Right) + ' ' +
+          PdfNumber(ADocument.Pages[PageIndex].Height - LinkAnnot.Bounds.Top) +
+          '] /Border [0 0 0] /A << /S /URI /URI (' + LinkAnnot.Literal +
+          ') >> >>' + #10);
+        EndObject;
+      end;
+
     XRefOffset := AStream.Position;
     WriteAnsi('xref' + #10);
     WriteAnsi(AnsiString('0 ' + IntToStr(ObjectCount + 1) + #10));
-    WriteAnsi('0000000000 65535 f ' + PDF_XREF_EOL);
+    WriteAnsi('0000000000 65535 f' + PDF_XREF_EOL);
     for I := 1 to ObjectCount do
-      WriteAnsi(AnsiString(Format('%.10d 00000 n ', [Offsets[I]]) + PDF_XREF_EOL));
+      WriteAnsi(AnsiString(Format('%.10d 00000 n', [Offsets[I]]) + PDF_XREF_EOL));
     WriteAnsi('trailer' + #10);
     WriteAnsi(AnsiString('<< /Size ' + IntToStr(ObjectCount + 1) +
       ' /Root 1 0 R >>' + #10));

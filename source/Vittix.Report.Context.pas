@@ -40,9 +40,18 @@ uses
   Data.DB,
   System.Classes,
   System.SysUtils,
+  System.UITypes,
   Vittix.Report.Expression.Mode;
 
 type
+  { A named, reusable text style. clNone (System.UITypes) = colour not set. }
+  TReportStyleDef = record
+    Name: string;
+    FontColor: TColor;
+    Background: TColor;
+    BorderColor: TColor;
+  end;
+
   IReportRenderHooks = interface;
   // Phase B/C: engine-implemented subreport row-streaming session.
   // Fully declared after TExpressionContext. It stays forward-declared here so
@@ -96,6 +105,9 @@ type
     ReportDate:  TDateTime; // set once when Prepare begins
     Parameters:  TStrings;  // borrowed runtime parameter name/value pairs
     Variables:   TStrings;  // borrowed design-time model variables (name=value)
+
+    { Report-level named styles, borrowed from the model by the engine }
+    Styles: TArray<TReportStyleDef>;
 
     { Pass metadata }
     IsCountingPass: Boolean; // True only during the engine page-count pass
@@ -217,7 +229,29 @@ function MakeReportDiagnostic(AKind: TReportDiagnosticKind;
 procedure EmitReportDiagnostic(const AHooks: IReportRenderHooks;
   AKind: TReportDiagnosticKind; const ASourceName, ASubject: string);
 
+{ Case-insensitive lookup; an empty name or no match is False; the first of two
+  same-named styles wins. }
+function FindReportStyle(const AStyles: TArray<TReportStyleDef>;
+  const AName: string; out AStyle: TReportStyleDef): Boolean;
+
 implementation
+
+function FindReportStyle(const AStyles: TArray<TReportStyleDef>;
+  const AName: string; out AStyle: TReportStyleDef): Boolean;
+var
+  I: Integer;
+begin
+  AStyle := Default(TReportStyleDef);
+  Result := False;
+  if AName = '' then
+    Exit;
+  for I := 0 to High(AStyles) do
+    if SameText(AStyles[I].Name, AName) then
+    begin
+      AStyle := AStyles[I];
+      Exit(True);
+    end;
+end;
 
 constructor EReportDiagnostic.Create(const ADiagnostic: TReportDiagnostic);
 begin

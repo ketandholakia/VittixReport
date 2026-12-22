@@ -31,9 +31,17 @@ uses
   Vcl.Graphics,
   Vcl.Printers,
   Vittix.Report.PageSettings,
+  Vittix.Report.PrintMapping,
   Vittix.Report.Renderer;
 
 type
+  /// <summary>A rectangle (page units, top-down) the preview paints over a page,
+  /// for example a find-in-preview match.</summary>
+  TPreviewHighlight = record
+    PageIndex: Integer;
+    Bounds: TRect;
+  end;
+
   TVittixReportPreview = class(TCustomControl)
   private
     FMetafilePages: TObjectList<Vcl.Graphics.TMetafile>; // owned vector pages
@@ -45,8 +53,11 @@ type
     FShowMarginOverlay: Boolean;
     FScrollX: Integer;
     FScrollY: Integer;
+    FHighlights: TArray<TPreviewHighlight>;
+    FHighlightCurrent: Integer;
 
     procedure SetPageIndex(const Value: Integer);
+    function  GetHighlightCount: Integer;
     procedure SetZoomPercent(const Value: Integer);
     function  GetPageCount: Integer;
     procedure GetContentSize(out AWidth, AHeight: Integer);
@@ -66,6 +77,7 @@ type
     procedure CreateParams(var Params: TCreateParams); override;
     function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
       MousePos: TPoint): Boolean; override;
+    procedure PaintHighlights(const APageRect: TRect; AScale: Double);
     procedure Paint; override;
 
   public
@@ -105,9 +117,31 @@ type
     procedure ZoomOut;
     procedure FitWidth;
     procedure FitPage;
-    procedure Print;
+    procedure Print; overload;
+    procedure Print(const AOptions: TPrintJobOptions); overload;
     procedure SetMargins(const Value: TReportMargins);
 
+    /// <summary>Replaces the highlights painted over pages. ACurrent is the
+    /// index of the emphasised one (-1 = none).</summary>
+    procedure SetHighlights(const AItems: TArray<TPreviewHighlight>;
+      ACurrent: Integer = -1);
+    procedure ClearHighlights;
+    /// <summary>Scrolls the current page so the page-unit rectangle is visible.</summary>
+    procedure ScrollToPageRect(const ABounds: TRect);
+    /// <summary>Vertical scroll offset that reveals [ATop, ABottom] (view
+    /// pixels from the content top) in a view AViewH high, changing AScrollY
+    /// as little as possible.</summary>
+    class function ScrollYToReveal(ATop, ABottom, AScrollY, AViewH: Integer): Integer; static;
+    /// <summary>Paints page APageIndex, scaled to fit ADest (aspect kept,
+    /// centred), on a white sheet with a thin border: no highlights or margin
+    /// guides. Read-only; nothing is retained or cached. An invalid index
+    /// paints nothing.</summary>
+    procedure PaintPageThumbnail(ACanvas: TCanvas; const ADest: TRect;
+      APageIndex: Integer);
+    /// <summary>The largest rectangle of the page's aspect ratio that fits in
+    /// ABox, centred. A page without a size gives an empty rectangle.</summary>
+    class function FitRectInBox(APageW, APageH: Integer; const ABox: TRect): TRect; static;
+    property HighlightCount: Integer read GetHighlightCount;
     property PageCount:   Integer read GetPageCount;
     property CurrentPage: Integer read FPageIndex;
 
@@ -134,8 +168,7 @@ implementation
 
 uses
   Winapi.Windows,
-  System.Math,
-  Vittix.Report.PrintMapping;
+  System.Math;
 
 { ================= Constructor / Destructor ================= }
 
@@ -147,6 +180,7 @@ begin
   FZoomPercent   := 100;
   FMetafilePages := TObjectList<Vcl.Graphics.TMetafile>.Create(True); // owns vector pages
   FMargins       := TReportMargins.Default;
+  FHighlightCurrent := -1;
   FShowMarginOverlay := True;
 end;
 
@@ -212,6 +246,8 @@ end;
 procedure TVittixReportPreview.Clear;
 begin
   FMetafilePages.Clear;
+  FHighlights := nil;
+  FHighlightCurrent := -1;
   FPageIndex := 0;
   SetScrollOffset(0, 0);
   UpdateScrollBars;
@@ -469,6 +505,48 @@ end;
 
 { ================= Paint ================= }
 
+procedure TVittixReportPreview.PaintHighlights(const APageRect: TRect;
+  AScale: Double);
+var
+  I: Integer;
+  HR: TRect;
+  Bmp: Vcl.Graphics.TBitmap;
+  Blend: TBlendFunction;
+begin
+  if Length(FHighlights) = 0 then
+    Exit;
+  Blend.BlendOp := AC_SRC_OVER;
+  Blend.BlendFlags := 0;
+  Blend.SourceConstantAlpha := 110;
+  Blend.AlphaFormat := 0;
+  Bmp := Vcl.Graphics.TBitmap.Create;
+  try
+    Bmp.PixelFormat := pf24bit;
+    for I := 0 to High(FHighlights) do
+    begin
+      if FHighlights[I].PageIndex <> FPageIndex then
+        Continue;
+      HR := Rect(
+        APageRect.Left + Round(FHighlights[I].Bounds.Left * AScale),
+        APageRect.Top + Round(FHighlights[I].Bounds.Top * AScale),
+        APageRect.Left + Round(FHighlights[I].Bounds.Right * AScale),
+        APageRect.Top + Round(FHighlights[I].Bounds.Bottom * AScale));
+      if (HR.Right <= HR.Left) or (HR.Bottom <= HR.Top) then
+        Continue;
+      Bmp.SetSize(HR.Right - HR.Left, HR.Bottom - HR.Top);
+      if I = FHighlightCurrent then
+        Bmp.Canvas.Brush.Color := TColor($0050A0FF)   // orange: the current match
+      else
+        Bmp.Canvas.Brush.Color := TColor($0000E0FF);  // yellow: other matches
+      Bmp.Canvas.FillRect(Rect(0, 0, Bmp.Width, Bmp.Height));
+      Winapi.Windows.AlphaBlend(Canvas.Handle, HR.Left, HR.Top, Bmp.Width,
+        Bmp.Height, Bmp.Canvas.Handle, 0, 0, Bmp.Width, Bmp.Height, Blend);
+    end;
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TVittixReportPreview.Paint;
 var
   PageMeta: Vcl.Graphics.TMetafile;
@@ -521,9 +599,118 @@ begin
     end;
   end;
 
+  PaintHighlights(R, Scale);
+
   Canvas.Pen.Color   := clSilver;
   Canvas.Brush.Style := bsClear;
   Canvas.Rectangle(R);
+end;
+
+procedure TVittixReportPreview.SetHighlights(const AItems: TArray<TPreviewHighlight>;
+  ACurrent: Integer);
+begin
+  FHighlights := Copy(AItems);
+  if (ACurrent >= 0) and (ACurrent < Length(FHighlights)) then
+    FHighlightCurrent := ACurrent
+  else
+    FHighlightCurrent := -1;
+  if HandleAllocated then
+    Invalidate;
+end;
+
+procedure TVittixReportPreview.PaintPageThumbnail(ACanvas: TCanvas;
+  const ADest: TRect; APageIndex: Integer);
+var
+  Meta: Vcl.Graphics.TMetafile;
+  R: TRect;
+  OldBrush: TColor;
+  OldStyle: TBrushStyle;
+  OldPen: TColor;
+begin
+  if (ACanvas = nil) or (APageIndex < 0) or (APageIndex >= PageCount) then
+    Exit;
+  Meta := FMetafilePages[APageIndex];
+  if (Meta.Width <= 0) or (Meta.Height <= 0) then
+    Exit;
+  R := FitRectInBox(Meta.Width, Meta.Height, ADest);
+  if R.IsEmpty then
+    Exit;
+  OldBrush := ACanvas.Brush.Color;
+  OldStyle := ACanvas.Brush.Style;
+  OldPen := ACanvas.Pen.Color;
+  try
+    ACanvas.Brush.Style := bsSolid;
+    ACanvas.Brush.Color := clWhite;
+    ACanvas.FillRect(R);
+    ACanvas.StretchDraw(R, Meta);
+    ACanvas.Brush.Style := bsClear;
+    ACanvas.Pen.Color := clSilver;
+    ACanvas.Rectangle(R);
+  finally
+    ACanvas.Brush.Color := OldBrush;
+    ACanvas.Brush.Style := OldStyle;
+    ACanvas.Pen.Color := OldPen;
+  end;
+end;
+
+class function TVittixReportPreview.FitRectInBox(APageW, APageH: Integer;
+  const ABox: TRect): TRect;
+var
+  S: Double;
+  W, H: Integer;
+begin
+  if (APageW <= 0) or (APageH <= 0) or ABox.IsEmpty then
+    Exit(Rect(ABox.Left, ABox.Top, ABox.Left, ABox.Top));
+  S := Min(ABox.Width / APageW, ABox.Height / APageH);
+  W := Max(1, Round(APageW * S));
+  H := Max(1, Round(APageH * S));
+  Result.Left := ABox.Left + (ABox.Width - W) div 2;
+  Result.Top := ABox.Top + (ABox.Height - H) div 2;
+  Result.Right := Result.Left + W;
+  Result.Bottom := Result.Top + H;
+end;
+
+procedure TVittixReportPreview.ClearHighlights;
+begin
+  FHighlights := nil;
+  FHighlightCurrent := -1;
+  if HandleAllocated then
+    Invalidate;
+end;
+
+function TVittixReportPreview.GetHighlightCount: Integer;
+begin
+  Result := Length(FHighlights);
+end;
+
+class function TVittixReportPreview.ScrollYToReveal(ATop, ABottom, AScrollY,
+  AViewH: Integer): Integer;
+const
+  MARGIN = 20;
+begin
+  Result := AScrollY;
+  if (ATop >= AScrollY) and (ABottom <= AScrollY + AViewH) then
+    Exit;
+  if (ATop < AScrollY) or ((ABottom - ATop) + MARGIN >= AViewH) then
+    Result := ATop - MARGIN
+  else
+    Result := ABottom - AViewH + MARGIN;
+  if Result < 0 then
+    Result := 0;
+end;
+
+procedure TVittixReportPreview.ScrollToPageRect(const ABounds: TRect);
+var
+  Scale: Double;
+  NewY: Integer;
+begin
+  if (PageCount = 0) or not HandleAllocated then
+    Exit;
+  Scale := FZoomPercent / 100;
+  // Page content starts 10px below the top of the scrollable area (see Paint).
+  NewY := ScrollYToReveal(10 + Round(ABounds.Top * Scale),
+    10 + Round(ABounds.Bottom * Scale), FScrollY, ViewClientHeight);
+  SetScrollOffset(FScrollX, NewY);
 end;
 
 { ================= Navigation aliases ================= }
@@ -572,17 +759,28 @@ end;
 { ================= Print ================= }
 
 procedure TVittixReportPreview.Print;
+begin
+  Print(DefaultPrintJobOptions);
+end;
+
+procedure TVittixReportPreview.Print(const AOptions: TPrintJobOptions);
 var
-  i:    Integer;
-  Meta: Vcl.Graphics.TMetafile;
-  R:    TRect;
+  n:     Integer;
+  Pages: TArray<Integer>;
+  Meta:  Vcl.Graphics.TMetafile;
+  R:     TRect;
+  State: TPrintJobDeviceState;
 begin
   if PageCount = 0 then Exit;
+  Pages := ResolvePrintPages(FMetafilePages.Count, AOptions);
+  if Length(Pages) = 0 then Exit;
+  State := ApplyPrintJobOptions(AOptions);
+  try
   Printer.BeginDoc;
   try
-    for i := 0 to FMetafilePages.Count - 1 do
+    for n := 0 to High(Pages) do
     begin
-      Meta := FMetafilePages[i];
+      Meta := FMetafilePages[Pages[n]];
       // Shared mapping (GAP-005/P3). Full stretch keeps the previous geometry
       // exactly; the page dimensions are used only if the mode ever changes.
       if Assigned(Meta) and (Meta.Width > 0) and (Meta.Height > 0) then
@@ -591,13 +789,16 @@ begin
           Printer.PageWidth, Printer.PageHeight, prsFullStretch);
         Printer.Canvas.StretchDraw(R, Meta);
       end;
-      if i < FMetafilePages.Count - 1 then
+      if n < High(Pages) then
         Printer.NewPage;
     end;
     Printer.EndDoc;
   except
     Printer.Abort;
     raise;
+  end;
+  finally
+    RestorePrintJobOptions(State);
   end;
 end;
 

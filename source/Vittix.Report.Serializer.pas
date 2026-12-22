@@ -145,6 +145,7 @@ implementation
 
 uses
   System.NetEncoding,
+  Vittix.Report.Context,
   Vcl.Graphics,
   Vcl.Controls,
   Vcl.Imaging.pngimage,
@@ -157,6 +158,8 @@ uses
   Vittix.Report.Objects.Unknown;
 
 function PageSettingsToJSON(PS: TReportPageSettings): TJSONObject; forward;
+function ParameterDeclsToJSON(R: TReportModel): TJSONArray; forward;
+function StylesToJSON(R: TReportModel): TJSONArray; forward;
 procedure JSONToPageSettings(O: TJSONObject; PS: TReportPageSettings); forward;
 
 // ---------------------------------------------------------------------------
@@ -393,12 +396,18 @@ end;
 class procedure TReportTextObjectSerializer.SaveProperties(Obj: TReportObject; JSON: TJSONObject);
 var
   T: TReportTextObject;
+  RulesArr: TJSONArray;
+  RuleObj: TJSONObject;
+  I: Integer;
 begin
   inherited;
   T := TReportTextObject(Obj);
   JSON.AddPair('Text',          T.Text);
   JSON.AddPair('DataField',      T.DataField);
   JSON.AddPair('Expression',     T.Expression);
+  // Optional: omitted when empty so existing objects serialise as before.
+  if T.Hyperlink <> '' then
+    JSON.AddPair('Hyperlink', T.Hyperlink);
   JSON.AddPair('FontName',       T.Font.Name);
   JSON.AddPair('FontSize',       TJSONNumber.Create(T.Font.Size));
   JSON.AddPair('FontColor',      TJSONNumber.Create(T.Font.Color));
@@ -423,18 +432,46 @@ begin
   JSON.AddPair('BackgroundOnTrue',     TJSONNumber.Create(T.BackgroundOnTrue));
   JSON.AddPair('BorderColorCondition', T.BorderColorCondition);
   JSON.AddPair('BorderColorOnTrue',    TJSONNumber.Create(T.BorderColorOnTrue));
+  if T.StyleName <> '' then
+    JSON.AddPair('StyleName', T.StyleName);
+  // Optional: written only when the object has rules, and only the colours a
+  // rule actually sets, so existing files serialise exactly as before.
+  if Length(T.StyleRules) > 0 then
+  begin
+    RulesArr := TJSONArray.Create;
+    for I := 0 to High(T.StyleRules) do
+    begin
+      RuleObj := TJSONObject.Create;
+      RuleObj.AddPair('Condition', T.StyleRules[I].Condition);
+      if T.StyleRules[I].StyleName <> '' then
+        RuleObj.AddPair('RuleStyle', T.StyleRules[I].StyleName);
+      if T.StyleRules[I].FontColor <> clNone then
+        RuleObj.AddPair('RuleFontColor', TJSONNumber.Create(T.StyleRules[I].FontColor));
+      if T.StyleRules[I].Background <> clNone then
+        RuleObj.AddPair('RuleBackground', TJSONNumber.Create(T.StyleRules[I].Background));
+      if T.StyleRules[I].BorderColor <> clNone then
+        RuleObj.AddPair('RuleBorderColor', TJSONNumber.Create(T.StyleRules[I].BorderColor));
+      RulesArr.AddElement(RuleObj);
+    end;
+    JSON.AddPair('StyleRules', RulesArr);
+  end;
 end;
 
 class procedure TReportTextObjectSerializer.LoadProperties(Obj: TReportObject; JSON: TJSONObject; AVersion: Integer);
 var
   T: TReportTextObject;
   Style: TFontStyles;
+  RulesVal: TJSONValue;
+  RuleObj: TJSONObject;
+  Rules: TArray<TStyleRule>;
+  I: Integer;
 begin
   inherited;
   T := TReportTextObject(Obj);
   T.Text        := JSON.GetValue<string>('Text',       '');
   T.DataField   := JSON.GetValue<string>('DataField',  '');
   T.Expression  := JSON.GetValue<string>('Expression', '');
+  T.Hyperlink   := JSON.GetValue<string>('Hyperlink',  '');
   T.Font.Name   := JSON.GetValue<string>('FontName',   'Tahoma');
   T.Font.Size   := Trunc(JSON.GetValue<Double>('FontSize',  10));
   T.Font.Color  := Trunc(JSON.GetValue<Double>('FontColor', 0));
@@ -461,6 +498,29 @@ begin
   T.BackgroundOnTrue     := Trunc(JSON.GetValue<Double>('BackgroundOnTrue',     Integer(clYellow)));
   T.BorderColorCondition := JSON.GetValue<string>('BorderColorCondition', '');
   T.BorderColorOnTrue    := Trunc(JSON.GetValue<Double>('BorderColorOnTrue',    Integer(clRed)));
+  T.StyleName := JSON.GetValue<string>('StyleName', '');
+  RulesVal := JSON.GetValue('StyleRules');
+  if RulesVal is TJSONArray then
+  begin
+    SetLength(Rules, TJSONArray(RulesVal).Count);
+    for I := 0 to TJSONArray(RulesVal).Count - 1 do
+    begin
+      Rules[I] := Default(TStyleRule);
+      Rules[I].FontColor := clNone;
+      Rules[I].Background := clNone;
+      Rules[I].BorderColor := clNone;
+      if TJSONArray(RulesVal).Items[I] is TJSONObject then
+      begin
+        RuleObj := TJSONObject(TJSONArray(RulesVal).Items[I]);
+        Rules[I].Condition := RuleObj.GetValue<string>('Condition', '');
+        Rules[I].StyleName := RuleObj.GetValue<string>('RuleStyle', '');
+        Rules[I].FontColor := Trunc(RuleObj.GetValue<Double>('RuleFontColor', Integer(clNone)));
+        Rules[I].Background := Trunc(RuleObj.GetValue<Double>('RuleBackground', Integer(clNone)));
+        Rules[I].BorderColor := Trunc(RuleObj.GetValue<Double>('RuleBorderColor', Integer(clNone)));
+      end;
+    end;
+    T.StyleRules := Rules;
+  end;
 end;
 
 { TReportShapeObjectSerializer }
@@ -707,6 +767,8 @@ begin
   JSON.AddPair('Symbology',       TJSONNumber.Create(Ord(Barcode.Symbology)));
   JSON.AddPair('ErrorCorrection', TJSONNumber.Create(Ord(Barcode.ErrorCorrection)));
   JSON.AddPair('ShowText',        TJSONBool.Create(Barcode.ShowText));
+  if Barcode.BearerBar then // only written when used: older files stay identical
+    JSON.AddPair('BearerBar',     TJSONBool.Create(True));
   JSON.AddPair('BarColor',        TJSONNumber.Create(Barcode.BarColor));
   JSON.AddPair('BackgroundColor', TJSONNumber.Create(Barcode.BackgroundColor));
 end;
@@ -722,6 +784,7 @@ begin
   Barcode.Symbology       := TReportBarcodeSymbology(Trunc(JSON.GetValue<Double>('Symbology', 0)));
   Barcode.ErrorCorrection := TReportQRErrorCorrection(Trunc(JSON.GetValue<Double>('ErrorCorrection', Ord(qrMedium))));
   Barcode.ShowText        := JSON.GetValue<Boolean>('ShowText', True);
+  Barcode.BearerBar       := JSON.GetValue<Boolean>('BearerBar', False);
   Barcode.BarColor        := Trunc(JSON.GetValue<Double>('BarColor', Integer(clBlack)));
   Barcode.BackgroundColor := Trunc(JSON.GetValue<Double>('BackgroundColor', Integer(clWhite)));
 end;
@@ -858,6 +921,13 @@ begin
   JSON.AddPair('PageSettings',        PageSettingsToJSON(Band.PageSettings));
   JSON.AddPair('OnBeforePrint',       Band.OnBeforePrint);
   JSON.AddPair('OnAfterPrint',        Band.OnAfterPrint);
+  // Optional: omitted when empty so existing bands serialise exactly as before.
+  if Band.BookmarkExpression <> '' then
+    JSON.AddPair('BookmarkExpression', Band.BookmarkExpression);
+  // Optional: only written for odd/even page bands, so every other band (and
+  // every existing file) serialises exactly as before.
+  if Band.PageVariant <> pvAll then
+    JSON.AddPair('PageVariant', TJSONNumber.Create(Ord(Band.PageVariant)));
 
   ChildArr := TJSONArray.Create;
   for Child in Band.Children do
@@ -892,6 +962,13 @@ begin
     JSONToPageSettings(JSON.GetValue('PageSettings') as TJSONObject, Band.PageSettings);
   Band.OnBeforePrint        := JSON.GetValue<string>('OnBeforePrint', '');
   Band.OnAfterPrint         := JSON.GetValue<string>('OnAfterPrint',  '');
+  Band.BookmarkExpression   := JSON.GetValue<string>('BookmarkExpression', '');
+  case Trunc(JSON.GetValue<Double>('PageVariant', 0)) of
+    1: Band.PageVariant := pvOdd;
+    2: Band.PageVariant := pvEven;
+  else
+    Band.PageVariant := pvAll;
+  end;
 
   // In v1, there was no Children array persisted.
   // We're loading v2+ here, but gracefully missing.  A present but non-array
@@ -1130,6 +1207,15 @@ begin
         VariablesObj.AddPair(R.Variables.Names[I], R.Variables.ValueFromIndex[I]);
     Root.AddPair('Variables', VariablesObj);
 
+    // Parameter declarations: written only when present so a report that
+    // declares none serialises byte-for-byte as before.
+    if R.ParameterDeclarations.Count > 0 then
+      Root.AddPair('ParameterDeclarations', ParameterDeclsToJSON(R));
+
+    // Named styles: written only when defined.
+    if Length(R.Styles) > 0 then
+      Root.AddPair('Styles', StylesToJSON(R));
+
     Arr := TJSONArray.Create;
     for Obj in R.Objects do
       Arr.AddElement(ObjectToJSON(Obj));
@@ -1186,6 +1272,210 @@ begin
   Arr := TJSONArray(V);
   for i := 0 to Arr.Count - 1 do
     AList.Add(Arr.Items[i].Value);
+end;
+
+function ParameterDeclsToJSON(R: TReportModel): TJSONArray;
+var
+  D: TReportParameterDecl;
+  O: TJSONObject;
+  ChoiceArr: TJSONArray;
+  Choice: string;
+begin
+  Result := TJSONArray.Create;
+  for D in R.ParameterDeclarations do
+  begin
+    O := TJSONObject.Create;
+    O.AddPair('Name', D.Name);
+    O.AddPair('Type', ReportParameterTypeName(D.DataType));
+    O.AddPair('Default', D.DefaultValue);
+    if D.Caption <> '' then
+      O.AddPair('Caption', D.Caption);
+    if Length(D.Choices) > 0 then
+    begin
+      ChoiceArr := TJSONArray.Create;
+      for Choice in D.Choices do
+        ChoiceArr.Add(Choice);
+      O.AddPair('Choices', ChoiceArr);
+    end;
+    Result.AddElement(O);
+  end;
+end;
+
+// Named styles. Only the colours a style sets are written.
+function StylesToJSON(R: TReportModel): TJSONArray;
+var
+  I: Integer;
+  O: TJSONObject;
+begin
+  Result := TJSONArray.Create;
+  for I := 0 to High(R.Styles) do
+  begin
+    O := TJSONObject.Create;
+    O.AddPair('Name', R.Styles[I].Name);
+    if R.Styles[I].FontColor <> clNone then
+      O.AddPair('FontColor', TJSONNumber.Create(R.Styles[I].FontColor));
+    if R.Styles[I].Background <> clNone then
+      O.AddPair('Background', TJSONNumber.Create(R.Styles[I].Background));
+    if R.Styles[I].BorderColor <> clNone then
+      O.AddPair('BorderColor', TJSONNumber.Create(R.Styles[I].BorderColor));
+    Result.AddElement(O);
+  end;
+end;
+
+// Optional root-level Styles. Lenient on purpose (a style is cosmetic): a
+// missing key, a non-array value, a non-object entry or an entry without a
+// name is skipped rather than failing the load.
+procedure ReadOptionalStyles(Root: TJSONObject; AModel: TReportModel);
+var
+  V: TJSONValue;
+  Arr: TJSONArray;
+  O: TJSONObject;
+  Styles: TArray<TReportStyleDef>;
+  S: TReportStyleDef;
+  I: Integer;
+begin
+  V := Root.GetValue('Styles');
+  if not (V is TJSONArray) then
+    Exit;
+  Arr := TJSONArray(V);
+  Styles := nil;
+  for I := 0 to Arr.Count - 1 do
+  begin
+    if not (Arr.Items[I] is TJSONObject) then
+      Continue;
+    O := TJSONObject(Arr.Items[I]);
+    S := Default(TReportStyleDef);
+    S.Name := O.GetValue<string>('Name', '');
+    if S.Name = '' then
+      Continue;
+    S.FontColor := Trunc(O.GetValue<Double>('FontColor', Integer(clNone)));
+    S.Background := Trunc(O.GetValue<Double>('Background', Integer(clNone)));
+    S.BorderColor := Trunc(O.GetValue<Double>('BorderColor', Integer(clNone)));
+    Styles := Styles + [S];
+  end;
+  AModel.Styles := Styles;
+end;
+
+// Optional root-level ParameterDeclarations. Missing key -> no declarations.
+// Present value must be an array of objects with a unique, non-empty Name and
+// a known Type; anything else is reported (the declarations already read are
+// kept, but the load fails like other malformed optional blocks).
+procedure ReadOptionalParameterDeclarations(Root: TJSONObject;
+  AModel: TReportModel; AResult: TReportLoadResult);
+var
+  V, F: TJSONValue;
+  Arr: TJSONArray;
+  O: TJSONObject;
+  D: TReportParameterDecl;
+  I: Integer;
+  T: TReportParameterType;
+  TypeName, Path: string;
+  Found: Boolean;
+  Seen: TStringList;
+  Choices: TArray<string>;
+  ChoicesOk: Boolean;
+  K: Integer;
+begin
+  V := Root.GetValue('ParameterDeclarations');
+  if not Assigned(V) then Exit;
+  if not (V is TJSONArray) then
+  begin
+    AResult.AddError(
+      Format('''ParameterDeclarations'' must be a JSON array (found %s)', [V.ClassName]),
+      'ParameterDeclarations', '', 'INVALID_PARAMETERDECLARATIONS');
+    Exit;
+  end;
+  Arr := TJSONArray(V);
+  Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    for I := 0 to Arr.Count - 1 do
+    begin
+      Path := Format('ParameterDeclarations[%d]', [I]);
+      if not (Arr.Items[I] is TJSONObject) then
+      begin
+        AResult.AddError(Format('''%s'' must be a JSON object', [Path]),
+          Path, '', 'INVALID_PARAMETERDECLARATIONS');
+        Continue;
+      end;
+      O := TJSONObject(Arr.Items[I]);
+      D := TReportParameterDecl.Create;
+      try
+        F := O.GetValue('Name');
+        if (F is TJSONString) then D.Name := Trim(F.Value);
+        if D.Name = '' then
+        begin
+          AResult.AddError(Format('''%s.Name'' must be a non-empty string', [Path]),
+            Path + '.Name', '', 'INVALID_PARAMETERDECLARATIONS');
+          Continue;
+        end;
+        if Seen.IndexOf(D.Name) >= 0 then
+        begin
+          AResult.AddError(Format('Duplicate parameter name ''%s''', [D.Name]),
+            Path + '.Name', '', 'INVALID_PARAMETERDECLARATIONS');
+          Continue;
+        end;
+        Seen.Add(D.Name);
+
+        TypeName := 'String';
+        F := O.GetValue('Type');
+        if F is TJSONString then TypeName := F.Value;
+        Found := TryParseReportParameterType(TypeName, T);
+        if Found then
+          D.DataType := T
+        else
+        begin
+          AResult.AddError(
+            Format('Unknown parameter type ''%s'' for ''%s''', [TypeName, D.Name]),
+            Path + '.Type', '', 'INVALID_PARAMETERDECLARATIONS');
+          Continue;
+        end;
+
+        F := O.GetValue('Default');
+        if F is TJSONString then D.DefaultValue := F.Value;
+        F := O.GetValue('Caption');
+        if F is TJSONString then D.Caption := F.Value;
+
+        F := O.GetValue('Choices');
+        if Assigned(F) then
+        begin
+          if not (F is TJSONArray) then
+          begin
+            AResult.AddError(
+              Format('''%s.Choices'' must be an array of strings', [Path]),
+              Path + '.Choices', '', 'INVALID_PARAMETERDECLARATIONS');
+            Continue;
+          end;
+          SetLength(Choices, 0);
+          ChoicesOk := True;
+          for K := 0 to TJSONArray(F).Count - 1 do
+            if (TJSONArray(F).Items[K] is TJSONString) and
+               not (TJSONArray(F).Items[K] is TJSONNumber) then
+            begin
+              SetLength(Choices, Length(Choices) + 1);
+              Choices[High(Choices)] := TJSONArray(F).Items[K].Value;
+            end
+            else
+              ChoicesOk := False;
+          if not ChoicesOk then
+          begin
+            AResult.AddError(
+              Format('''%s.Choices'' must contain only strings', [Path]),
+              Path + '.Choices', '', 'INVALID_PARAMETERDECLARATIONS');
+            Continue;
+          end;
+          D.Choices := Choices;
+        end;
+
+        AModel.ParameterDeclarations.Add(D);
+        D := nil; // owned by the model
+      finally
+        D.Free;
+      end;
+    end;
+  finally
+    Seen.Free;
+  end;
 end;
 
 // Optional root-level named string values (Variables).
@@ -1507,6 +1797,8 @@ begin
         Result.Model.DataSetNames, 'INVALID_DATASETNAMES', Result);
       ReadOptionalStringObject(Root, 'Variables',
         Result.Model.Variables, 'INVALID_VARIABLES', Result);
+      ReadOptionalParameterDeclarations(Root, Result.Model, Result);
+      ReadOptionalStyles(Root, Result.Model);
 
       // Objects is optional; when present it must be an array.
       ObjValue := Root.GetValue('Objects');

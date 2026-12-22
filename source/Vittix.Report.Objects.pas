@@ -126,11 +126,24 @@ procedure DrawReportObjectWithHooks(
 { ================= Text Object ================= }
 
 type
+  { One conditional style rule of a text object. A colour of clNone means
+    "leave the base / earlier colour alone". }
+  TStyleRule = record
+    Condition: string;
+    StyleName: string;   // optional named style applied before the inline colours
+    FontColor: TColor;
+    Background: TColor;
+    BorderColor: TColor;
+  end;
+
   TReportTextObject = class(TReportObject)
   private
+    FStyleRules:    TArray<TStyleRule>;
+    FStyleName:     string;
     FText:          string;
     FDataField:     string;
     FExpression:    string;
+    FHyperlink:     string;
     FFont:          TFont;
     FHAlign:        TAlignment;
     FVAlign:        TVerticalAlignment;
@@ -171,7 +184,11 @@ type
     procedure ExtendExportTextCommand(const Context: TExpressionContext;
       const ATextCmd: TReportExportTextCommand); virtual;
   public
+    { Ordered conditional style rules (colours only). Not published: edited
+      through a dedicated dialog, saved by the serializer only when used. }
+    property StyleRules: TArray<TStyleRule> read FStyleRules write FStyleRules;
     function ResolveDisplayText(const Context: TExpressionContext): string;
+    function ResolveHyperlink(const Context: TExpressionContext): string;
     procedure ResolveTextStyle(
       const Context: TExpressionContext;
       out AFontColor: TColor;
@@ -183,6 +200,12 @@ type
     property Text:          string             read FText          write FText;
     property DataField:     string             read FDataField     write FDataField;
     property Expression:    string             read FExpression    write FExpression;
+    /// <summary>Optional link target: a URL, which may contain [Field] tokens (e.g. https://x/[Id]).
+    /// The PDF export turns the object into a clickable link. Empty = none.</summary>
+    property Hyperlink:     string             read FHyperlink     write FHyperlink;
+    /// <summary>Optional report-level style (TReportModel.Styles) giving this
+    /// object its baseline colours. Unknown or empty = none.</summary>
+    property StyleName:     string             read FStyleName     write FStyleName;
     property Font:          TFont              read GetFont         write SetFont;
     property HAlign:        TAlignment         read FHAlign        write FHAlign         default taLeftJustify;
     property VAlign:        TVerticalAlignment read FVAlign        write FVAlign         default taVerticalCenter;
@@ -518,6 +541,7 @@ begin
   TextCmd.HAlign := HAlign;
   TextCmd.VAlign := VAlign;
   TextCmd.WordWrap := WordWrap;
+  TextCmd.Hyperlink := ResolveHyperlink(Context);
 
   ExtendExportTextCommand(Context, TextCmd);
 
@@ -1124,15 +1148,35 @@ function FormatFieldDisplayValue(
   const ADisplayFormat: string;
   const AEditMask: string): string; forward;
 
+{ Applies a named style's colours that are set (clNone = leave alone). An
+  unknown or empty name is ignored. }
+procedure ApplyNamedStyle(const AStyles: TArray<TReportStyleDef>;
+  const AName: string; var AFont, ABack, ABorder: TColor);
+var
+  S: TReportStyleDef;
+begin
+  if not FindReportStyle(AStyles, AName, S) then
+    Exit;
+  if S.FontColor <> clNone then AFont := S.FontColor;
+  if S.Background <> clNone then ABack := S.Background;
+  if S.BorderColor <> clNone then ABorder := S.BorderColor;
+end;
+
 procedure TReportTextObject.ResolveConditionalStyle(
   const Context: TExpressionContext;
   out AFontColor: TColor;
   out ABackground: TColor;
   out ABorderColor: TColor);
+var
+  I: Integer;
 begin
   AFontColor := FFont.Color;
   ABackground := FBackground;
   ABorderColor := FBorderColor;
+
+  // The object's named style is its baseline; the legacy single conditions
+  // and the rules below refine it.
+  ApplyNamedStyle(Context.Styles, FStyleName, AFontColor, ABackground, ABorderColor);
 
   if EvaluateConditionExpression(FFontColorCondition, Context) then
     AFontColor := FFontColorOnTrue;
@@ -1140,6 +1184,63 @@ begin
     ABackground := FBackgroundOnTrue;
   if EvaluateConditionExpression(FBorderColorCondition, Context) then
     ABorderColor := FBorderColorOnTrue;
+
+  // Style rules refine the legacy result: every matching rule applies in
+  // list order and a later rule overrides an earlier one for any colour both
+  // set. clNone leaves a colour alone; an empty or invalid condition never
+  // matches (EvaluateConditionExpression).
+  for I := 0 to High(FStyleRules) do
+    if EvaluateConditionExpression(FStyleRules[I].Condition, Context) then
+    begin
+      // The rule's named style first, then its own inline colours on top.
+      ApplyNamedStyle(Context.Styles, FStyleRules[I].StyleName,
+        AFontColor, ABackground, ABorderColor);
+      if FStyleRules[I].FontColor <> clNone then
+        AFontColor := FStyleRules[I].FontColor;
+      if FStyleRules[I].Background <> clNone then
+        ABackground := FStyleRules[I].Background;
+      if FStyleRules[I].BorderColor <> clNone then
+        ABorderColor := FStyleRules[I].BorderColor;
+    end;
+end;
+
+function TReportTextObject.ResolveHyperlink(
+  const Context: TExpressionContext): string;
+var
+  Rest: string;
+  P, Q: Integer;
+begin
+  Result := '';
+  if FHyperlink = '' then
+    Exit;
+  if Pos('[', FHyperlink) = 0 then
+    Exit(FHyperlink);
+  // Template: each [Token] is replaced by its evaluated value; text outside
+  // the brackets is kept as is. (The expression evaluator has no string
+  // concatenation in legacy mode, so the link is not evaluated as a whole.)
+  Rest := FHyperlink;
+  try
+    while Rest <> '' do
+    begin
+      P := Pos('[', Rest);
+      if P = 0 then
+      begin
+        Result := Result + Rest;
+        Break;
+      end;
+      Q := PosEx(']', Rest, P + 1);
+      if Q = 0 then
+      begin
+        Result := Result + Rest;
+        Break;
+      end;
+      Result := Result + Copy(Rest, 1, P - 1) + VarToStr(
+        TReportExpression.Evaluate(Copy(Rest, P, Q - P + 1), Context));
+      Rest := Copy(Rest, Q + 1, MaxInt);
+    end;
+  except
+    Result := '';  // an unusable link target simply adds no link
+  end;
 end;
 
 function TReportTextObject.ResolveDisplayText(

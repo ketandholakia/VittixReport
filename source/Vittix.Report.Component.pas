@@ -48,6 +48,7 @@ uses
   Vittix.Report.Serializer,
   Vittix.Report.Engine,
   Vittix.Report.Renderer,
+  Vittix.Report.PrintMapping,
   Vittix.Report.Export.Commands,
   Vittix.Report.Export.PDF,
   Vittix.Report.Export.VectorPDF,
@@ -172,7 +173,13 @@ type
 
     // ----- Execution --------------------------------------------------------
     procedure Execute;
-    procedure Print;
+    procedure Print; overload;
+    { Print with job options (page range, copies, collate, PrinterName, Duplex).
+      The no-argument overload is unchanged: all pages, one copy, current
+      printer. Start from DefaultPrintJobOptions; an empty PrinterName and
+      pdDefault duplex leave the printer as it is. An unknown PrinterName raises
+      EReportPrintJob before anything prints. }
+    procedure Print(const AOptions: TPrintJobOptions); overload;
     procedure ExportToPDF(const AFileName: string);
 
     { Legacy / compatibility PDF export: renders the pages and prints them to
@@ -769,6 +776,11 @@ end;
 // ---------------------------------------------------------------------------
 
 procedure TVittixReport.Print;
+begin
+  Print(DefaultPrintJobOptions);
+end;
+
+procedure TVittixReport.Print(const AOptions: TPrintJobOptions);
 var
   Model  : TReportModel;
   Renderer: TReportRenderer;
@@ -790,7 +802,7 @@ begin
         Engine.DetachDataSet;
         Engine.Free;
       end;
-      Renderer.Print;
+      Renderer.Print(AOptions);
     finally
       Renderer.Free;
     end;

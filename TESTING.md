@@ -193,6 +193,12 @@ any change to a print path:
 - Repeat with a page-size mismatch (A4 report on a Letter printer): distortion is
   expected and pre-existing (full stretch is the deliberate default, P3 decision
   D2). Record it, do not "fix" it here.
+- Print job options (`TPrintJobOptions`; designer Print dialog): print pages 2-4
+  of a multi-page report and confirm only those pages come out, in order; print
+  with Copies = 2 collated and uncollated and confirm the sheet order; cancel the
+  dialog and confirm nothing prints. Afterwards print once from another
+  application to confirm copies and collate were restored. Automated tests cover
+  only the page-range and copies resolution, not the driver.
 - Record the printer/driver used, plus pass/fail per item, in the release notes.
 
 If a printer is unavailable, record that the checklist was **not executable** in

@@ -12,7 +12,7 @@ unit Frm.Preview;
                          Zoom        Zoom In / Zoom Out, - slider + , percent
                          Layout      Fit Width / Fit Page
                          Tools       Toggle Margins (margin-guide overlay)
-                         Actions     Print (accented) / Save as PDF
+                         Actions     Print (accented) / Save as... (PDF, HTML, Excel)
     * Status bar       segmented: Status / Page x of y / Zoom: n% / Close Preview
 
   The first page is fitted to the window as soon as the window is actually
@@ -38,14 +38,16 @@ uses
   System.SysUtils, System.Classes, System.Types,
   Vittix.Designer.IconLoader,
   Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls,
-  Vcl.ExtCtrls, Vcl.Buttons, Vcl.Dialogs, Vcl.ImgList, Vcl.Graphics,
+  Vcl.ExtCtrls, Vcl.Buttons, Vcl.Dialogs, Vcl.ImgList, Vcl.Graphics, Vcl.Menus,
   Data.DB,
   Vittix.Report.Engine,
   Vittix.Report.Interfaces,
   Vittix.Report.Export.Commands,
   Vittix.Report.Model,
   Vittix.Report.Renderer,
-  Vittix.Report.Preview;
+  Vittix.Report.Preview,
+  Frm.Preview.Find,
+  Frm.Preview.CopyText;
 
 type
   { Page-navigation glyphs drawn at runtime, because the shared designer icon
@@ -130,6 +132,21 @@ type
     FReportTitle : string;
     FExportDocument: TReportExportDocument;
     FLastExportDir : string;
+    // Find bar (built in code; shown with Ctrl+F)
+    FFindBar    : TPanel;
+    FFindEdit   : TEdit;
+    FFindCase   : TCheckBox;
+    FFindCounter: TLabel;
+    FMatches    : TFindMatches;
+    FMatchIndex : Integer;
+    FMatchTruncated: Boolean;
+    FSearchedText: string;
+    FSearchedCase: Boolean;
+    // Thumbnail strip (built in code; toggled with F4)
+    FThumbPanel : TPanel;
+    FThumbList  : TListBox;
+    FSyncingThumbs: Boolean;
+    FPreviewMenu: TPopupMenu;
 
     procedure ApplyChrome;
     procedure ApplyPendingFit;
@@ -139,13 +156,44 @@ type
     procedure UpdateDocTitle;
     procedure SetStatusText(const AText: string);
     procedure PaintMarginsSwitch;
+    procedure BuildPreviewMenu;
+    procedure CopyPageText;
+    procedure CopyAllText;
+    procedure CopyTextToClipboard(const AText, ADoneMessage: string);
+    procedure CopyPageTextClick(Sender: TObject);
+    procedure CopyAllTextClick(Sender: TObject);
+    procedure BuildThumbStrip;
+    procedure ToggleThumbStrip;
+    procedure RefreshThumbStrip;
+    procedure SyncThumbSelection;
+    procedure ThumbDrawItem(Control: TWinControl; Index: Integer; Rect: TRect;
+      State: TOwnerDrawState);
+    procedure ThumbClick(Sender: TObject);
+    procedure BuildFindBar;
+    procedure ShowFindBar;
+    procedure HideFindBar;
+    procedure ClearFind;
+    procedure RunFind;
+    procedure GoToMatch(AIndex: Integer);
+    procedure FindStep(AForward: Boolean);
+    procedure FindEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FindEditChange(Sender: TObject);
+    procedure FindNextClick(Sender: TObject);
+    procedure FindPrevClick(Sender: TObject);
+    procedure FindCloseClick(Sender: TObject);
+    // Close Preview is the form's Cancel button, so VCL turns Escape into a
+    // click before OnKeyDown runs; intercept it while the find bar is open.
+    procedure CMDialogKey(var Message: TCMDialogKey); message CM_DIALOGKEY;
 
     function  CreateNavGlyph(AKind: TVittixPreviewNavGlyph): Vcl.Graphics.TBitmap;
     function  AddNavGlyph(AKind: TVittixPreviewNavGlyph): Integer;
     procedure RecolorMaskedIcon(ABitmap: Vcl.Graphics.TBitmap; AColor: TColor);
 
   public
-    procedure LoadReport(AReport: TReportModel; ADataSet: TDataSet = nil);
+    // AParameters (optional): Name=Value runtime parameters for the render;
+    // they win over the report's declared defaults.
+    procedure LoadReport(AReport: TReportModel; ADataSet: TDataSet = nil;
+      AParameters: TStrings = nil);
   end;
 
 implementation
@@ -154,8 +202,12 @@ implementation
 
 uses
   System.UITypes,
+  Vcl.Clipbrd,
+  Vcl.Printers,
   Winapi.Windows,
-  Vittix.Report.Export.VectorPDF;
+  Vittix.Report.Export.VectorPDF,
+  Vittix.Report.PrintMapping,
+  Frm.Preview.ExportHelpers;
 
 
 type
@@ -192,6 +244,10 @@ begin
   FDataSet      := nil;
   FReportTitle  := '';
   FExportDocument := nil;
+  FMatchIndex   := -1;
+  BuildFindBar;
+  BuildThumbStrip;
+  BuildPreviewMenu;
 
   ApplyChrome;
   SetupIcons;
@@ -633,7 +689,8 @@ begin
   Result := FCancelled;
 end;
 
-procedure TfrmPreview.LoadReport(AReport: TReportModel; ADataSet: TDataSet);
+procedure TfrmPreview.LoadReport(AReport: TReportModel; ADataSet: TDataSet;
+  AParameters: TStrings);
 var
   Rend: TReportRenderer;
   Engine: TReportEngine;
@@ -650,6 +707,9 @@ var
 begin
   FReport := AReport;
   FDataSet := ADataSet;
+  ClearFind;
+  if Assigned(FThumbList) then
+    FThumbList.Items.Clear;
   FreeAndNil(FExportDocument);
   if Assigned(AReport) then
     FReportTitle := AReport.Title
@@ -671,6 +731,8 @@ begin
       Rend.ExportDocument := FExportDocument;
       Engine := TReportEngine.Create(AReport, ADataSet, nil, ProgressIntf);
       try
+        if Assigned(AParameters) then
+          Engine.Parameters.Assign(AParameters);
         Engine.ExportDocument := FExportDocument;
         Engine.Prepare;
         if not ProgressIntf.IsCancelled then
@@ -730,6 +792,7 @@ begin
   // The status bar mirrors the mockup, which reports the render time, so this
   // is measured in release builds too (a single GetTickCount64 pair).
   ElapsedMs := GetTickCount64 - StartMs;
+  RefreshThumbStrip;
   UpdateNav;
   UpdateZoomUI;
   SetStatusText(Format('Ready. (Rendering time: %d ms)', [ElapsedMs]));
@@ -793,6 +856,7 @@ end;
 
 procedure TfrmPreview.PreviewPageChanged(Sender: TObject);
 begin
+  SyncThumbSelection;
   UpdateNav;
 end;
 
@@ -907,9 +971,39 @@ begin
 end;
 
 procedure TfrmPreview.btnPrintClick(Sender: TObject);
+var
+  Dlg:  TPrintDialog;
+  Opts: TPrintJobOptions;
 begin
   try
-    Preview.Print;
+    Dlg := TPrintDialog.Create(Self);
+    try
+      // Page range, copies and collate (print job options, slice 1). The
+      // dialog also lets the user pick the printer.
+      Dlg.Options := [poPageNums, poWarning];
+      Dlg.MinPage := 1;
+      Dlg.MaxPage := Preview.PageCount;
+      Dlg.FromPage := 1;
+      Dlg.ToPage := Preview.PageCount;
+      Dlg.Copies := 1;
+      if not Dlg.Execute then Exit;
+
+      Opts := DefaultPrintJobOptions;
+      if Dlg.PrintRange = prPageNums then
+      begin
+        Opts.FromPage := Dlg.FromPage;
+        Opts.ToPage := Dlg.ToPage;
+      end;
+      Opts.Copies := Dlg.Copies;
+      Opts.Collate := Dlg.Collate;
+      // Carry the printer picked in the dialog explicitly, so the job does not
+      // depend on the global printer still being the same when it starts.
+      if (Printer.PrinterIndex >= 0) and (Printer.PrinterIndex < Printer.Printers.Count) then
+        Opts.PrinterName := Printer.Printers[Printer.PrinterIndex];
+    finally
+      Dlg.Free;
+    end;
+    Preview.Print(Opts);
   except
     on E: Exception do
       MessageDlg('Print error: ' + E.Message, mtError, [mbOK], 0);
@@ -941,9 +1035,10 @@ begin
 
   Dlg := TSaveDialog.Create(nil);
   try
-    Dlg.Filter     := 'PDF Files (*.pdf)|*.pdf|All Files (*.*)|*.*';
-    Dlg.DefaultExt := 'pdf';
-    Dlg.Title      := 'Save Report as PDF';
+    Dlg.Filter      := PreviewExportFileFilter;
+    Dlg.FilterIndex := 1;   // PDF stays the default
+    Dlg.DefaultExt  := PreviewExportDefaultExt(pefPdf);
+    Dlg.Title       := 'Save Report As';
     Dlg.Options    := [ofOverwritePrompt, ofPathMustExist, ofEnableSizing];
     if (FLastExportDir <> '') and DirectoryExists(FLastExportDir) then
       Dlg.InitialDir := FLastExportDir;
@@ -954,14 +1049,15 @@ begin
     Screen.Cursor := crHourGlass;
     try
       // Reuse the export document captured by LoadReport; do not rerun the
-      // engine just to save the PDF.
-      TReportVectorPDFExporter.ExportDocumentAtomic(
-        FExportDocument, Dlg.FileName);
+      // engine just to save the file.  The file extension picks the format
+      // (PDF, HTML or Excel); the selected filter is the fallback.
+      ExportPreviewDocument(FExportDocument, Dlg.FileName,
+        PreviewExportFormatFor(Dlg.FileName, Dlg.FilterIndex));
       FLastExportDir := ExtractFileDir(Dlg.FileName);
       SetStatusText('Saved ' + Dlg.FileName);
     except
       on E: Exception do
-        MessageDlg('PDF save error: ' + E.Message, mtError, [mbOK], 0);
+        MessageDlg('Save error: ' + E.Message, mtError, [mbOK], 0);
     end;
   finally
     Screen.Cursor := crDefault;
@@ -981,7 +1077,38 @@ begin
     VK_ESCAPE:
       begin
         Key := 0;
-        Close;
+        if Assigned(FFindBar) and FFindBar.Visible then
+          HideFindBar
+        else
+          Close;
+      end;
+    Ord('F'):
+      if ssCtrl in Shift then
+      begin
+        Key := 0;
+        ShowFindBar;
+      end;
+    Ord('C'):
+      if (ssCtrl in Shift) and not (ActiveControl is TCustomEdit) then
+      begin
+        Key := 0;
+        if ssShift in Shift then
+          CopyAllText
+        else
+          CopyPageText;
+      end;
+    VK_F4:
+      begin
+        Key := 0;
+        ToggleThumbStrip;
+      end;
+    VK_F3:
+      begin
+        Key := 0;
+        if Length(FMatches) > 0 then
+          FindStep(not (ssShift in Shift))
+        else
+          ShowFindBar;
       end;
     VK_HOME:
       begin
@@ -1026,6 +1153,393 @@ begin
         UpdateZoomUI;
       end;
   end;
+end;
+
+{ =========================================================================== }
+{  Find in preview                                                             }
+{ =========================================================================== }
+
+type
+  TControlCracker = class(TControl);
+
+procedure TfrmPreview.BuildPreviewMenu;
+
+  procedure AddItem(const ACaption: string; AShortCut: TShortCut;
+    AHandler: TNotifyEvent);
+  var
+    MI: TMenuItem;
+  begin
+    MI := TMenuItem.Create(FPreviewMenu);
+    MI.Caption := ACaption;
+    MI.ShortCut := AShortCut;
+    MI.OnClick := AHandler;
+    FPreviewMenu.Items.Add(MI);
+  end;
+
+begin
+  FPreviewMenu := TPopupMenu.Create(Self);
+  AddItem('Copy page text', ShortCut(Ord('C'), [ssCtrl]), CopyPageTextClick);
+  AddItem('Copy all text', ShortCut(Ord('C'), [ssCtrl, ssShift]), CopyAllTextClick);
+  // PopupMenu is protected on the runtime control; a cracker keeps this
+  // slice designer-only (no public API change on TVittixReportPreview).
+  TControlCracker(Preview).PopupMenu := FPreviewMenu;
+end;
+
+procedure TfrmPreview.CopyTextToClipboard(const AText, ADoneMessage: string);
+begin
+  try
+    Clipboard.AsText := AText;
+    SetStatusText(ADoneMessage);
+  except
+    on E: Exception do
+      // The clipboard can be locked by another process; not worth a dialog.
+      SetStatusText('Could not copy to the clipboard: ' + E.Message);
+  end;
+end;
+
+procedure TfrmPreview.CopyPageText;
+var
+  Txt: string;
+begin
+  if (FExportDocument = nil) or (Preview.CurrentPage < 0) or
+     (Preview.CurrentPage >= FExportDocument.Pages.Count) then
+    Exit;
+  Txt := PageToPlainText(FExportDocument.Pages[Preview.CurrentPage]);
+  if Txt = '' then
+  begin
+    SetStatusText(Format('Page %d has no text to copy.', [Preview.CurrentPage + 1]));
+    Exit;
+  end;
+  CopyTextToClipboard(Txt, Format('Copied the text of page %d (%d lines).',
+    [Preview.CurrentPage + 1, CountTextLines(Txt)]));
+end;
+
+procedure TfrmPreview.CopyAllText;
+var
+  Txt: string;
+  TooLarge: Boolean;
+begin
+  if FExportDocument = nil then
+    Exit;
+  Txt := DocumentToPlainText(FExportDocument, COPY_TEXT_MAX_CHARS, TooLarge);
+  if TooLarge then
+  begin
+    SetStatusText('The report has too much text to copy at once; copy page by page.');
+    Exit;
+  end;
+  if Txt = '' then
+  begin
+    SetStatusText('There is no text to copy.');
+    Exit;
+  end;
+  CopyTextToClipboard(Txt, Format('Copied all text (%d pages, %d lines).',
+    [FExportDocument.Pages.Count, CountTextLines(Txt)]));
+end;
+
+procedure TfrmPreview.CopyPageTextClick(Sender: TObject);
+begin
+  CopyPageText;
+end;
+
+procedure TfrmPreview.CopyAllTextClick(Sender: TObject);
+begin
+  CopyAllText;
+end;
+
+procedure TfrmPreview.BuildThumbStrip;
+begin
+  FThumbPanel := TPanel.Create(Self);
+  FThumbPanel.Parent := Self;
+  FThumbPanel.Align := alLeft;
+  FThumbPanel.Width := MulDiv(150, PixelsPerInch, 96);
+  FThumbPanel.BevelOuter := bvNone;
+  FThumbPanel.ParentBackground := False;
+  FThumbPanel.Color := CHROME_DESK;
+  FThumbPanel.Visible := False;
+
+  FThumbList := TListBox.Create(Self);
+  FThumbList.Parent := FThumbPanel;
+  FThumbList.Align := alClient;
+  FThumbList.BorderStyle := bsNone;
+  FThumbList.Color := CHROME_DESK;
+  FThumbList.Style := lbOwnerDrawFixed;
+  FThumbList.ItemHeight := MulDiv(190, PixelsPerInch, 96);
+  FThumbList.OnDrawItem := ThumbDrawItem;
+  FThumbList.OnClick := ThumbClick;
+end;
+
+procedure TfrmPreview.ToggleThumbStrip;
+begin
+  FThumbPanel.Visible := not FThumbPanel.Visible;
+  if FThumbPanel.Visible then
+  begin
+    RefreshThumbStrip;
+    SyncThumbSelection;
+  end;
+  ApplyPendingFit;
+end;
+
+procedure TfrmPreview.RefreshThumbStrip;
+var
+  I: Integer;
+begin
+  // Rows are cheap strings; the pages themselves are painted on demand.
+  FThumbList.Items.BeginUpdate;
+  try
+    FThumbList.Items.Clear;
+    for I := 1 to Preview.PageCount do
+      FThumbList.Items.Add(IntToStr(I));
+  finally
+    FThumbList.Items.EndUpdate;
+  end;
+  SyncThumbSelection;
+end;
+
+procedure TfrmPreview.SyncThumbSelection;
+begin
+  if (FThumbList = nil) or FSyncingThumbs then
+    Exit;
+  FSyncingThumbs := True;
+  try
+    if (Preview.PageCount > 0) and (Preview.CurrentPage < FThumbList.Items.Count) then
+      FThumbList.ItemIndex := Preview.CurrentPage
+    else
+      FThumbList.ItemIndex := -1;
+  finally
+    FSyncingThumbs := False;
+  end;
+end;
+
+procedure TfrmPreview.ThumbDrawItem(Control: TWinControl; Index: Integer;
+  Rect: TRect; State: TOwnerDrawState);
+var
+  Cv: TCanvas;
+  Box, NumR: TRect;
+  Pad, NumH: Integer;
+  Selected: Boolean;
+begin
+  Cv := FThumbList.Canvas;
+  Selected := odSelected in State;
+  Cv.Brush.Color := CHROME_DESK;
+  Cv.FillRect(Rect);
+  if (Index < 0) or (Index >= Preview.PageCount) then
+    Exit;
+  Pad := MulDiv(8, PixelsPerInch, 96);
+  NumH := MulDiv(20, PixelsPerInch, 96);
+  Box := System.Types.Rect(Rect.Left + Pad, Rect.Top + Pad,
+    Rect.Right - Pad, Rect.Bottom - NumH);
+  Preview.PaintPageThumbnail(Cv, Box, Index);
+  if Selected then
+  begin
+    Cv.Brush.Style := bsClear;
+    Cv.Pen.Color := clHighlight;
+    Cv.Pen.Width := 2;
+    Cv.Rectangle(Box.Left - 3, Box.Top - 3, Box.Right + 3, Box.Bottom + 3);
+    Cv.Pen.Width := 1;
+  end;
+  NumR := System.Types.Rect(Rect.Left, Rect.Bottom - NumH, Rect.Right, Rect.Bottom);
+  Cv.Brush.Style := bsClear;
+  Cv.Font.Color := clWindowText;
+  if Selected then
+    Cv.Font.Style := [fsBold]
+  else
+    Cv.Font.Style := [];
+  DrawText(Cv.Handle, PChar(IntToStr(Index + 1)), -1, NumR,
+    DT_CENTER or DT_VCENTER or DT_SINGLELINE);
+end;
+
+procedure TfrmPreview.ThumbClick(Sender: TObject);
+begin
+  if FSyncingThumbs or (FThumbList.ItemIndex < 0) then
+    Exit;
+  if FThumbList.ItemIndex <> Preview.CurrentPage then
+    Preview.PageIndex := FThumbList.ItemIndex;
+end;
+
+procedure TfrmPreview.BuildFindBar;
+
+  function AddButton(const ACaption: string; ALeft, AWidth: Integer;
+    AHandler: TNotifyEvent): TButton;
+  begin
+    Result := TButton.Create(Self);
+    Result.Parent := FFindBar;
+    Result.SetBounds(ALeft, 5, AWidth, 24);
+    Result.Caption := ACaption;
+    Result.OnClick := AHandler;
+    Result.TabStop := True;
+  end;
+
+var
+  Lbl: TLabel;
+begin
+  FFindBar := TPanel.Create(Self);
+  FFindBar.Parent := Self;
+  FFindBar.Align := alTop;
+  FFindBar.Height := 34;
+  FFindBar.BevelOuter := bvNone;
+  FFindBar.ParentBackground := False;
+  FFindBar.Color := clBtnFace;
+  FFindBar.Visible := False;
+  FFindBar.Top := pnlToolbar.Top + pnlToolbar.Height;
+
+  Lbl := TLabel.Create(Self);
+  Lbl.Parent := FFindBar;
+  Lbl.SetBounds(14, 9, 30, 17);
+  Lbl.Caption := 'Find';
+
+  FFindEdit := TEdit.Create(Self);
+  FFindEdit.Parent := FFindBar;
+  FFindEdit.SetBounds(48, 5, 240, 24);
+  FFindEdit.OnKeyDown := FindEditKeyDown;
+  FFindEdit.OnChange := FindEditChange;
+  FFindEdit.TextHint := 'Text to find (Enter = next)';
+
+  AddButton('Previous', 296, 70, FindPrevClick);
+  AddButton('Next', 370, 56, FindNextClick);
+
+  FFindCase := TCheckBox.Create(Self);
+  FFindCase.Parent := FFindBar;
+  FFindCase.SetBounds(438, 8, 100, 19);
+  FFindCase.Caption := 'Match case';
+  FFindCase.OnClick := FindEditChange;
+
+  FFindCounter := TLabel.Create(Self);
+  FFindCounter.Parent := FFindBar;
+  FFindCounter.SetBounds(548, 9, 150, 17);
+  FFindCounter.Caption := '';
+
+  AddButton('Close', 706, 56, FindCloseClick);
+end;
+
+procedure TfrmPreview.ShowFindBar;
+begin
+  if not FFindBar.Visible then
+  begin
+    FFindBar.Visible := True;
+    ApplyPendingFit;
+  end;
+  FFindEdit.SetFocus;
+  FFindEdit.SelectAll;
+end;
+
+procedure TfrmPreview.HideFindBar;
+begin
+  ClearFind;
+  FFindBar.Visible := False;
+  ApplyPendingFit;
+end;
+
+procedure TfrmPreview.ClearFind;
+begin
+  FMatches := nil;
+  FMatchIndex := -1;
+  FMatchTruncated := False;
+  FSearchedText := '';
+  if Assigned(Preview) then
+    Preview.ClearHighlights;
+  if Assigned(FFindCounter) then
+    FFindCounter.Caption := '';
+end;
+
+procedure TfrmPreview.RunFind;
+var
+  H: TArray<TPreviewHighlight>;
+  I: Integer;
+begin
+  FSearchedText := FFindEdit.Text;
+  FSearchedCase := FFindCase.Checked;
+  FMatches := FindInDocument(FExportDocument, FSearchedText, FSearchedCase,
+    FIND_MAX_MATCHES, FMatchTruncated);
+  SetLength(H, Length(FMatches));
+  for I := 0 to High(FMatches) do
+  begin
+    H[I].PageIndex := FMatches[I].PageIndex;
+    H[I].Bounds := FMatches[I].Bounds;
+  end;
+  Preview.SetHighlights(H, -1);
+  FMatchIndex := -1;
+end;
+
+procedure TfrmPreview.GoToMatch(AIndex: Integer);
+var
+  H: TArray<TPreviewHighlight>;
+  I: Integer;
+begin
+  FMatchIndex := AIndex;
+  FFindCounter.Caption := FindCounterText(FMatchIndex, Length(FMatches),
+    FMatchTruncated);
+  if (AIndex < 0) or (AIndex >= Length(FMatches)) then
+  begin
+    Preview.ClearHighlights;
+    Exit;
+  end;
+  SetLength(H, Length(FMatches));
+  for I := 0 to High(FMatches) do
+  begin
+    H[I].PageIndex := FMatches[I].PageIndex;
+    H[I].Bounds := FMatches[I].Bounds;
+  end;
+  Preview.SetHighlights(H, AIndex);
+  if Preview.CurrentPage <> FMatches[AIndex].PageIndex then
+    Preview.PageIndex := FMatches[AIndex].PageIndex;
+  Preview.ScrollToPageRect(FMatches[AIndex].Bounds);
+end;
+
+procedure TfrmPreview.FindStep(AForward: Boolean);
+begin
+  if (FFindEdit.Text <> FSearchedText) or (FFindCase.Checked <> FSearchedCase) or
+     (FSearchedText = '') then
+    RunFind;
+  if Length(FMatches) = 0 then
+  begin
+    FFindCounter.Caption := FindCounterText(-1, 0, False);
+    Exit;
+  end;
+  GoToMatch(StepMatchIndex(FMatchIndex, Length(FMatches), AForward));
+end;
+
+procedure TfrmPreview.FindEditKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    Key := 0;
+    FindStep(not (ssShift in Shift));
+  end;
+end;
+
+procedure TfrmPreview.FindEditChange(Sender: TObject);
+begin
+  // Results belong to the text that was searched; drop them until the next search.
+  if (FFindEdit.Text <> FSearchedText) or (FFindCase.Checked <> FSearchedCase) then
+    ClearFind;
+end;
+
+procedure TfrmPreview.FindNextClick(Sender: TObject);
+begin
+  FindStep(True);
+end;
+
+procedure TfrmPreview.FindPrevClick(Sender: TObject);
+begin
+  FindStep(False);
+end;
+
+procedure TfrmPreview.FindCloseClick(Sender: TObject);
+begin
+  HideFindBar;
+end;
+
+procedure TfrmPreview.CMDialogKey(var Message: TCMDialogKey);
+begin
+  if (Message.CharCode = VK_ESCAPE) and Assigned(FFindBar) and
+     FFindBar.Visible then
+  begin
+    HideFindBar;
+    Message.Result := 1;
+    Exit;
+  end;
+  inherited;
 end;
 
 { =========================================================================== }
