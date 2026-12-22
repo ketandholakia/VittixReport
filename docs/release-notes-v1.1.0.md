@@ -1,16 +1,85 @@
-# VittixReport v1.0.2 - Release Notes
+# VittixReport v1.1.0 - Release Notes
 
-> **Status: scope confirmed, not yet tagged.** This document describes what is
-> merged to `main` after the `v1.0.1` tag (`3e7f6ba`) and ships in v1.0.2:
-> the Designer, pagination phases A-C, installer and CI changes, and the M-16
-> PDF stream compression. The v1.0.2 tag, installer signing and publication
-> follow the release-gate checks listed at the end of this document.
+> **Status: release candidate in preparation, not yet tagged.** This document
+> describes what is on `main` after the `v1.0.1` tag (`3e7f6ba`). The work was
+> first scoped as v1.0.2, which was never tagged; it is now v1.1.0 because of
+> the new features added since. The tag, installer signing and publication
+> follow the release-gate checks at the end of this document.
 
-v1.0.1 and v1.0.0 are unchanged. Everything below is **backward compatible by
-default**: the new API is opt-in, and with no new property set, reports render
-exactly as in v1.0.1.
+v1.0.1 and v1.0.0 are unchanged. The new API and the new report-file keys are
+opt-in. Some fixes do change what existing reports print; read **Output
+changes** before upgrading.
+
+## Output changes
+
+- A group header with **Start New Page** no longer leaves extra blank pages, so
+  such reports have fewer pages. On the pages after the first, the column header
+  prints only below the group header.
+- A data band with **Start New Page** under a page header no longer leaves a
+  first page holding only the headers.
+- Underline and strikeout set in the designer are now saved in the report and
+  appear in PDF, HTML and Excel output.
+- Excel cells that are italic but not bold are now italic.
+- EAN-13 barcodes whose left half used an even-parity 2 were drawn wrongly and
+  could not be scanned; they are now correct.
+- Aggregates over wrapped user datasets and compressed PDF streams also change
+  output; see **Fixes**.
+
+## New features
+
+### Layout and printing
+
+- Multi-column page layout (`PageSettings.ColumnCount` / `ColumnGap`), with
+  column settings and a column guide in the designer. A report with a
+  sub-report in a column band prints in one column and says so.
+- New bands: first-page header and footer, odd/even page header and footer
+  variants, and a no-data band.
+- Printing: page range, copies, collate, printer by name and duplex. Duplex has
+  not been tried on a duplex printer.
+
+### Text, styles and expressions
+
+- Named report styles and ordered conditional style rules (colours, bold,
+  italic, underline, strikeout, font size), with editors in the designer.
+  Renaming a style updates its uses.
+- Scalar functions `REPLACE`, `LEFT`, `RIGHT`, `PADLEFT`, `PADRIGHT`,
+  `SPLITPART`, `FLOOR`, `CEIL`, `MOD`, `DATEADD`, `DATEDIFF`, `FORMATDATE`.
+- Aggregates `MEDIAN`, `VARIANCE`, `STDDEV`, `VARIANCEP`, `STDDEVP`,
+  `COUNTDISTINCT`.
+- Running totals `RUNNINGSUM`, `RUNNINGCOUNT`, `REPORTRUNNINGSUM`, page totals
+  `PAGESUM` / `PAGECOUNT`, and carried/brought-forward values.
+
+### Barcodes
+
+- EAN-8, UPC-A, UPC-E, ITF-14 (with optional bearer bars), Code 93 and Code 93
+  Full ASCII, and EAN-2 / EAN-5 add-ons.
+
+### Parameters, export and preview
+
+- Report parameters declared in the report file, with defaults and fixed lookup
+  lists, a designer editor and a value prompt before preview.
+- PDF bookmarks from group headers and clickable hyperlinks from text objects.
+- CSV export (`TReportCSVExporter`, `ExportToCSV`). CSV and Excel read a column
+  report column by column.
+- Designer preview: save as PDF, HTML, Excel, CSV or text; find (Ctrl+F); page
+  thumbnails (F4); copy page or all text; email the report as a PDF through the
+  installed mail program. Handing the message to a real mail client has not
+  been checked.
+
+### Designer
+
+- Design against a read-only SQLite or Firebird query (Report > Data
+  Connection). The password is not saved, and nothing is stored in the report.
+- Clearer panels, structure tree, menus, status bar and dialogs.
 
 ## Fixes
+
+- **Files:** underline and strikeout are kept on save and in exports; PDF
+  cross-reference entries are now 20 bytes, as the specification requires.
+- **Designer:** garbled characters and unreadable dialog banners are fixed;
+  objects have their own icons; a report opened from the command line is saved
+  back to its file; grid units are labelled and sized correctly; the Band tool
+  button no longer puts a band inside a band.
 
 - **Aggregates (R-06):** `SUM`/`AVG`/`MIN`/`MAX` no longer drop rows when
   Currency and non-Currency values are mixed in one scan.
@@ -91,12 +160,24 @@ All defaults keep the previous behavior. Details and examples are in
   interfaces on purpose, so existing `IReportRenderHooks` implementers keep
   compiling.
 
+- **Styles, parameters and columns:** `TReportStyleDef`, `TStyleRule`,
+  `TReportStyleFlag`, `TReportParameterDecl`, the `StyleName`, `StyleRules`,
+  `Hyperlink`, `BookmarkExpression` and `BearerBar` properties, and
+  `ColumnCount` / `ColumnGap` / `ColumnWidth` on the page settings. Code that
+  builds the style records should start from `Default(...)`.
+- **Printing and export:** `TPrintJobOptions` with new `Print` overloads,
+  `TReportCSVExporter`, `TReportCSVOptions`, `ExportToCSV`, export bookmarks,
+  and new preview members for highlights and thumbnails.
+- **Enumerations:** values were appended to the band type and barcode symbology
+  enumerations. A `case` statement over them may need new branches.
+
 ## Deprecation
 
 - `TReportEmailExporter` is marked `deprecated` (R-17). It stays compiled for
   source compatibility, and no shipped UI uses it. Direct MAPI email export was
   already retired in v1.0.1. Code that references the class will see a
-  compiler warning.
+  compiler warning. The designer preview's new Email button does not use this
+  class; it has its own code that opens a message for the user to send.
 
 ## Internal changes (no user-visible behavior)
 
@@ -126,32 +207,37 @@ All defaults keep the previous behavior. Details and examples are in
 
 ## Verification evidence
 
-Local run on 2026-12-11 on `main` at `76a6b5f` (through PR #27), Win32:
+Local run of `tools\ci_gate.ps1 -IncludePackages` on 2026-12-23, on `main` at
+`4393a4c` plus the 1.1.0 version changes, Win32:
 
-- DUnitX: **1099 found, 1072 passed**, 0 leaked. The only failures are environment-gated:
-  the Firebird integration tests (need `VITTIX_FB_DATABASE`) and three
-  `PDFSave` tests that fail with "Access is denied" on the machine used.
-  These sets are unrelated to this release's changes and fail the same way
-  without them; they have not been re-run on a clean machine.
-- Strict runner: **41/41 baselines matched**; USER handle delta 0, GDI handle
-  delta +8 (limit 16).
-- Runtime package, design package, Designer and Demo built.
-- Hosted CI on the pull requests: Consistency, Hygiene and Documentation
-  passed. The Delphi build-and-test workflow did not run (no runner).
+- DUnitX: **1723 found, 1723 passed**, 0 failed, 0 errored, 0 leaked, including
+  the Firebird tests against a disposable database.
+- Strict runner: **44 baselines matched**, 1 intentional policy skip; USER handle
+  delta 0, GDI handle delta +8 (limit 16).
+- Runtime package, design package, Designer and Demo built, each with file and
+  product version 1.1.0.0.
+- Not covered here: the Win64 Designer, which the installer script builds.
 
-## Release gate (owner steps before tagging v1.0.2)
+## Release gate (owner steps before tagging v1.1.0)
 
 - 125%/150% scaled-display re-probe.
-- Clean-machine package and install pass; no installer has been built from
-  this source.
-- Firebird integration against a fresh disposable database.
+- Build the installer and run a clean-machine package and install pass; no
+  installer has been built from this source.
+- Firebird recovery and access checks.
+- Check a real print of a column report, duplex printing, the preview's Email
+  button with a mail client, and CSV / Excel output in a spreadsheet program.
 - Installer signing and publication.
 - Manual run of the "Runtime Event Callback Demo" menu item.
-- Tagging `v1.0.2` and publishing the release.
+- Tagging `v1.1.0` and publishing the release.
 
 ## Upgrade notes
 
-No project, file-format or default-behavior changes are required. To adopt the
-new options, set `ImageRootPath` / `BlockUncImagePaths` / `OnResolveImagePath`
-and `OnDiagnostic` / `StrictErrors` on the component. Turn `StrictErrors` on in
-a test run first: it surfaces templates that rely on silent fallbacks.
+No project changes are required. Existing report files open as before; the new
+keys are written only when a feature is used. Opening a report that uses the new
+features in v1.0.1 has not been tested and should not be relied on. Check the
+**Output changes** section against reports that use new-page bands.
+
+To adopt the image and diagnostic options, set `ImageRootPath` /
+`BlockUncImagePaths` / `OnResolveImagePath` and `OnDiagnostic` / `StrictErrors`
+on the component. Turn `StrictErrors` on in a test run first: it surfaces
+templates that rely on silent fallbacks.

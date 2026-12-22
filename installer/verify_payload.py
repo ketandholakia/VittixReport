@@ -29,7 +29,7 @@ def record(path, relative, expected_machine=None):
         for name, ms, ls in [('file_version', info.FileVersionMS, info.FileVersionLS),
                              ('product_version', info.ProductVersionMS, info.ProductVersionLS)]:
             value = f'{ms >> 16}.{ms & 65535}.{ls >> 16}.{ls & 65535}'
-            assert value == '1.0.1.0', (relative, name, value)
+            assert value == '1.1.0.0', (relative, name, value)
             result[name] = value
         result['dependencies'] = [entry.dll.decode('ascii') for entry in getattr(pe, 'DIRECTORY_ENTRY_IMPORT', [])]
         security = pe.OPTIONAL_HEADER.DATA_DIRECTORY[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_SECURITY']]
@@ -91,7 +91,7 @@ if len(sys.argv) > 2:
     assert json.loads(manifest_path.read_text()) == records, 'Stage changed during compilation'
 else:
     manifest_path.write_text(json.dumps(records, indent=2)+'\n')
-print(f'PASS payload: {len(records)} files, five PE artifacts, correct architectures and 1.0.1.0 versions')
+print(f'PASS payload: {len(records)} files, five PE artifacts, correct architectures and 1.1.0.0 versions')
 if len(sys.argv) > 2:
     setup = Path(sys.argv[2]).resolve()
     result = record(setup, setup.name, 0x14c)
@@ -117,7 +117,7 @@ if len(sys.argv) > 2:
     compressed = {Path(p.strip()).resolve() for p in re.findall(r'^\s+Compressing: (.+)$', log, re.M)}
     expected = {stage/r['filename'] for r in records if r['filename'] != 'branding/vittix-report.ico'}
     assert compressed == expected, (str(compressed-expected), str(expected-compressed))
-    with (setup.parent/'VittixReport-1.0.1-payload.txt').open(encoding='utf-8-sig', newline='') as stream:
+    with (setup.parent/'VittixReport-1.1.0-payload.txt').open(encoding='utf-8-sig', newline='') as stream:
         compiler_records = list(csv.DictReader(stream, delimiter='\t'))
     assert len(compiler_records) == len(expected), 'Compiler manifest count mismatch'
     by_path = {stage/r['filename']: r for r in records}
