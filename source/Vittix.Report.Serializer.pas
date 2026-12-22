@@ -1092,6 +1092,12 @@ begin
   Result.AddPair('MarginBottom', TJSONNumber.Create(PS.Margins.Bottom));
   Result.AddPair('CustomWidth',  TJSONNumber.Create(PS.CustomWidth));
   Result.AddPair('CustomHeight', TJSONNumber.Create(PS.CustomHeight));
+  // Written only for a column layout, so other reports save as before.
+  if PS.ColumnCount > 1 then
+  begin
+    Result.AddPair('ColumnCount', TJSONNumber.Create(PS.ColumnCount));
+    Result.AddPair('ColumnGap',   TJSONNumber.Create(PS.ColumnGap));
+  end;
 end;
 
 procedure JSONToPageSettings(O: TJSONObject; PS: TReportPageSettings);
@@ -1103,6 +1109,8 @@ begin
   PS.Orientation  := TReportOrientation(Trunc(O.GetValue<Double>('Orientation', 0)));
   PS.CustomWidth  := Trunc(O.GetValue<Double>('CustomWidth',  793));
   PS.CustomHeight := Trunc(O.GetValue<Double>('CustomHeight', 1122));
+  PS.ColumnCount  := Trunc(O.GetValue<Double>('ColumnCount', 1));
+  PS.ColumnGap    := Trunc(O.GetValue<Double>('ColumnGap', 16));
   M.Left   := Trunc(O.GetValue<Double>('MarginLeft',   40));
   M.Top    := Trunc(O.GetValue<Double>('MarginTop',    40));
   M.Right  := Trunc(O.GetValue<Double>('MarginRight',  40));

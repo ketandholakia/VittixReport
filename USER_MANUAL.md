@@ -35,6 +35,22 @@ The designer starts with built-in sample data. **Report > Data Connection...** r
 - **Report > Use Sample Data** switches back. Opening a built-in sample, template or demo report also switches back.
 - This is for designing only. Your application still supplies its own dataset to the report at runtime.
 
+## Columns
+
+A report can flow its rows down one column, then the next, then onto a new page. The page settings dialog has no fields for this yet; set it from code, or in the `.vrt` file under `PageSettings`:
+
+```pascal
+Report.Model.PageSettings.ColumnCount := 2;  // 1 = no columns
+Report.Model.PageSettings.ColumnGap := 16;   // page units between columns
+```
+
+- In a column: data rows, detail rows, column header, group headers and group footers. A column header repeats at the top of each column.
+- Across the page: report title, page header and footer, summary, overlay and the no-data band. The summary starts below the longest column.
+- Design column bands within the column width: (page width - side margins - gaps) / columns. Anything further right is clipped.
+- A sub-report in a column band makes the report print in one column (`OnDiagnostic` reports it).
+- CSV, Excel and text export rebuild rows from positions on the page, so records side by side share a row.
+- An older VittixReport opens such a file and prints it in one column.
+
 ## Keyboard Shortcuts
 | Action | Shortcut |
 |--------|----------|

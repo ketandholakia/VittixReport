@@ -39,6 +39,7 @@ They are lightweight, non-interactive, and expected to render deterministically 
 - `33_invoice_multipage_contract.vrt` - invoice items with repeated page header/footer output
 - `34_reportdata_contract.vrt` - general-report `ReportData` alias and filter parameter binding
 - `46_no_data_band.vrt` - no-data band: an empty source prints the band between the page header and the summary
+- `48_columns.vrt` - two column layout: full-width title, page header, summary and footer; rows and the column header flow down then across
 - `47_page_variants.vrt` - first-page header/footer (and odd/even variants): page 1 uses the first-page bands, later pages the normal ones
 
 ## Manual-only Reports

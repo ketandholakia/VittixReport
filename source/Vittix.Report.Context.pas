@@ -299,6 +299,12 @@ begin
       What := 'subreport JSON could not be parsed; the object was skipped';
     rdkBandDataSetNotFound:
       What := 'band DataSetName is not registered; the primary dataset was used';
+    rdkColumnsSubReport:
+      begin
+        What := 'a sub-report sits in a column band, so the report was printed ' +
+          'in one column';
+        Result.Severity := rdsWarning;
+      end;
     rdkImagePathRefused:
       begin
         What := 'image path was refused by the image path policy';
