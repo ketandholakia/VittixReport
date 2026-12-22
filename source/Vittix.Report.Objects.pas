@@ -134,6 +134,8 @@ type
     FontColor: TColor;
     Background: TColor;
     BorderColor: TColor;
+    Bold: TReportStyleFlag;
+    Italic: TReportStyleFlag;
   end;
 
   TReportTextObject = class(TReportObject)

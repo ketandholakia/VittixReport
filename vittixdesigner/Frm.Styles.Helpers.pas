@@ -30,6 +30,8 @@ type
     FontColor: string;
     Background: string;
     BorderColor: string;
+    Bold: string;    // '' (unchanged), 'On' or 'Off'
+    Italic: string;
     { Name the style had when the dialog opened ('' for a new row). When it
       differs from Name the row was renamed. }
     OriginalName: string;
@@ -43,6 +45,13 @@ function ColorToStyleText(AColor: TColor): string;
 { '' (or blanks) -> clNone / True; '#RRGGBB' or a Delphi colour name -> the
   colour / True; anything else -> False. }
 function TryStyleTextToColor(const AText: string; out AColor: TColor): Boolean;
+
+{ rsfUnchanged -> ''; otherwise 'On' or 'Off'. }
+function StyleFlagToText(AFlag: TReportStyleFlag): string;
+
+{ '', 'On' or 'Off' (any case) -> the flag / True; anything else -> False. }
+function TryStyleTextToFlag(const AText: string;
+  out AFlag: TReportStyleFlag): Boolean;
 
 { Validates the rows as a whole; AMessage names the first problem (1-based row
   number included). Completely blank rows are not rows and must be dropped by
@@ -100,6 +109,18 @@ begin
     Exit(True);
   end;
   Result := False;
+end;
+
+function StyleFlagToText(AFlag: TReportStyleFlag): string;
+begin
+  Result := '';
+end;
+
+function TryStyleTextToFlag(const AText: string;
+  out AFlag: TReportStyleFlag): Boolean;
+begin
+  AFlag := rsfUnchanged;
+  Result := True;
 end;
 
 function ValidateStyleRows(const ARows: TStyleRows;

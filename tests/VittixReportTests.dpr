@@ -127,7 +127,8 @@ uses
   Test.Vittix.Report.BarcodeAddOns in 'Test.Vittix.Report.BarcodeAddOns.pas',
   Test.Vittix.Expression.RunningTotals in 'Test.Vittix.Expression.RunningTotals.pas',
   Test.Vittix.Expression.PageTotals in 'Test.Vittix.Expression.PageTotals.pas',
-  Test.Vittix.Report.GroupPageBreaks in 'Test.Vittix.Report.GroupPageBreaks.pas';
+  Test.Vittix.Report.GroupPageBreaks in 'Test.Vittix.Report.GroupPageBreaks.pas',
+  Test.Vittix.Report.StyleFonts in 'Test.Vittix.Report.StyleFonts.pas';
 
 var
   runner : ITestRunner;

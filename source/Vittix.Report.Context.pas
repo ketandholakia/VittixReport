@@ -45,11 +45,17 @@ uses
 
 type
   { A named, reusable text style. clNone (System.UITypes) = colour not set. }
+  { Bold / italic in a named style or style rule: keep what came before, or
+    switch it on or off. Default(...) gives rsfUnchanged. }
+  TReportStyleFlag = (rsfUnchanged, rsfOn, rsfOff);
+
   TReportStyleDef = record
     Name: string;
     FontColor: TColor;
     Background: TColor;
     BorderColor: TColor;
+    Bold: TReportStyleFlag;
+    Italic: TReportStyleFlag;
   end;
 
   IReportRenderHooks = interface;

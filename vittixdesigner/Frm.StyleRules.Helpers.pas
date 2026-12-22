@@ -30,6 +30,8 @@ type
     FontColor: string;
     Background: string;
     BorderColor: string;
+    Bold: string;    // '' (unchanged), 'On' or 'Off'
+    Italic: string;
   end;
 
   TRuleRows = TArray<TRuleRow>;
