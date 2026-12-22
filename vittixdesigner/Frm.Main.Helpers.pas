@@ -39,6 +39,8 @@ begin
             (A.Orientation = B.Orientation) and
             (A.CustomWidth = B.CustomWidth) and
             (A.CustomHeight = B.CustomHeight) and
+            (A.ColumnCount = B.ColumnCount) and
+            (A.ColumnGap = B.ColumnGap) and
             (A.Margins.Left = B.Margins.Left) and
             (A.Margins.Top = B.Margins.Top) and
             (A.Margins.Right = B.Margins.Right) and

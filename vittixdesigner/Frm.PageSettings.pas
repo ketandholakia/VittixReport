@@ -8,6 +8,7 @@ unit Frm.PageSettings;
     • Orientation (Portrait / Landscape)
     • Margins (Left, Top, Right, Bottom in pixels @96 DPI)
     • Custom page dimensions (only enabled when PaperSize = Custom)
+    • Column count and gap for a column layout
 
   After OK, the caller calls SaveSettings(Designer.Report.PageSettings)
   and then Designer.RebuildLayout.
@@ -42,6 +43,10 @@ type
     edtRight      : TEdit;
     lblBottom     : TLabel;
     edtBottom     : TEdit;
+    lblColumns    : TLabel;
+    edtColumns    : TEdit;
+    lblColumnGap  : TLabel;
+    edtColumnGap  : TEdit;
     pnlPreview    : TPanel;
     lblPreview    : TLabel;
     lblDimensions : TLabel;
@@ -100,6 +105,8 @@ begin
   edtTop.Text          := IntToStr(FSettings.Margins.Top);
   edtRight.Text        := IntToStr(FSettings.Margins.Right);
   edtBottom.Text       := IntToStr(FSettings.Margins.Bottom);
+  edtColumns.Text      := IntToStr(FSettings.ColumnCount);
+  edtColumnGap.Text    := IntToStr(FSettings.ColumnGap);
 
   UpdateCustomEnable;
   UpdatePreview;
@@ -122,6 +129,8 @@ begin
   M.Right  := StrToIntDef(edtRight.Text,  40);
   M.Bottom := StrToIntDef(edtBottom.Text, 40);
   FSettings.Margins := M;
+  FSettings.ColumnCount := StrToIntDef(edtColumns.Text, 1);
+  FSettings.ColumnGap   := StrToIntDef(edtColumnGap.Text, 16);
 
   FSettings.AssignTo(ADest);
 end;
@@ -170,6 +179,16 @@ begin
     M.Right  := StrToIntDef(edtRight.Text,  40);
     M.Bottom := StrToIntDef(edtBottom.Text, 40);
     PS.Margins := M;
+    PS.ColumnCount := StrToIntDef(edtColumns.Text, 1);
+    PS.ColumnGap   := StrToIntDef(edtColumnGap.Text, 16);
+
+    if PS.ColumnCount = 1 then
+      lblPreview.Caption := 'Preview:'
+    else if PS.ColumnWidth < 1 then
+      lblPreview.Caption := 'Preview:   the columns do not fit; one column prints'
+    else
+      lblPreview.Caption := Format('Preview:   %d columns of %d px',
+        [PS.ColumnCount, PS.ColumnWidth]);
 
     W  := PS.PageWidth;
     H  := PS.PageHeight;

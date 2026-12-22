@@ -824,8 +824,8 @@ and must keep `.vrt` backward compatibility.
    `PageVariant` band property, regression report `47_page_variants.vrt`. Only
    multi-column (`ColumnCount`) remains parked; it needs its own analysis.)*
    *(Multi-column engine support done 2026-12-22: `ColumnCount`/`ColumnGap`
-   page settings, report `48_columns.vrt`. Still open: designer fields and
-   column guide; sub-reports in columns; across-then-down order.)*
+   page settings, report `48_columns.vrt`. Designer fields and column guide
+   done 2026-12-22. Still open: sub-reports in columns; across-then-down order.)*
 7. **Expression functions.** *(Scalar string, number and date functions DONE
    2026-12-21: REPLACE, LEFT, RIGHT, PADLEFT, PADRIGHT, SPLITPART, FLOOR, CEIL,
    MOD, DATEADD, DATEDIFF, FORMATDATE, modern mode only.)* Still parked in the

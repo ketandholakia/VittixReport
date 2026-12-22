@@ -131,7 +131,11 @@ begin
     Band.Height := 60;
     Model.Objects.Add(Band);
 
-    Host.SetBounds(0, 0, 1000, 800);
+    // Off screen, but shown: a hidden control paints nothing.
+    Host.BorderStyle := bsNone;
+    Host.SetBounds(-3000, -3000, 1000, 800);
+    ShowWindow(Host.Handle, SW_SHOWNOACTIVATE);
+    Host.Visible := True;
     Designer := TVittixReportDesigner.Create(Host);
     Designer.Parent := Host;
     Designer.SetBounds(0, 0, 900, 600);
@@ -158,8 +162,9 @@ end;
 
 procedure TDesignerColumnTests.Test_Guide_InAColumnBandOnly;
 begin
-  // Ruler strip 20 + left margin 40 + column width 348.
-  Assert.AreEqual('408;', GuideColumns(2, btMasterData, True));
+  // The designer fills the 1000 wide host: ruler strip 20 + the 793 page
+  // centred in the rest (93) + left margin 40 + column width 348.
+  Assert.AreEqual('501;', GuideColumns(2, btMasterData, True));
   Assert.AreEqual('', GuideColumns(1, btMasterData, True), 'one column');
   Assert.AreEqual('', GuideColumns(2, btPageHeader, True), 'page header');
   Assert.AreEqual('', GuideColumns(2, btMasterData, False), 'guides off');

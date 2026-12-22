@@ -118,6 +118,22 @@ object frmPageSettings: TfrmPageSettings
       Left = 100  Top = 88  Width = 80  Height = 23  Text = '40'
       TabOrder = 3  OnChange = edtChange
     end
+
+    object lblColumns: TLabel
+      Left = 8   Top = 130  Caption = 'Columns:'
+    end
+    object edtColumns: TEdit
+      Left = 8   Top = 146  Width = 80  Height = 23  Text = '1'
+      TabOrder = 4  NumbersOnly = True  OnChange = edtChange
+    end
+
+    object lblColumnGap: TLabel
+      Left = 100  Top = 130  Caption = 'Column gap:'
+    end
+    object edtColumnGap: TEdit
+      Left = 100  Top = 146  Width = 80  Height = 23  Text = '16'
+      TabOrder = 5  NumbersOnly = True  OnChange = edtChange
+    end
   end
 
   object pnlPreview: TPanel

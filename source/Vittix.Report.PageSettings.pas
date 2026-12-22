@@ -147,7 +147,9 @@ end;
 
 function TReportPageSettings.GetColumnWidth: Integer;
 begin
-  Result := 0;
+  Result := ContentWidth;
+  if FColumnCount > 1 then
+    Result := (Result - (FColumnCount - 1) * FColumnGap) div FColumnCount;
 end;
 
 procedure TReportPageSettings.SetColumnCount(const V: Integer);

@@ -37,7 +37,7 @@ The designer starts with built-in sample data. **Report > Data Connection...** r
 
 ## Columns
 
-A report can flow its rows down one column, then the next, then onto a new page. The page settings dialog has no fields for this yet; set it from code, or in the `.vrt` file under `PageSettings`:
+A report can flow its rows down one column, then the next, then onto a new page. Set **Columns** and **Column gap** in the Page Setup dialog. The canvas then draws a dashed purple line where the first column ends, in the bands that print inside a column (it follows the margin guides' visibility). From code:
 
 ```pascal
 Report.Model.PageSettings.ColumnCount := 2;  // 1 = no columns

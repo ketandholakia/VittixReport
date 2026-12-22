@@ -220,6 +220,7 @@ TDesignerGridUnit = (guCentimeters, guInches, guPixels, guPoints);
     { Paint sub-routines }
     procedure DrawPageBackground;
     procedure DrawMarginGuides;
+    procedure DrawColumnGuides;
     procedure DrawGrid;
     procedure DrawBandZones;
     procedure DrawBandContentLive(ACanvas: TCanvas; const APageRect: TRect; const BL: TBandLayout);
@@ -1750,6 +1751,36 @@ begin
   Canvas.Pen.Style := psSolid;
 end;
 
+{ Where the first column ends, in the bands that print inside a column:
+  anything right of the line is clipped. }
+procedure TVittixReportDesigner.DrawColumnGuides;
+var
+  PS: TReportPageSettings;
+  BL: TBandLayout;
+  X: Integer;
+begin
+  PS := FReport.PageSettings;
+  if not FShowMargins or (PS.ColumnCount <= 1) or (PS.ColumnWidth < 1) then
+    Exit;
+
+  Canvas.Pen.Style := psDot;
+  Canvas.Pen.Color := $00C040C0;
+  Canvas.Pen.Width := 1;
+  Canvas.Brush.Style := bsClear;
+
+  X := PageLeft + Scale(PS.Margins.Left + PS.ColumnWidth);
+  for BL in FBandLayouts do
+    if BL.Band.BandType in [btMasterData, btDetail, btGroupHeader,
+       btGroupFooter, btColumnHeader] then
+    begin
+      Canvas.MoveTo(X, PageTop + Scale(BL.Y + BAND_HDR_H));
+      Canvas.LineTo(X, PageTop + Scale(BL.Y + BL.Height + BAND_HDR_H));
+    end;
+
+  Canvas.Pen.Style := psSolid;
+  Canvas.Brush.Style := bsSolid;
+end;
+
 procedure TVittixReportDesigner.DrawGrid;
 var
   X, Y: Integer;
@@ -2540,6 +2571,8 @@ begin
   var PageRect := Bounds(PageLeft, PageTop, PageWidth, PageHeight);
   if not RenderContentTo(Canvas, PageRect) then
     RenderContentLiveTo(Canvas, PageRect);
+
+  DrawColumnGuides;
 
   { Selection rectangles sit on top of the report content. }
   DrawBandSelectionRects;
