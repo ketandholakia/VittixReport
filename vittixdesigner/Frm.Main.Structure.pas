@@ -10,7 +10,10 @@ uses
   Vittix.Report.Bands,
   Vittix.Report.Objects,
   Vittix.Report.Objects.Barcode,
-  Vittix.Report.Objects.Table;
+  Vittix.Report.Objects.Chart,
+  Vittix.Report.Objects.CrossTab,
+  Vittix.Report.Objects.Table,
+  Vittix.Report.Objects.Unknown;
 
 function ShortNodePreview(const S: string; AMaxLen: Integer): string;
 function StructureBandCaption(ABand: TReportBand): string;
@@ -32,6 +35,10 @@ const
   TREE_ICON_LINE      = 29;
   TREE_ICON_SUBREPORT = 30;
   TREE_ICON_TABLE     = 31;
+  // Appended to the end of the icon list loaded by Frm.Main.
+  TREE_ICON_CHART     = 41;
+  TREE_ICON_CROSSTAB  = 42;
+  TREE_ICON_UNKNOWN   = 43;
 
 function ShortNodePreview(const S: string; AMaxLen: Integer): string;
 var
@@ -98,6 +105,9 @@ begin
   if AObj is TReportLineObject then Exit(TREE_ICON_LINE);
   if AObj is TReportSubReportObject then Exit(TREE_ICON_SUBREPORT);
   if AObj is TReportTableObject then Exit(TREE_ICON_TABLE);
+  if AObj is TReportChartObject then Exit(TREE_ICON_CHART);
+  if AObj is TReportCrossTabObject then Exit(TREE_ICON_CROSSTAB);
+  if AObj is TReportUnknownObject then Exit(TREE_ICON_UNKNOWN);
   Result := TREE_ICON_REPORT;
 end;
 

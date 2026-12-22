@@ -119,6 +119,12 @@ def main():
                 and any(b >= 0x80 for b in data)):
             findings.append("non-ASCII text form without UTF-8 BOM: %s" % path)
 
+        # UTF-8 bytes once read as Windows-1252 and saved as character codes
+        # (an em dash becomes #226#8364#8221).
+        if (path.lower().endswith(".dfm")
+                and re.search(rb"#226#8364|#19[45]#1[6-9][0-9](?![0-9])", data)):
+            findings.append("garbled characters stored in form: %s" % path)
+
         # Secret regression scan.
         for pattern, excluded_prefixes in SECRET_PATTERNS:
             if any(path.startswith(p) for p in excluded_prefixes):

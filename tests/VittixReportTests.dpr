@@ -88,6 +88,7 @@ uses
   Test.Vittix.Report.FontDecorations in 'Test.Vittix.Report.FontDecorations.pas',
   Test.Vittix.Designer.PreviewEmail in 'Test.Vittix.Designer.PreviewEmail.pas',
   Test.Vittix.Designer.Columns in 'Test.Vittix.Designer.Columns.pas',
+  Test.Vittix.Designer.Chrome in 'Test.Vittix.Designer.Chrome.pas',
   Test.Vittix.Report.Columns in 'Test.Vittix.Report.Columns.pas',
   Test.Vittix.Report.StyleFontOptions in 'Test.Vittix.Report.StyleFontOptions.pas',
   Test.Vittix.Report.DesignerLoad in 'Test.Vittix.Report.DesignerLoad.pas',

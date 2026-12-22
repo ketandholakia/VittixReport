@@ -18,6 +18,7 @@ object frmPageSettings: TfrmPageSettings
   object pnlTop: TPanel
     Align = alTop  Height = 36
     BevelOuter = bvNone  Color = $002C2C2C  Caption = ''
+    ParentBackground = False
     object lblCaption: TLabel
       Left = 10  Top = 8
       Caption = 'Page Setup '#8212' Configure paper, orientation and margins'

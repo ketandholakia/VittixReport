@@ -993,7 +993,8 @@ begin
     // Appended for the toolbar action set and view toggles; keep appending so the
     // existing ImageIndex values used by the toolbar and the structure tree stay valid.
     'save_as', 'picture_as_pdf', 'cut', 'zoom_fit_width',
-    'grid', 'snap_to_grid', 'show_ruler', 'border'];
+    'grid', 'snap_to_grid', 'show_ruler', 'border',
+    'analytics', 'table_chart', 'help'];
     
   for I := 0 to High(PNGNames) do
   begin
