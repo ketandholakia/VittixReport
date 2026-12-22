@@ -82,23 +82,47 @@ begin
     Result := BaseCaption;
 end;
 
+// What tells one object from another: its name, else the field or text it shows.
+function StructureObjectDetail(AObj: TReportObject): string;
+var
+  Candidates: TArray<string>;
+  Candidate: string;
+begin
+  Candidates := [AObj.Name];
+  if AObj is TReportTextObject then
+    Candidates := Candidates + [TReportTextObject(AObj).DataField,
+      TReportTextObject(AObj).Expression, TReportTextObject(AObj).Text]
+  else if AObj is TReportImageObject then
+    Candidates := Candidates + [TReportImageObject(AObj).DataField]
+  else if AObj is TReportBarcodeObject then
+    Candidates := Candidates + [TReportBarcodeObject(AObj).DataField,
+      TReportBarcodeObject(AObj).Value];
+
+  for Candidate in Candidates do
+    if Trim(Candidate) <> '' then
+      Exit(ShortNodePreview(Candidate, 40));
+  Result := '';
+end;
+
 function StructureObjectCaption(AObj: TReportObject): string;
+var
+  Detail: string;
 begin
   if not Assigned(AObj) then
     Exit('Object');
-  if Trim(AObj.Name) <> '' then
-    Result := AObj.ClassName + ': ' + AObj.Name
-  else
-    Result := AObj.ClassName;
+  Result := AObj.DisplayName;
+  Detail := StructureObjectDetail(AObj);
+  if Detail <> '' then
+    Result := Result + ': ' + Detail;
 end;
 
 function StructureObjectIconIndex(AObj: TReportObject): Integer;
 begin
   if not Assigned(AObj) then Exit(TREE_ICON_REPORT);
   if AObj is TReportBand then Exit(TREE_ICON_BAND);
-  if AObj is TReportTextObject then Exit(TREE_ICON_TEXT);
   if AObj is TReportFieldObject then Exit(TREE_ICON_FIELD);
   if AObj is TReportMemoObject then Exit(TREE_ICON_MEMO);
+  if AObj is TReportTextObject then Exit(TREE_ICON_TEXT);
   if AObj is TReportImageObject then Exit(TREE_ICON_IMAGE);
   if AObj is TReportBarcodeObject then Exit(TREE_ICON_BARCODE);
   if AObj is TReportShapeObject then Exit(TREE_ICON_SHAPE);

@@ -8,6 +8,7 @@ uses
   System.Generics.Collections,
   Vcl.Menus,
   Vittix.Report.Objects,
+  Vittix.Report.Objects.Unknown,
   Vittix.Report.Bands;
 
 procedure BuildInsertMenu(
@@ -96,7 +97,8 @@ begin
 
   for C in Registered do
   begin
-    if C.InheritsFrom(TReportBand) then
+    // Unknown objects only stand in for classes a loaded file names.
+    if C.InheritsFrom(TReportBand) or C.InheritsFrom(TReportUnknownObject) then
       Continue;
 
     Exists := False;

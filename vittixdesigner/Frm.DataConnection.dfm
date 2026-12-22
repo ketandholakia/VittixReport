@@ -1,6 +1,7 @@
 object frmDataConnection: TfrmDataConnection
   Left = 0
   Top = 0
+  BorderIcons = [biSystemMenu, biMaximize]
   Caption = 'Data Connection'
   ClientHeight = 470
   ClientWidth = 540
@@ -153,8 +154,7 @@ object frmDataConnection: TfrmDataConnection
     Font.Name = 'Consolas'
     Font.Style = []
     ParentFont = False
-    ScrollBars = ssBoth
-    WordWrap = False
+    ScrollBars = ssVertical
     TabOrder = 8
   end
   object btnTest: TButton

@@ -60,7 +60,7 @@ uses
   Vittix.Report.Export.PDF,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.Objects.Barcode,
-  Vittix.Report.Objects.Table, Vcl.Grids,  Vcl.CheckLst,
+  Vittix.Report.Objects.Table, Vittix.Report.Objects.Unknown, Vcl.Grids,  Vcl.CheckLst,
   Vittix.Report.ScriptHost.Adapter,
   Vittix.Report.LoadResult,
   System.ImageList, Vcl.Imaging.pngimage,
@@ -415,6 +415,11 @@ type
     procedure UpdateProblemsList;
     procedure UpdateProblemsHeader;
     procedure ProblemsListDblClick(Sender: TObject);
+    procedure ProblemsListMeasureItem(Control: TWinControl; Index: Integer;
+      var Height: Integer);
+    procedure ProblemsListDrawItem(Control: TWinControl; Index: Integer;
+      Rect: TRect; State: TOwnerDrawState);
+    procedure ProblemsPanelResize(Sender: TObject);
 
     { History panel }
     procedure RefreshHistory;
@@ -543,6 +548,7 @@ type
     procedure ApplyToolbarZoomSelection;
     procedure ApplyZoom;
     procedure UpdatePropertyPanel;
+    procedure ShowObjectControls(AShow: Boolean);
     procedure UpdateAll;
     procedure ApplyPropertyPanel;
     procedure SetPropertyPanelDirty(AValue: Boolean);
@@ -887,6 +893,11 @@ begin
   FLstProblems.OnDblClick := ProblemsListDblClick;
   FLstProblems.Hint := 'Double-click an entry to select the object it refers to';
   FLstProblems.ShowHint := True;
+  // Owner-drawn so that a long warning wraps instead of being cut off.
+  FLstProblems.Style := lbOwnerDrawVariable;
+  FLstProblems.OnMeasureItem := ProblemsListMeasureItem;
+  FLstProblems.OnDrawItem := ProblemsListDrawItem;
+  FPnlProblems.OnResize := ProblemsPanelResize;
 
   FSplProblemsFields := TSplitter.Create(Self);
   FSplProblemsFields.Parent := pnlToolbox;
@@ -1167,6 +1178,10 @@ begin
       // FormCloseQuery will NOT overwrite the output file with a blank
       // report - it reports the failure instead.
     end;
+
+    // Opened directly on a file: Save writes back to it.
+    FCurrentFile := CommandLineCurrentFile(ExpandFileName(FCmdLineInputFile),
+      FCmdLineOutputFile, FCmdLineInputLoaded);
   end;
 
   RefreshReportStructure;
@@ -2796,6 +2811,8 @@ begin
   try
     for C in GetRegisteredReportObjects do
     begin
+      if C.InheritsFrom(TReportUnknownObject) then
+        Continue;
       Btn := TSpeedButton.Create(Self);
       Btn.Parent := pnlToolStrip;
       Btn.Align := alTop;
@@ -2973,6 +2990,25 @@ begin
   UpdatePropertyPanelHeader(Obj);
   UpdatePropertyPanelHintForRow(PropEditor.Row);
   SetPropertyPanelDirty(False);
+  ShowObjectControls(Assigned(Obj) or (FDesigner.SelectedCount > 0));
+end;
+
+// The property editor and the object buttons mean nothing without a selection.
+procedure TfrmMain.ShowObjectControls(AShow: Boolean);
+begin
+  // An aligned control shown again keeps its old Top, which may now be out of
+  // order, so place it before showing it.
+  if AShow and not PropEditor.Visible then
+  begin
+    pnlPropFilter.Top := lblSelectedProps.Top + lblSelectedProps.Height;
+    btnApplyProps.Top := pnlProperties.ClientHeight;
+  end;
+  pnlPropFilter.Visible := AShow;
+  PropEditor.Visible := AShow;
+  btnApplyProps.Visible := AShow;
+  btnFontQuick.Visible := AShow;
+  btnFrontQuick.Visible := AShow;
+  btnBackQuick.Visible := AShow;
 end;
 
 procedure TfrmMain.CapturePropertyFilterSnapshot;
@@ -3821,6 +3857,34 @@ begin
   UpdateProblemsHeader;
 end;
 
+procedure TfrmMain.ProblemsListMeasureItem(Control: TWinControl;
+  Index: Integer; var Height: Integer);
+begin
+  FLstProblems.Canvas.Font := FLstProblems.Font;
+  Height := ProblemItemHeight(FLstProblems.Canvas, FLstProblems.Items[Index],
+    FLstProblems.ClientWidth);
+end;
+
+procedure TfrmMain.ProblemsListDrawItem(Control: TWinControl; Index: Integer;
+  Rect: TRect; State: TOwnerDrawState);
+var
+  S: string;
+begin
+  // The list box has already set the brush and text colour for the state.
+  FLstProblems.Canvas.FillRect(Rect);
+  S := FLstProblems.Items[Index];
+  InflateRect(Rect, -3, -2);
+  Winapi.Windows.DrawText(FLstProblems.Canvas.Handle, PChar(S), Length(S), Rect,
+    DT_WORDBREAK or DT_NOPREFIX);
+end;
+
+// Item heights are only measured when an item is added.
+procedure TfrmMain.ProblemsPanelResize(Sender: TObject);
+begin
+  if Assigned(FProblems) then
+    UpdateProblemsList;
+end;
+
 procedure TfrmMain.ProblemsListDblClick(Sender: TObject);
 var
   Idx: Integer;
@@ -4055,7 +4119,8 @@ begin
       else if P.Severity = dpsWarning then
         Inc(WarnCount);
   Frm.Main.ViewHelpers.UpdateStatusBar(
-    StatusBar1, FDesigner, FModified, FCurrentFile, ErrCount, WarnCount);
+    StatusBar1, FDesigner, FModified, FCurrentFile, ErrCount, WarnCount,
+    FCmdLineOutputFile <> '');
 end;
 
 procedure TfrmMain.UpdateAll;

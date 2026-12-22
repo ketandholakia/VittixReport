@@ -12,7 +12,21 @@ procedure ConfigureViewToggleButtons(
 procedure UpdateStatusBar(AStatusBar: TStatusBar;
   ADesigner: TVittixReportDesigner; AModified: Boolean;
   const ACurrentFile: string;
-  AErrorCount: Integer = 0; AWarningCount: Integer = 0);
+  AErrorCount: Integer = 0; AWarningCount: Integer = 0;
+  AComponentEditor: Boolean = False);
+
+{ The file Save writes to after a command-line load: the input when the
+  designer was opened on it directly, none for the component editor (which
+  passes an output file) or when the load failed. }
+function CommandLineCurrentFile(const AInput, AOutput: string;
+  ALoaded: Boolean): string;
+
+{ The status bar's file panel. }
+function StatusFileText(const ACurrentFile: string;
+  AComponentEditor, AModified: Boolean): string;
+
+{ "2 errors, 1 warning"; empty when there is neither. }
+function ProblemCountText(AErrors, AWarnings: Integer): string;
 
 implementation
 
@@ -49,10 +63,51 @@ begin
   end;
 end;
 
+function CommandLineCurrentFile(const AInput, AOutput: string;
+  ALoaded: Boolean): string;
+begin
+  if ALoaded and (AOutput = '') then
+    Result := AInput
+  else
+    Result := '';
+end;
+
+function StatusFileText(const ACurrentFile: string;
+  AComponentEditor, AModified: Boolean): string;
+begin
+  if ACurrentFile <> '' then
+    Result := ExtractFileName(ACurrentFile)
+  else if AComponentEditor then
+    Result := 'Component report'
+  else
+    Result := 'New report (not saved)';
+  if AModified then
+    Result := Result + ' *';
+end;
+
+function ProblemCountText(AErrors, AWarnings: Integer): string;
+
+  function Counted(ACount: Integer; const AWord: string): string;
+  begin
+    if ACount = 0 then
+      Exit('');
+    Result := Format('%d %s', [ACount, AWord]);
+    if ACount > 1 then
+      Result := Result + 's';
+  end;
+
+begin
+  Result := Counted(AErrors, 'error');
+  if (Result <> '') and (AWarnings > 0) then
+    Result := Result + ', ';
+  Result := Result + Counted(AWarnings, 'warning');
+end;
+
 procedure UpdateStatusBar(AStatusBar: TStatusBar;
   ADesigner: TVittixReportDesigner; AModified: Boolean;
   const ACurrentFile: string;
-  AErrorCount: Integer = 0; AWarningCount: Integer = 0);
+  AErrorCount: Integer = 0; AWarningCount: Integer = 0;
+  AComponentEditor: Boolean = False);
 var
   SelCount: Integer;
   Obj: TReportObject;
@@ -98,14 +153,7 @@ begin
   // UpdatePropertyPanelHintForRow, so the two must not share a panel.
   if AStatusBar.Panels.Count > 2 then
   begin
-    if ACurrentFile = '' then
-      FileText := 'New report (not saved)'
-    else
-      FileText := ExtractFileName(ACurrentFile);
-
-    if AModified then
-      FileText := FileText + ' *';
-
+    FileText := StatusFileText(ACurrentFile, AComponentEditor, AModified);
     AStatusBar.Panels[2].Text := FileText;
   end;
 
@@ -121,7 +169,7 @@ begin
     if ADesigner.SnapToGrid then
       InfoText := InfoText + ' | Snap';
     if (AErrorCount > 0) or (AWarningCount > 0) then
-      InfoText := InfoText + Format(' | %dE %dW', [AErrorCount, AWarningCount]);
+      InfoText := InfoText + ' | ' + ProblemCountText(AErrorCount, AWarningCount);
     AStatusBar.Panels[3].Text := InfoText;
   end;
 end;

@@ -2651,7 +2651,7 @@ begin
   // Shift+Arrow      = resize (1 unit)
   Step := NUDGE_NORMAL;
   if (ssCtrl in Shift) and (ssShift in Shift) then
-    Step := FGridSize;
+    Step := GridStepPx;
   if (ssCtrl in Shift) and not (ssShift in Shift) then
     Step := NUDGE_NORMAL;
 

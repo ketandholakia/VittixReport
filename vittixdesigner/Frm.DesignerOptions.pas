@@ -81,11 +81,11 @@ begin
   FGridType := TRadioGroup.Create(Self);
   FGridType.Parent := Self;
   FGridType.SetBounds(12, 12, 150, 140);
-  FGridType.Caption := 'Grid';
+  FGridType.Caption := 'Units';
   FGridType.Items.Add('Centimeters');
   FGridType.Items.Add('Inches');
   FGridType.Items.Add('Pixels');
-  FGridType.Items.Add('Dialog form');
+  FGridType.Items.Add('Points');
   FGridType.OnClick := GridTypeChanged;
 
   FGridSize := TEdit.Create(Self);
@@ -190,6 +190,7 @@ procedure TfrmDesignerOptions.RestoreDefaults(Sender: TObject);
 begin
   if Assigned(FOwnerDesigner) then
   begin
+    FGridType.ItemIndex := Ord(guPixels);
     FGridSize.Text := '8';
     FShowGrid.Checked := True;
     FSnapToGrid.Checked := True;
@@ -203,13 +204,18 @@ begin
 end;
 
 procedure TfrmDesignerOptions.GridTypeChanged(Sender: TObject);
+const
+  // A usable grid in each unit: the old size means something else in a new one.
+  UnitSizes: array[TDesignerGridUnit] of Integer = (1, 1, 8, 6);
 begin
+  if FGridType.ItemIndex >= 0 then
+    FGridSize.Text := IntToStr(UnitSizes[TDesignerGridUnit(FGridType.ItemIndex)]);
   UpdateUnitCaption;
 end;
 
 procedure TfrmDesignerOptions.UpdateUnitCaption;
 const
-  UnitNames: array[0..3] of string = ('cm', 'in', 'pt', 'pt');
+  UnitNames: array[0..3] of string = ('cm', 'in', 'px', 'pt');
 begin
   if (FGridType.ItemIndex >= Low(UnitNames)) and (FGridType.ItemIndex <= High(UnitNames)) then
     FGapLabel.Caption := 'Grid size (' + UnitNames[FGridType.ItemIndex] + ')'

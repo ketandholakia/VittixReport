@@ -6,6 +6,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
+  Vcl.Graphics,
   Vittix.Report.Model,
   Vittix.Report.Bands,
   Vittix.Report.Objects;
@@ -26,6 +27,10 @@ type
 
 function SeverityText(ASeverity: TDesignerProblemSeverity): string;
 
+{ The height one Problems entry needs when wrapped to AWidth. }
+function ProblemItemHeight(ACanvas: TCanvas; const AText: string;
+  AWidth: Integer): Integer;
+
 procedure CollectReportProblems(
   AReport: TReportModel;
   const AFieldNames: TArray<string>;
@@ -33,6 +38,23 @@ procedure CollectReportProblems(
   AProblems: TObjectList<TDesignerProblem>);
 
 implementation
+
+uses
+  Winapi.Windows,
+  System.Math,
+  System.Types;
+
+function ProblemItemHeight(ACanvas: TCanvas; const AText: string;
+  AWidth: Integer): Integer;
+var
+  R: TRect;
+begin
+  R := Rect(0, 0, AWidth - 6, 0);
+  DrawText(ACanvas.Handle, PChar(AText), Length(AText), R,
+    DT_CALCRECT or DT_WORDBREAK or DT_NOPREFIX);
+  // 255 is the most an owner-drawn list box item can be.
+  Result := Min(Max(R.Bottom, ACanvas.TextHeight('Wg')) + 4, 255);
+end;
 
 constructor TDesignerProblem.Create(ASeverity: TDesignerProblemSeverity;
   const AText: string; ATarget: TReportObject);

@@ -18,6 +18,9 @@ function ShowCommandPalette(AOwner: TComponent; AMainMenu: TMainMenu): Boolean; 
 function ShowCommandPalette(AOwner: TComponent; AMainMenu: TMainMenu;
   const APalette: TDesignerPalette): Boolean; overload;
 
+{ The palette's "Menu > Item" entries, each with its menu item as the object. }
+procedure CollectPaletteEntries(AMainMenu: TMainMenu; ADest: TStrings);
+
 implementation
 
 uses
@@ -75,6 +78,25 @@ begin
         Path := Path + '    (' + ShortCutToText(Item.ShortCut) + ')';
       ADest.AddObject(Path, Item);
     end;
+  end;
+end;
+
+// Commands first; the long file and sample lists sit one level deeper.
+procedure CollectPaletteEntries(AMainMenu: TMainMenu; ADest: TStrings);
+var
+  All: TStringList;
+  Nested: Boolean;
+  I: Integer;
+begin
+  All := TStringList.Create;
+  try
+    CollectMenuItems(AMainMenu.Items, '', All);
+    for Nested := False to True do
+      for I := 0 to All.Count - 1 do
+        if (Length(All[I].Split([' > '], TStringSplitOptions.None)) > 2) = Nested then
+          ADest.AddObject(All[I], All.Objects[I]);
+  finally
+    All.Free;
   end;
 end;
 
@@ -237,7 +259,7 @@ begin
 
   Form := TCommandPaletteForm.CreateNew(AOwner);
   try
-    CollectMenuItems(AMainMenu.Items, '', Form.FAll);
+    CollectPaletteEntries(AMainMenu, Form.FAll);
     if Form.FAll.Count = 0 then
       Exit;
 
