@@ -39,7 +39,7 @@ object frmBandManager: TfrmBandManager
       Top = 8
       Width = 331
       Height = 15
-      Caption = 'Band Manager '#226#8364#8221' Add, remove and configure report bands'
+      Caption = 'Band Manager '#8212' Add, remove and configure report bands'
       Font.Charset = DEFAULT_CHARSET
       Font.Color = clWhite
       Font.Height = -12
