@@ -42,6 +42,7 @@ type
   TCSVCell = record
     Text: string;
     X, Y, Page: Integer;
+    Column, Section: Integer; // column layout; see CompareColumnPosition
     Role: TReportExportBandRole;
     Order: Integer; // capture order, so equal positions sort the same every run
   end;
@@ -124,19 +125,42 @@ begin
         Cell.Text := CellText(Txt);
         if Trim(Cell.Text) = '' then
           Continue;
-        Cell.X := Txt.Bounds.Left;
+        // A column's fields line up under the first column's.
+        Cell.X := Txt.Bounds.Left - Cmd.ColumnOffset;
+        Cell.Column := Cmd.ColumnIndex;
         Cell.Y := Txt.Bounds.Top;
         Cell.Page := Page;
         Cell.Role := Cmd.BandRole;
         Cell.Order := Result.Count;
         Result.Add(Cell);
       end;
+    // Where each page's columns start, to order what spans the page.
+    var Tops := TDictionary<Integer, Integer>.Create;
+    try
+      var Top: Integer;
+      for var Item in Result do
+        if (Item.Column > 0) and
+           (not Tops.TryGetValue(Item.Page, Top) or (Item.Y < Top)) then
+          Tops.AddOrSetValue(Item.Page, Item.Y);
+      for var I := 0 to Result.Count - 1 do
+      begin
+        Cell := Result[I];
+        if not Tops.TryGetValue(Cell.Page, Top) then
+          Top := MaxInt;
+        Cell.Section := ColumnSection(Cell.Column, Cell.Y, Top);
+        Result[I] := Cell;
+      end;
+    finally
+      Tops.Free;
+    end;
+
     Result.Sort(TComparer<TCSVCell>.Construct(
       function(const L, R: TCSVCell): Integer
       begin
         Result := L.Page - R.Page;
         if Result = 0 then
-          Result := CompareGridPosition(L.X, L.Y, R.X, R.Y);
+          Result := CompareColumnPosition(L.Section, L.Column, L.X, L.Y,
+            R.Section, R.Column, R.X, R.Y);
         if Result = 0 then
           Result := L.Order - R.Order;
       end));
@@ -181,6 +205,7 @@ begin
       I := First;
       // A row is every following cell level with its first one.
       while (I < Cells.Count) and (Cells[I].Page = Cells[First].Page) and
+            (Cells[I].Column = Cells[First].Column) and
             SameGridLine(Cells[I].Y, Cells[First].Y) do
       begin
         Column := GridColumnOf(Columns, Cells[I].X) - 1;

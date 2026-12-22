@@ -227,6 +227,8 @@ type
     FExportOriginX: Integer;
     { Stamped on each captured export command. }
     FExportBandRole: TReportExportBandRole;
+    FExportColumnIndex: Integer;
+    FExportColumnOffset: Integer;
     FExportOriginY: Integer;
 
     FCurrentPage: TMetafile;
@@ -2593,6 +2595,11 @@ begin
     SaveDC(FCanvas.Handle);
     try
       FExportOriginX := BandLeft;
+      if InColumns(ABand) then
+      begin
+        FExportColumnIndex := FColumnIndex + 1;
+        FExportColumnOffset := BandLeft - FReport.PageSettings.Margins.Left;
+      end;
       FExportOriginY := FPlanner.CursorY;
       SetViewportOrgEx(
         FCanvas.Handle,
@@ -2622,6 +2629,8 @@ begin
         FScriptEngine.ExecuteAfterPrint(ABand.OnAfterPrint, Ctx);
     finally
       FExportOriginX := 0;
+      FExportColumnIndex := 0;
+      FExportColumnOffset := 0;
       FExportOriginY := 0;
       for var I := AdjustedCount - 1 downto 0 do
         AdjustedObjs[I].Bounds := OriginalBounds[I];
@@ -3455,6 +3464,8 @@ begin
   if (ACommand <> nil) and Assigned(FPlanner.CurrentExportPage) then
   begin
     ACommand.BandRole := FExportBandRole;
+    ACommand.ColumnIndex := FExportColumnIndex;
+    ACommand.ColumnOffset := FExportColumnOffset;
     FPlanner.CurrentExportPage.Commands.Add(ACommand);
   end;
 end;
