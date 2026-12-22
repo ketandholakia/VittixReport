@@ -254,6 +254,7 @@ type
     FHasGroupStartBookmark: Boolean;
     FHasGroupEndBookmark:   Boolean;
     FGroupStartBookmarks: TBookmarkDynArray;
+    FGroupStartRows: TArray<Integer>; // first data row of each group level
     FGroupEndBookmarks: TBookmarkDynArray;
     FHasGroupStartBookmarks: TBooleanDynArray;
     FHasGroupEndBookmarks: TBooleanDynArray;
@@ -304,6 +305,8 @@ type
     procedure ProcessMasterDataLoop(const AActiveGroupHeader: TBooleanDynArray; AReportProgress: Boolean; var ARowNumber: Integer; var AHasOpenedGroups: Boolean);
     procedure PrintNoDataBandIfEmpty(ARowsProcessed: Integer);
     procedure CaptureGroupStartBookmark(ALevel: Integer = -1);
+    { Value for TExpressionContext.GroupStartRow when ABand is evaluated. }
+    function RunningStartRow(ABand: TReportBand; ADataSet: TDataSet): Integer;
     procedure CaptureGroupEndBookmark(ALevel: Integer = -1);
     function IsGroupLevelActive(const AActiveGroupHeader: TBooleanDynArray; ALevel: Integer): Boolean;
     procedure CloseGroupsForBreak(ABreakLevel: Integer; const AActiveGroupHeader: TBooleanDynArray);
@@ -577,10 +580,10 @@ const
   MAX_NESTED_STREAM_DEPTH = 16;
 
   { Aggregate call prefixes that force bookmark-based evaluation. }
-  CAggregateCallTokens: array[0..10] of string =
+  CAggregateCallTokens: array[0..13] of string =
     ('SUM(', 'COUNT(', 'AVG(', 'MIN(', 'MAX(',
      'MEDIAN(', 'VARIANCE(', 'STDDEV(', 'VARIANCEP(', 'STDDEVP(',
-     'COUNTDISTINCT(');
+     'COUNTDISTINCT(', 'RUNNINGSUM(', 'RUNNINGCOUNT(', 'REPORTRUNNINGSUM(');
 
 { True when one object needs bookmark-based evaluation (cross-tab/chart
   iterate their dataset through bookmarks; text objects with an aggregate
@@ -1055,6 +1058,7 @@ begin
           Ctx2.PageNumber := FPlanner.PageNumber;
           Ctx2.TotalPages := FTotalPagesForPass;
           Ctx2.RowNumber  := FRowNumber;
+          Ctx2.GroupStartRow := -1;
           Ctx2.PageBottom := FPageHeight - FReport.PageSettings.Margins.Bottom;
           Ctx2.ReportTitle := FReport.Title;
           Ctx2.ReportDate  := FReportDate;
@@ -1127,6 +1131,7 @@ begin
   Ctx.PageNumber  := FPlanner.PageNumber;
   Ctx.TotalPages  := FTotalPagesForPass;
   Ctx.RowNumber   := FRowNumber;
+  Ctx.GroupStartRow := RunningStartRow(ABand, ADataSet);
   Ctx.PageBottom  := FPageHeight - FReport.PageSettings.Margins.Bottom - FPlanner.CursorY;
   Ctx.ReportTitle := FReport.Title;
   Ctx.ReportDate  := FReportDate;
@@ -1592,6 +1597,7 @@ begin
         begin
           SubCtx := AState.Context;
           SubCtx.DataSet := AState.DS;
+          SubCtx.GroupStartRow := -1;
           SubCtx.RowStream := Self;   // nested continuation inside flushed rows
           SubCtx.RowStreaming := False;
           SubCtx.PageNumber := FPlanner.PageNumber;
@@ -1750,6 +1756,7 @@ begin
   SetLength(FGroupEndBookmarks, 0);
   SetLength(FHasGroupStartBookmarks, 0);
   SetLength(FHasGroupEndBookmarks, 0);
+  SetLength(FGroupStartRows, 0);
 end;
 
 procedure TReportEngine.PrintFirstPageBands;
@@ -1975,6 +1982,9 @@ begin
   if ALevel >= 0 then
   begin
     L := ALevel;
+    if Length(FGroupStartRows) <= L then
+      SetLength(FGroupStartRows, L + 1);
+    FGroupStartRows[L] := FRowNumber;
     if Length(FGroupStartBookmarks) <= L then
     begin
       SetLength(FGroupStartBookmarks, L + 1);
@@ -2004,6 +2014,25 @@ begin
     FGroupStartBookmark := nil;
     FHasGroupStartBookmark := False;
   end;
+end;
+
+function TReportEngine.RunningStartRow(ABand: TReportBand;
+  ADataSet: TDataSet): Integer;
+begin
+  // Running totals follow the master data rows. Page bands can be evaluated
+  // on a row that moved to the next page, and detail rows have their own data.
+  if ((ADataSet <> nil) and (ADataSet <> FDataSet)) or
+     (ABand.BandType in [btPageHeader, btPageFooter, btColumnHeader, btDetail,
+       btOverlay, btFirstPageHeader, btFirstPageFooter]) then
+    Exit(-1);
+  Result := 0;
+  if (ABand.BandType = btReportSummary) or (Length(FGroupStartRows) = 0) then
+    Exit;
+  if (ABand.BandType = btGroupFooter) and (ABand.GroupLevel >= 0) and
+     (ABand.GroupLevel < Length(FGroupStartRows)) then
+    Result := FGroupStartRows[ABand.GroupLevel]
+  else
+    Result := FGroupStartRows[High(FGroupStartRows)];
 end;
 
 procedure TReportEngine.CaptureGroupEndBookmark(ALevel: Integer);
@@ -2239,6 +2268,7 @@ begin
     Ctx0.PageNumber := FPlanner.PageNumber;
     Ctx0.TotalPages := FTotalPagesForPass;
     Ctx0.RowNumber := FRowNumber;
+    Ctx0.GroupStartRow := RunningStartRow(ABand, ADataSet);
     Ctx0.PageBottom := FPageHeight - FReport.PageSettings.Margins.Bottom - FPlanner.CursorY;
     Ctx0.ReportTitle := FReport.Title;
     Ctx0.ReportDate  := FReportDate;
@@ -2297,6 +2327,7 @@ begin
   Ctx.PageNumber  := FPlanner.PageNumber;
   Ctx.TotalPages  := FTotalPagesForPass;
   Ctx.RowNumber   := FRowNumber;
+  Ctx.GroupStartRow := RunningStartRow(ABand, ADataSet);
   Ctx.PageBottom  := FPageHeight - FReport.PageSettings.Margins.Bottom - FPlanner.CursorY;
   Ctx.ReportTitle := FReport.Title;
   Ctx.ReportDate  := FReportDate;

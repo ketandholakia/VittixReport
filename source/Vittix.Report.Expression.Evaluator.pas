@@ -181,7 +181,8 @@ end;
 class function TModernExpressionParser.IsAggregateFunc(const AFunc: TExpressionFunction): Boolean;
 begin
   Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax,
-    fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP, fnCountDistinct];
+    fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP, fnCountDistinct,
+    fnRunningSum, fnRunningCount, fnReportRunningSum];
 end;
 
 class function TModernExpressionParser.LookupFunction(const AName: string; out AFunc: TExpressionFunction): Boolean;
@@ -215,6 +216,9 @@ begin
   else if Upper = 'VARIANCEP' then AFunc := fnVarianceP
   else if Upper = 'STDDEVP' then AFunc := fnStdDevP
   else if Upper = 'COUNTDISTINCT' then AFunc := fnCountDistinct
+  else if Upper = 'RUNNINGSUM' then AFunc := fnRunningSum
+  else if Upper = 'RUNNINGCOUNT' then AFunc := fnRunningCount
+  else if Upper = 'REPORTRUNNINGSUM' then AFunc := fnReportRunningSum
   else if Upper = 'YEAR' then AFunc := fnYear
   else if Upper = 'MONTH' then AFunc := fnMonth
   else if Upper = 'DAY' then AFunc := fnDay
@@ -840,6 +844,7 @@ type
     function Arithmetic(const AOp: TExpressionBinaryOp;
       const L, R: TExpressionValue): TExpressionValue;
     function EvalAggregate(ANode: TExpressionNode): TExpressionValue;
+    function EvalRunning(ANode: TExpressionNode): TExpressionValue;
     function EvalCall(ANode: TExpressionNode): TExpressionValue;
     function EvalCall2(ANode: TExpressionNode; Func: TExpressionFunction;
       const Args: TArray<TExpressionNode>): TExpressionValue;
@@ -1152,6 +1157,135 @@ begin
   Result := TExpressionValue.MakeNumber(Res);
 end;
 
+{ RUNNINGSUM / RUNNINGCOUNT / REPORTRUNNINGSUM: the data rows from the start
+  row (the group's first row, or row 1) through FContext.RowNumber, stopping
+  at the group end (a group footer is evaluated on the next group's row). The
+  engine hook keeps where the walk stopped, so each new row is read once. }
+function TModernExpressionEvaluator.EvalRunning(ANode: TExpressionNode): TExpressionValue;
+var
+  StartRow, Row, NonNull: Integer;
+  Sum, N: Double;
+  Key: string;
+  StateCtx: TExpressionContext;
+  State, BookmarkState: Variant;
+  LastBM, SaveBM, RowBM: TBookmark;
+  Resume, AtGroupEnd: Boolean;
+  V: TExpressionValue;
+  DataSet: TDataSet;
+begin
+  Result := TExpressionValue.MakeNull;
+  if (FContext.GroupStartRow < 0) or (FContext.RowNumber <= 0) then
+    Exit;
+  DataSet := FContext.DataSet;
+
+  StartRow := 1;
+  if (ANode.Func <> fnReportRunningSum) and (FContext.GroupStartRow > 1) then
+    StartRow := FContext.GroupStartRow;
+
+  Key := CModernCacheKeyPrefix + 'RUN' + FExpressionText +
+    '#' + IntToStr(Ord(ANode.Func)) +
+    '@' + IntToStr(ANode.Position) + ':' + IntToStr(ANode.TextLength);
+  // One state per node and pass: identity must not vary with row or page.
+  StateCtx := FContext;
+  StateCtx.RowNumber := 0;
+  StateCtx.PageNumber := 0;
+  StateCtx.GroupStart := nil;
+  StateCtx.GroupEnd := nil;
+
+  Row := 0;
+  Sum := 0.0;
+  NonNull := 0;
+  LastBM := nil;
+  Resume := False;
+  if Assigned(FContext.Hooks) and
+     FContext.Hooks.TryGetAggregateCache(Key, StateCtx, State) then
+  begin
+    // Resume from the last row read when it is not past the wanted row and
+    // belongs to the same group, or to a group that ended before this one.
+    Resume := (Integer(State[1]) <= FContext.RowNumber) and
+      ((Integer(State[0]) = StartRow) or (StartRow > Integer(State[1])));
+    if Resume then
+    begin
+      Row := State[1];
+      if Integer(State[0]) = StartRow then
+      begin
+        Sum := State[2];
+        NonNull := State[3];
+      end;
+      BookmarkState := State[4];
+      DynArrayFromVariant(Pointer(LastBM), BookmarkState, TypeInfo(TBytes));
+    end;
+  end;
+
+  SaveBM := DataSet.GetBookmark;
+  DataSet.DisableControls;
+  try
+    if Resume then
+    begin
+      DataSet.GotoBookmark(LastBM);
+      if Row < FContext.RowNumber then
+        DataSet.Next;
+    end
+    else
+      DataSet.First;
+
+    while (Row < FContext.RowNumber) and not DataSet.Eof do
+    begin
+      if FContext.GroupEnd <> nil then
+      begin
+        RowBM := DataSet.GetBookmark;
+        try
+          AtGroupEnd := DataSet.CompareBookmarks(RowBM, FContext.GroupEnd) = 0;
+        finally
+          DataSet.FreeBookmark(RowBM);
+        end;
+        if AtGroupEnd then
+          Break;
+      end;
+
+      Inc(Row);
+      if Row >= StartRow then
+      begin
+        V := EvalNode(ANode.Children[0]);
+        if FFailed then
+          Exit;
+        if not V.IsNull then
+        begin
+          Inc(NonNull);
+          if ANode.Func <> fnRunningCount then
+          begin
+            if not ToNumber(V, N) then
+            begin
+              Fail(InvalidArgument, ANode.Position,
+                'Running total argument is not numeric');
+              Exit;
+            end;
+            Sum := Sum + N;
+          end;
+        end;
+      end;
+      LastBM := DataSet.GetBookmark;
+      DataSet.Next;
+    end;
+  finally
+    DataSet.GotoBookmark(SaveBM);
+    DataSet.FreeBookmark(SaveBM);
+    DataSet.EnableControls;
+  end;
+
+  if Assigned(FContext.Hooks) and (LastBM <> nil) then
+  begin
+    DynArrayToVariant(BookmarkState, Pointer(LastBM), TypeInfo(TBytes));
+    FContext.Hooks.StoreAggregateCache(Key, StateCtx,
+      VarArrayOf([StartRow, Row, Sum, NonNull, BookmarkState]));
+  end;
+
+  if ANode.Func = fnRunningCount then
+    Result := TExpressionValue.MakeNumber(NonNull)
+  else if NonNull > 0 then
+    Result := TExpressionValue.MakeNumber(Sum);
+end;
+
 function TModernExpressionEvaluator.EvalAggregate(ANode: TExpressionNode): TExpressionValue;
 var
   Func: TExpressionFunction;
@@ -1207,6 +1341,11 @@ begin
     Fail(UnsupportedDataSet, ANode.Position, 'Aggregate requires an active dataset');
     Exit;
   end;
+
+  // Running totals depend on the row, not only on the group range, so they
+  // keep their own resumable state instead of the value cache below.
+  if Func in [fnRunningSum, fnRunningCount, fnReportRunningSum] then
+    Exit(EvalRunning(ANode));
 
   // Phase 3 execution-local aggregate cache, mode-isolated (OD-15/OD-16):
   // identity includes expression text (mode-prefixed), the aggregate node's

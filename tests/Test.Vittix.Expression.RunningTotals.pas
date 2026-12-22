@@ -66,6 +66,7 @@ type
     [Test] procedure Test_LargeData_DoesNotRereadForEveryRow;
     [Test] procedure Test_BookmarklessDataSet_IsRejectedUpFront;
     [Test] procedure Test_DesignerEditor_ListsThem;
+    [Test] procedure Test_DetailBandRows_AreNull;
   end;
 
 implementation
@@ -437,6 +438,63 @@ begin
       Assert.IsTrue(Pos(F, SL.Text) > 0, 'editor function list needs ' + F);
   finally
     SL.Free;
+  end;
+end;
+
+procedure TRunningTotalTests.Test_DetailBandRows_AreNull;
+var
+  Master, Detail: TClientDataSet;
+  Model: TReportModel;
+  DetailBand: TReportBand;
+  Named: TDictionary<string, TDataSet>;
+  Engine: TReportEngine;
+  Doc: TReportExportDocument;
+  Cmd: TReportExportCommand;
+  Got: TStringList;
+begin
+  Master := TClientDataSet.Create(nil);
+  Detail := TClientDataSet.Create(nil);
+  Model := TReportModel.Create;
+  Named := TDictionary<string, TDataSet>.Create;
+  Got := TStringList.Create;
+  Doc := TReportExportDocument.Create;
+  try
+    Master.FieldDefs.Add('ID', ftInteger);
+    Master.CreateDataSet;
+    Master.AppendRecord([1]);
+    Master.First;
+    Detail.FieldDefs.Add('MasterID', ftInteger);
+    Detail.FieldDefs.Add('V', ftFloat);
+    Detail.CreateDataSet;
+    Detail.AppendRecord([1, 5.0]);
+    Detail.AppendRecord([1, 6.0]);
+    Detail.First;
+    Model.ExpressionLanguageVersion := 1;
+    Band(Model, btMasterData, '');
+    DetailBand := Band(Model, btDetail, 'RUNNINGSUM([V])');
+    DetailBand.DataSetName := 'Details';
+    DetailBand.MasterField := 'ID';
+    DetailBand.DetailField := 'MasterID';
+    Named.Add('Details', Detail);
+
+    Engine := TReportEngine.Create(Model, Master, Named, nil);
+    try
+      Engine.ExportDocument := Doc;
+      Engine.Prepare;
+    finally
+      Engine.Free;
+    end;
+    for Cmd in Doc.Pages[0].Commands do
+      if Cmd is TReportExportTextCommand then
+        Got.Add(TReportExportTextCommand(Cmd).Text);
+    Assert.AreEqual(',', string.Join(',', Got.ToStringArray));
+  finally
+    Doc.Free;
+    Got.Free;
+    Named.Free;
+    Model.Free;
+    Detail.Free;
+    Master.Free;
   end;
 end;
 
