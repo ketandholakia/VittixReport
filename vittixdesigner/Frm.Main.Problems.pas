@@ -6,6 +6,7 @@ uses
   System.Classes,
   System.SysUtils,
   System.Generics.Collections,
+  Vcl.Graphics,
   Vittix.Report.Model,
   Vittix.Report.Bands,
   Vittix.Report.Objects;
@@ -26,6 +27,10 @@ type
 
 function SeverityText(ASeverity: TDesignerProblemSeverity): string;
 
+{ The height one Problems entry needs when wrapped to AWidth. }
+function ProblemItemHeight(ACanvas: TCanvas; const AText: string;
+  AWidth: Integer): Integer;
+
 procedure CollectReportProblems(
   AReport: TReportModel;
   const AFieldNames: TArray<string>;
@@ -33,6 +38,12 @@ procedure CollectReportProblems(
   AProblems: TObjectList<TDesignerProblem>);
 
 implementation
+
+function ProblemItemHeight(ACanvas: TCanvas; const AText: string;
+  AWidth: Integer): Integer;
+begin
+  Result := ACanvas.TextHeight('Wg') + 2;
+end;
 
 constructor TDesignerProblem.Create(ASeverity: TDesignerProblemSeverity;
   const AText: string; ATarget: TReportObject);

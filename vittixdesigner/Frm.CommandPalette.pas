@@ -18,6 +18,9 @@ function ShowCommandPalette(AOwner: TComponent; AMainMenu: TMainMenu): Boolean; 
 function ShowCommandPalette(AOwner: TComponent; AMainMenu: TMainMenu;
   const APalette: TDesignerPalette): Boolean; overload;
 
+{ The palette's "Menu > Item" entries, each with its menu item as the object. }
+procedure CollectPaletteEntries(AMainMenu: TMainMenu; ADest: TStrings);
+
 implementation
 
 uses
@@ -76,6 +79,11 @@ begin
       ADest.AddObject(Path, Item);
     end;
   end;
+end;
+
+procedure CollectPaletteEntries(AMainMenu: TMainMenu; ADest: TStrings);
+begin
+  CollectMenuItems(AMainMenu.Items, '', ADest);
 end;
 
 { TCommandPaletteForm }

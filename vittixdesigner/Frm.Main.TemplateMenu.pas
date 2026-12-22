@@ -13,6 +13,9 @@ uses
   checkout both work. Returns '' when no folder with .vrt files is found. }
 function ResolveTemplateFolder: string;
 
+{ The folders probed for templates, in order. }
+function TemplateFolderCandidates(const AExeDir, ACwd: string): TArray<string>;
+
 { Builds (or rebuilds) a "New from &Template" submenu on AMainMenu, inserted
   before AAnchorMenu. Each item carries the full path in its Hint and reports
   clicks through AOpenTemplate. }
@@ -36,23 +39,24 @@ begin
   Result := Length(TDirectory.GetFiles(AFolder, '*.vrt')) > 0;
 end;
 
+function TemplateFolderCandidates(const AExeDir, ACwd: string): TArray<string>;
+begin
+  Result := TArray<string>.Create(
+    TPath.Combine(AExeDir, 'templates'),
+    TPath.GetFullPath(TPath.Combine(AExeDir, '..\templates')),
+    TPath.Combine(AExeDir, 'reports'),
+    TPath.GetFullPath(TPath.Combine(AExeDir, '..\reports')),
+    TPath.GetFullPath(TPath.Combine(AExeDir, '..\demo\vrt')),
+    TPath.Combine(ACwd, 'reports'),
+    TPath.GetFullPath(TPath.Combine(ACwd, '..\demo\vrt')));
+end;
+
 function ResolveTemplateFolder: string;
 var
-  ExeDir, Cwd: string;
   Candidates: TArray<string>;
   I: Integer;
 begin
-  ExeDir := ExtractFilePath(ParamStr(0));
-  Cwd := GetCurrentDir;
-
-  Candidates := TArray<string>.Create(
-    TPath.Combine(ExeDir, 'templates'),
-    TPath.GetFullPath(TPath.Combine(ExeDir, '..\templates')),
-    TPath.Combine(ExeDir, 'reports'),
-    TPath.GetFullPath(TPath.Combine(ExeDir, '..\reports')),
-    TPath.GetFullPath(TPath.Combine(ExeDir, '..\demo\vrt')),
-    TPath.Combine(Cwd, 'reports'),
-    TPath.GetFullPath(TPath.Combine(Cwd, '..\demo\vrt')));
+  Candidates := TemplateFolderCandidates(ExtractFilePath(ParamStr(0)), GetCurrentDir);
 
   for I := 0 to High(Candidates) do
     if FolderHasTemplates(Candidates[I]) then
