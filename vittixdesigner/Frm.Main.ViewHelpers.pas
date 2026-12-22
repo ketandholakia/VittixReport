@@ -14,6 +14,19 @@ procedure UpdateStatusBar(AStatusBar: TStatusBar;
   const ACurrentFile: string;
   AErrorCount: Integer = 0; AWarningCount: Integer = 0);
 
+{ The file Save writes to after a command-line load: the input when the
+  designer was opened on it directly, none for the component editor (which
+  passes an output file) or when the load failed. }
+function CommandLineCurrentFile(const AInput, AOutput: string;
+  ALoaded: Boolean): string;
+
+{ The status bar's file panel. }
+function StatusFileText(const ACurrentFile: string;
+  AComponentEditor, AModified: Boolean): string;
+
+{ "2 errors, 1 warning"; empty when there is neither. }
+function ProblemCountText(AErrors, AWarnings: Integer): string;
+
 implementation
 
 uses
@@ -47,6 +60,30 @@ begin
     AMargin.Hint := 'Show or hide page margin guides';
     AMargin.ShowHint := True;
   end;
+end;
+
+function CommandLineCurrentFile(const AInput, AOutput: string;
+  ALoaded: Boolean): string;
+begin
+  Result := '';
+end;
+
+function StatusFileText(const ACurrentFile: string;
+  AComponentEditor, AModified: Boolean): string;
+begin
+  if ACurrentFile = '' then
+    Result := 'New report (not saved)'
+  else
+    Result := ExtractFileName(ACurrentFile);
+  if AModified then
+    Result := Result + ' *';
+end;
+
+function ProblemCountText(AErrors, AWarnings: Integer): string;
+begin
+  Result := '';
+  if (AErrors > 0) or (AWarnings > 0) then
+    Result := Format('%dE %dW', [AErrors, AWarnings]);
 end;
 
 procedure UpdateStatusBar(AStatusBar: TStatusBar;

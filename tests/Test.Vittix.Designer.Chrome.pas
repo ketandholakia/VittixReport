@@ -13,6 +13,8 @@ uses
   System.Classes,
   System.IniFiles,
   System.IOUtils,
+  System.Types,
+  Winapi.Windows,
   Vcl.Menus,
   Vcl.Graphics,
   Vcl.ComCtrls,
@@ -34,6 +36,12 @@ uses
   Frm.Main.TemplateMenu,
   Frm.Main.Problems,
   Frm.CommandPalette,
+  Frm.Main.ViewHelpers,
+  Frm.DesignerOptions,
+  Frm.DataConnection,
+  Frm.DataConnection.Helpers,
+  Vittix.Report.Model,
+  Vittix.Report.DesignerControl,
   DesignerPreferences;
 
 type
@@ -56,6 +64,11 @@ type
     [Test] procedure Test_InsertMenu_HasNoUnknownObject;
     [Test] procedure Test_Palette_CommandsComeBeforeSubmenuLists;
     [Test] procedure Test_Templates_SkipRegressionReports;
+    [Test] procedure Test_CommandLine_SavesBackToTheOpenedFile;
+    [Test] procedure Test_Status_ComponentEditorAndProblemCounts;
+    [Test] procedure Test_Options_UnitsAreNamedAndSized;
+    [Test] procedure Test_Keyboard_CoarseStepFollowsTheGridUnit;
+    [Test] procedure Test_DataConnection_WindowAndQueryBox;
   end;
 
 implementation
@@ -332,6 +345,141 @@ var
 begin
   for Folder in TemplateFolderCandidates('C:\app\bin\', 'C:\app') do
     Assert.IsFalse(Folder.EndsWith('reports', True), Folder);
+end;
+
+procedure TDesignerChromeTests.Test_CommandLine_SavesBackToTheOpenedFile;
+begin
+  Assert.AreEqual('C:\r\a.vrt', CommandLineCurrentFile('C:\r\a.vrt', '', True));
+  Assert.AreEqual('', CommandLineCurrentFile('C:\r\a.vrt', 'C:\r\b.vrt', True),
+    'component editor');
+  Assert.AreEqual('', CommandLineCurrentFile('C:\r\a.vrt', '', False),
+    'a file that failed to load must not be overwritten');
+end;
+
+procedure TDesignerChromeTests.Test_Status_ComponentEditorAndProblemCounts;
+begin
+  Assert.AreEqual('Component report *', StatusFileText('', True, True));
+  Assert.AreEqual('New report (not saved)', StatusFileText('', False, False));
+  Assert.AreEqual('a.vrt', StatusFileText('C:\r\a.vrt', False, False));
+  Assert.AreEqual('1 warning', ProblemCountText(0, 1));
+  Assert.AreEqual('2 errors, 3 warnings', ProblemCountText(2, 3));
+  Assert.AreEqual('1 error', ProblemCountText(1, 0));
+  Assert.AreEqual('', ProblemCountText(0, 0));
+end;
+
+procedure TDesignerChromeTests.Test_Options_UnitsAreNamedAndSized;
+var
+  Form: TfrmDesignerOptions;
+  Designer: TVittixReportDesigner;
+  Group: TRadioGroup;
+  Lbl: TLabel;
+  Restore: TButton;
+  I, J: Integer;
+
+  procedure Check(AUnit: Integer; const ALabel: string; ASize: Integer);
+  begin
+    Group.ItemIndex := AUnit;
+    Assert.AreEqual(ALabel, Lbl.Caption);
+    Form.ApplyToDesigner(Designer);
+    Assert.AreEqual(ASize, Designer.GridSize, ALabel);
+  end;
+
+begin
+  Form := TfrmDesignerOptions.Create(nil);
+  Designer := TVittixReportDesigner.Create(nil);
+  try
+    Group := nil;
+    Lbl := nil;
+    Restore := nil;
+    for I := 0 to Form.ComponentCount - 1 do
+    begin
+      if Form.Components[I] is TRadioGroup then
+        Group := TRadioGroup(Form.Components[I]);
+      if (Form.Components[I] is TLabel) and
+         (Pos('Grid size', TLabel(Form.Components[I]).Caption) = 1) then
+        Lbl := TLabel(Form.Components[I]);
+    end;
+    for J := 0 to Form.ComponentCount - 1 do
+      if (Form.Components[J] is TButton) and
+         (TButton(Form.Components[J]).Caption = 'Restore Defaults') then
+        Restore := TButton(Form.Components[J]);
+
+    Form.LoadFromDesigner(Designer);
+    Assert.AreEqual('Units', Group.Caption);
+    Assert.AreEqual('Points', Group.Items[3]);
+    Assert.AreEqual('Grid size (px)', Lbl.Caption);
+    Check(0, 'Grid size (cm)', 1);
+    Check(1, 'Grid size (in)', 1);
+    Check(3, 'Grid size (pt)', 6);
+    Check(2, 'Grid size (px)', 8);
+    Group.ItemIndex := 0;
+    Restore.OnClick(Restore);
+    Assert.AreEqual(2, Group.ItemIndex, 'defaults reset the unit');
+  finally
+    Designer.Free;
+    Form.Free;
+  end;
+end;
+
+type
+  TKeyAccess = class(TVittixReportDesigner);
+
+procedure TDesignerChromeTests.Test_Keyboard_CoarseStepFollowsTheGridUnit;
+var
+  Designer: TVittixReportDesigner;
+  Model: TReportModel;
+  Band: TReportBand;
+  Obj: TReportTextObject;
+  Key: Word;
+begin
+  Designer := TVittixReportDesigner.Create(nil);
+  try
+    Model := TReportModel.Create;
+    Band := TReportBand.Create;
+    Band.BandType := btMasterData;
+    Band.Height := 100;
+    Model.Objects.Add(Band);
+    Obj := TReportTextObject.Create;
+    Obj.Bounds := Rect(10, 10, 60, 30);
+    Band.Children.Add(Obj);
+    Designer.LoadReport(Model, True);
+    Designer.GridUnit := guCentimeters;
+    Designer.GridSize := 1;
+    Designer.SelectObject(Obj);
+    Key := VK_RIGHT;
+    TKeyAccess(Designer).KeyDown(Key, [ssCtrl, ssShift]);
+    // 1 cm at 96 DPI
+    Assert.AreEqual(48, Integer(Obj.Bounds.Left));
+  finally
+    Designer.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_DataConnection_WindowAndQueryBox;
+var
+  Form: TfrmDataConnection;
+  Settings: TDesignerDbSettings;
+  Memo: TMemo;
+  SQL: string;
+begin
+  Form := TfrmDataConnection.Create(nil);
+  try
+    Assert.IsFalse(biMinimize in Form.BorderIcons, 'minimise');
+    Memo := Form.FindComponent('mmoSQL') as TMemo;
+    Assert.IsTrue(Memo.ScrollBars = ssVertical, 'scrollbars');
+    Assert.IsTrue(Memo.WordWrap, 'word wrap');
+    // Soft wrapping must not put line breaks into the stored query.
+    SQL := 'SELECT ' + StringOfChar('a', 40) + ', ''' + StringOfChar('b', 200) +
+      ''' FROM t';
+    Settings := Default(TDesignerDbSettings);
+    Settings.SQL := SQL;
+    Form.HandleNeeded;
+    Memo.HandleNeeded;
+    Form.LoadSettings(Settings, '');
+    Assert.AreEqual(SQL, Form.Settings.SQL);
+  finally
+    Form.Free;
+  end;
 end;
 
 initialization
