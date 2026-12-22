@@ -52,8 +52,12 @@ type
     FMargins: TReportMargins;
     FCustomWidth: Integer;
     FCustomHeight: Integer;
+    FColumnCount: Integer;
+    FColumnGap: Integer;
 
     procedure ApplyPreset;
+    procedure SetColumnCount(const V: Integer);
+    procedure SetColumnGap(const V: Integer);
     procedure SetPaperSize(const V: TReportPaperSize);
     procedure SetOrientation(const V: TReportOrientation);
     function GetPageWidth: Integer;
@@ -84,6 +88,13 @@ type
     { Only meaningful when PaperSize = psCustom }
     property CustomWidth:  Integer read FCustomWidth  write FCustomWidth  default 793;
     property CustomHeight: Integer read FCustomHeight write FCustomHeight default 1122;
+
+    { Columns that data rows, detail rows, group and column headers and group
+      footers flow through, down then across. 1 (the default) is a plain
+      report. Only the report's page settings are used, not a band's. }
+    property ColumnCount: Integer read FColumnCount write SetColumnCount default 1;
+    { Space between columns, in page units. Used when ColumnCount > 1. }
+    property ColumnGap: Integer read FColumnGap write SetColumnGap default 16;
   end;
 
 implementation
@@ -128,6 +139,24 @@ begin
   FMargins      := TReportMargins.Default;
   FCustomWidth  := 793;
   FCustomHeight := 1122;
+  FColumnCount  := 1;
+  FColumnGap    := 16;
+end;
+
+procedure TReportPageSettings.SetColumnCount(const V: Integer);
+begin
+  FColumnCount := V;
+  if FColumnCount < 1 then
+    FColumnCount := 1
+  else if FColumnCount > 20 then
+    FColumnCount := 20;
+end;
+
+procedure TReportPageSettings.SetColumnGap(const V: Integer);
+begin
+  FColumnGap := V;
+  if FColumnGap < 0 then
+    FColumnGap := 0;
 end;
 
 procedure TReportPageSettings.AssignTo(Dest: TPersistent);
@@ -141,6 +170,8 @@ begin
     D.FMargins      := FMargins;
     D.FCustomWidth  := FCustomWidth;
     D.FCustomHeight := FCustomHeight;
+    D.FColumnCount  := FColumnCount;
+    D.FColumnGap    := FColumnGap;
   end
   else
     inherited;
