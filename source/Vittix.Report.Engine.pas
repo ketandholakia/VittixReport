@@ -2282,10 +2282,13 @@ begin
   if (ABand.StartNewPage or BandHasChildPageBreak(ABand, True)) and
      (FPlanner.CursorY > FReport.PageSettings.Margins.Top) and
      not FPrintingFooter and
-     // A group header was already given its new page when the group opened.
-     not ((ABand.BandType = btGroupHeader) and
-       (FPlanner.CursorY <= FNewPageBottom) and
-       (ABand.StartNewPage or not ABand.OverridePageSettings)) then
+     // No break on a page that is still new: it would leave a blank page. A
+     // group header was already given its new page when the group opened; a
+     // data band overriding page settings still needs a page to apply them.
+     not ((FPlanner.CursorY <= FNewPageBottom) and
+       (((ABand.BandType = btGroupHeader) and
+         (ABand.StartNewPage or not ABand.OverridePageSettings)) or
+        ((ABand.BandType = btMasterData) and not ABand.OverridePageSettings))) then
   begin
     if ABand.OverridePageSettings then
       ApplyPageSettings(ABand.PageSettings);
