@@ -179,7 +179,10 @@ type
     { Running totals. Appended. }
     fnRunningSum,
     fnRunningCount,
-    fnReportRunningSum
+    fnReportRunningSum,
+    { Page totals (page footers). Appended. }
+    fnPageSum,
+    fnPageCount
   );
 
   TExpressionFunctionArity = record

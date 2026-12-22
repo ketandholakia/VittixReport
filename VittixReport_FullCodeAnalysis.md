@@ -828,7 +828,8 @@ and must keep `.vrt` backward compatibility.
    2026-12-22, modern mode: MEDIAN, VARIANCE, STDDEV, VARIANCEP, STDDEVP,
    COUNTDISTINCT; conditional sums use AGG(IF(cond, x, NULL))),
    running totals (DONE 2026-12-22: RUNNINGSUM, RUNNINGCOUNT,
-   REPORTRUNNINGSUM on master data rows), page totals / carried forward, cross-dataset lookup, user-defined
+   REPORTRUNNINGSUM on master data rows), page totals / carried forward (DONE
+   2026-12-22: PAGESUM, PAGECOUNT, REPORTRUNNINGSUM in page bands), cross-dataset lookup, user-defined
    functions (UDS aggregates = BUG-005 above).
 8. **Conditional formatting.** DONE (colours): ordered `StyleRules` on text
    objects (condition + optional font/background/border colour, later rule wins,

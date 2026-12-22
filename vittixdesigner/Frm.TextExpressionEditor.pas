@@ -250,6 +250,8 @@ begin
   FFunctionList.Items.Add('RUNNINGSUM([FieldName])');
   FFunctionList.Items.Add('RUNNINGCOUNT([FieldName])');
   FFunctionList.Items.Add('REPORTRUNNINGSUM([FieldName])');
+  FFunctionList.Items.Add('PAGESUM([FieldName])');
+  FFunctionList.Items.Add('PAGECOUNT([FieldName])');
 end;
 
 procedure TfrmTextExpressionEditor.UpdateGuidance;

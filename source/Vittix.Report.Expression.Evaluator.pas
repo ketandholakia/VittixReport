@@ -182,7 +182,7 @@ class function TModernExpressionParser.IsAggregateFunc(const AFunc: TExpressionF
 begin
   Result := AFunc in [fnSum, fnCount, fnAvg, fnMin, fnMax,
     fnMedian, fnVariance, fnStdDev, fnVarianceP, fnStdDevP, fnCountDistinct,
-    fnRunningSum, fnRunningCount, fnReportRunningSum];
+    fnRunningSum, fnRunningCount, fnReportRunningSum, fnPageSum, fnPageCount];
 end;
 
 class function TModernExpressionParser.LookupFunction(const AName: string; out AFunc: TExpressionFunction): Boolean;
@@ -219,6 +219,8 @@ begin
   else if Upper = 'RUNNINGSUM' then AFunc := fnRunningSum
   else if Upper = 'RUNNINGCOUNT' then AFunc := fnRunningCount
   else if Upper = 'REPORTRUNNINGSUM' then AFunc := fnReportRunningSum
+  else if Upper = 'PAGESUM' then AFunc := fnPageSum
+  else if Upper = 'PAGECOUNT' then AFunc := fnPageCount
   else if Upper = 'YEAR' then AFunc := fnYear
   else if Upper = 'MONTH' then AFunc := fnMonth
   else if Upper = 'DAY' then AFunc := fnDay
@@ -1159,11 +1161,14 @@ end;
 
 { RUNNINGSUM / RUNNINGCOUNT / REPORTRUNNINGSUM: the data rows from the start
   row (the group's first row, or row 1) through FContext.RowNumber, stopping
-  at the group end (a group footer is evaluated on the next group's row). The
-  engine hook keeps where the walk stopped, so each new row is read once. }
+  at the group end (a group footer is evaluated on the next group's row). In
+  page bands REPORTRUNNINGSUM stops at the last row placed so far, and
+  PAGESUM / PAGECOUNT cover the rows placed on the page. The engine hook
+  keeps where the walk stopped, so each new row is read once. }
 function TModernExpressionEvaluator.EvalRunning(ANode: TExpressionNode): TExpressionValue;
 var
-  StartRow, Row, NonNull: Integer;
+  StartRow, LastRow, Row, NonNull: Integer;
+  IsCount: Boolean;
   Sum, N: Double;
   Key: string;
   StateCtx: TExpressionContext;
@@ -1174,13 +1179,35 @@ var
   DataSet: TDataSet;
 begin
   Result := TExpressionValue.MakeNull;
-  if (FContext.GroupStartRow < 0) or (FContext.RowNumber <= 0) then
-    Exit;
   DataSet := FContext.DataSet;
-
+  IsCount := ANode.Func in [fnRunningCount, fnPageCount];
   StartRow := 1;
-  if (ANode.Func <> fnReportRunningSum) and (FContext.GroupStartRow > 1) then
-    StartRow := FContext.GroupStartRow;
+
+  if ANode.Func in [fnPageSum, fnPageCount] then
+  begin
+    if FContext.PageFirstRow = 0 then
+      Exit; // not a page footer
+    if FContext.PageFirstRow < 0 then
+    begin
+      if IsCount then
+        Result := TExpressionValue.MakeNumber(0);
+      Exit;
+    end;
+    StartRow := FContext.PageFirstRow;
+    LastRow := FContext.PageLastRow;
+  end
+  else if (ANode.Func = fnReportRunningSum) and (FContext.PageLastRow <> 0) then
+    LastRow := FContext.PageLastRow
+  else
+  begin
+    if FContext.GroupStartRow < 0 then
+      Exit;
+    LastRow := FContext.RowNumber;
+    if (ANode.Func <> fnReportRunningSum) and (FContext.GroupStartRow > 1) then
+      StartRow := FContext.GroupStartRow;
+  end;
+  if LastRow <= 0 then
+    Exit;
 
   Key := CModernCacheKeyPrefix + 'RUN' + FExpressionText +
     '#' + IntToStr(Ord(ANode.Func)) +
@@ -1202,7 +1229,7 @@ begin
   begin
     // Resume from the last row read when it is not past the wanted row and
     // belongs to the same group, or to a group that ended before this one.
-    Resume := (Integer(State[1]) <= FContext.RowNumber) and
+    Resume := (Integer(State[1]) <= LastRow) and
       ((Integer(State[0]) = StartRow) or (StartRow > Integer(State[1])));
     if Resume then
     begin
@@ -1223,13 +1250,13 @@ begin
     if Resume then
     begin
       DataSet.GotoBookmark(LastBM);
-      if Row < FContext.RowNumber then
+      if Row < LastRow then
         DataSet.Next;
     end
     else
       DataSet.First;
 
-    while (Row < FContext.RowNumber) and not DataSet.Eof do
+    while (Row < LastRow) and not DataSet.Eof do
     begin
       if FContext.GroupEnd <> nil then
       begin
@@ -1252,7 +1279,7 @@ begin
         if not V.IsNull then
         begin
           Inc(NonNull);
-          if ANode.Func <> fnRunningCount then
+          if not IsCount then
           begin
             if not ToNumber(V, N) then
             begin
@@ -1280,7 +1307,7 @@ begin
       VarArrayOf([StartRow, Row, Sum, NonNull, BookmarkState]));
   end;
 
-  if ANode.Func = fnRunningCount then
+  if IsCount then
     Result := TExpressionValue.MakeNumber(NonNull)
   else if NonNull > 0 then
     Result := TExpressionValue.MakeNumber(Sum);
@@ -1344,7 +1371,8 @@ begin
 
   // Running totals depend on the row, not only on the group range, so they
   // keep their own resumable state instead of the value cache below.
-  if Func in [fnRunningSum, fnRunningCount, fnReportRunningSum] then
+  if Func in [fnRunningSum, fnRunningCount, fnReportRunningSum,
+     fnPageSum, fnPageCount] then
     Exit(EvalRunning(ANode));
 
   // Phase 3 execution-local aggregate cache, mode-isolated (OD-15/OD-16):
