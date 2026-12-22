@@ -22,7 +22,8 @@ type
     function StrokeYs(AStyle: TFontStyles; const AText: string;
       AWithRun: Boolean = False): TArray<Double>;
     function Html(AStyle: TFontStyles; AWithRun: Boolean): string;
-    function XlsxPart(AStyle: TFontStyles; const AName: string): string;
+    function XlsxPart(AStyle: TFontStyles; const AName: string;
+      ATwoCells: Boolean = False): string;
   public
     [Test] procedure Test_Saved_AndReadBack;
     [Test] procedure Test_Saved_NothingWhenOff;
@@ -34,6 +35,8 @@ type
     [Test] procedure Test_Xlsx_CellFont;
     [Test] procedure Test_Xlsx_RichRun_StrikeOut;
     [Test] procedure Test_Xlsx_NoDecoration_FontsUnchanged;
+    [Test] procedure Test_Xlsx_ItalicOnly_CellFont;
+    [Test] procedure Test_Xlsx_ItalicOnly_CellsShareOneFont;
   end;
 
 implementation
@@ -124,7 +127,7 @@ begin
 end;
 
 function TFontDecorationTests.XlsxPart(AStyle: TFontStyles;
-  const AName: string): string;
+  const AName: string; ATwoCells: Boolean): string;
 var
   Doc: TReportExportDocument;
   FileName: string;
@@ -134,6 +137,17 @@ begin
   FileName := TPath.Combine(TPath.GetTempPath,
     'vittix_deco_' + TGUID.NewGuid.ToString + '.xlsx');
   Doc := Document(AStyle, 'Total', AName = 'xl/worksheets/sheet1.xml');
+  if ATwoCells then
+  begin
+    var Second := TReportExportTextCommand.Create;
+    Second.Bounds := Rect(20, 200, 400, 300);
+    Second.Text := 'Again';
+    Second.FontName := 'Arial';
+    Second.FontSize := 12;
+    Second.FontColor := clBlack;
+    Second.FontStyle := AStyle;
+    Doc.Pages[0].Commands.Add(Second);
+  end;
   Zip := TZipFile.Create;
   try
     TReportXLSXExporter.ExportToFile(Doc.Pages, FileName);
@@ -250,6 +264,25 @@ end;
 procedure TFontDecorationTests.Test_Xlsx_NoDecoration_FontsUnchanged;
 begin
   Assert.IsTrue(XlsxPart([fsBold], 'xl/styles.xml').Contains('<fonts count="3">'));
+end;
+
+procedure TFontDecorationTests.Test_Xlsx_ItalicOnly_CellFont;
+var
+  Styles: string;
+begin
+  Styles := XlsxPart([fsItalic], 'xl/styles.xml');
+  Assert.IsTrue(Styles.Contains('<font><i/><sz'), Styles);
+  Assert.IsTrue(Styles.Contains('fontId="3"'), Styles);
+  Assert.IsTrue(XlsxPart([fsBold, fsItalic], 'xl/styles.xml')
+    .Contains('<fonts count="3">'), 'bold italic keeps the built-in font');
+end;
+
+procedure TFontDecorationTests.Test_Xlsx_ItalicOnly_CellsShareOneFont;
+var
+  Styles: string;
+begin
+  Styles := XlsxPart([fsItalic], 'xl/styles.xml', True);
+  Assert.IsTrue(Styles.Contains('<fonts count="4">'), Styles);
 end;
 
 initialization
