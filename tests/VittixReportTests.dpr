@@ -123,7 +123,8 @@ uses
   Test.Vittix.Designer.StyleCosmetics in 'Test.Vittix.Designer.StyleCosmetics.pas',
   Test.Vittix.Designer.StyleRename in 'Test.Vittix.Designer.StyleRename.pas',
   Test.Vittix.Expression.StatAggregates in 'Test.Vittix.Expression.StatAggregates.pas',
-  Test.Vittix.Expression.DistinctAggregates in 'Test.Vittix.Expression.DistinctAggregates.pas';
+  Test.Vittix.Expression.DistinctAggregates in 'Test.Vittix.Expression.DistinctAggregates.pas',
+  Test.Vittix.Report.BarcodeAddOns in 'Test.Vittix.Report.BarcodeAddOns.pas';
 
 var
   runner : ITestRunner;
