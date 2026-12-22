@@ -117,13 +117,10 @@ begin
 end;
 
 procedure TGroupPageBreakTests.Test_PageAndColumnHeader_NoBlankPages;
-var
-  Pages: string;
 begin
-  Pages := Run(False, True, True);
-  // Three pages, one group each; the column header order is left as it is.
-  Assert.AreEqual(3, Integer(Length(Pages.Split([']'], TStringSplitOptions.ExcludeEmpty))), Pages);
-  Assert.IsTrue(Pages.Contains('arr') and Pages.Contains('br') and Pages.Contains('cr'), Pages);
+  // Page 1 also has the column header above the group, as every grouped
+  // report's first page does; that ordering is not changed here.
+  Assert.AreEqual('[HCaCrr][HbCr][HcCr]', Run(False, True, True));
 end;
 
 procedure TGroupPageBreakTests.Test_NoHeaders_NoBlankFirstPage;

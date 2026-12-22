@@ -256,6 +256,9 @@ type
     FGroupStartBookmarks: TBookmarkDynArray;
     FGroupStartRows: TArray<Integer>; // first data row of each group level
     FPageFirstRow: Integer;  // first master row placed on the page, 0 = none
+    { Cursor position up to which the page counts as new: the top margin, or
+      below the page and column headers that opened it. }
+    FNewPageBottom: Integer;
     FLastPlacedRow: Integer; // last master row placed on any page, 0 = none
     FGroupEndBookmarks: TBookmarkDynArray;
     FHasGroupStartBookmarks: TBooleanDynArray;
@@ -983,6 +986,7 @@ begin
   // Phase A: the planner owns page numbering, export-page allocation and
   // the cursor reset.  Canvas/metafile creation below remains engine-owned.
   FPlanner.BeginPage(FReport.PageSettings.Margins.Top);
+  FNewPageBottom := FPlanner.CursorY;
 
   FCurrentPage := TMetafile.Create;
   try
@@ -2144,7 +2148,9 @@ begin
       Continue;
 
     GH := FGroupHeaders[I];
-    if GH.StartNewPage then
+    // No break on a page that is still new: it would leave a blank page.
+    if GH.StartNewPage and
+       ((FPlanner.CursorY > FNewPageBottom) or GH.OverridePageSettings) then
     begin
       if GH.OverridePageSettings then
         ApplyPageSettings(GH.PageSettings);
@@ -2275,13 +2281,19 @@ begin
 
   if (ABand.StartNewPage or BandHasChildPageBreak(ABand, True)) and
      (FPlanner.CursorY > FReport.PageSettings.Margins.Top) and
-     not FPrintingFooter then
+     not FPrintingFooter and
+     // A group header was already given its new page when the group opened.
+     not ((ABand.BandType = btGroupHeader) and
+       (FPlanner.CursorY <= FNewPageBottom) and
+       (ABand.StartNewPage or not ABand.OverridePageSettings)) then
   begin
     if ABand.OverridePageSettings then
       ApplyPageSettings(ABand.PageSettings);
     StartNewPage;
     PrintPageHeader(True);
   end;
+
+  var StartY := FPlanner.CursorY;
 
   // Page totals: a master row belongs to the page its band starts on. Noted
   // after any page break above and before PrintWhen, so hidden rows count.
@@ -2513,6 +2525,12 @@ begin
     if FStreamStack.Count > BaseCount then
       ReleaseStreamsAbove(BaseCount);
   end;
+
+  // The headers that open a page leave it still "new". A column header
+  // repeated further down does not.
+  if (ABand.BandType in [btPageHeader, btFirstPageHeader, btColumnHeader]) and
+     (StartY <= FNewPageBottom) then
+    FNewPageBottom := FPlanner.CursorY;
 
   if BandHasChildPageBreak(ABand, False) and not FPrintingFooter then
   begin
