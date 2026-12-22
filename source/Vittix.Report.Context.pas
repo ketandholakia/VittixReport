@@ -102,6 +102,12 @@ type
     // 0 = no group (count from the first row), -1 = not on the master data
     // rows (running totals are then null).
     GroupStartRow: Integer;
+    // Page totals. PageFirstRow: in a page footer, the first data row placed on
+    // the page, or -1 when it holds none; 0 elsewhere. PageLastRow: in a page
+    // header or footer, the last data row placed so far, or -1 when none yet;
+    // 0 elsewhere.
+    PageFirstRow: Integer;
+    PageLastRow: Integer;
     PageBottom:   Integer;   // printable page bottom in the current canvas coordinate space
 
     { Report metadata }

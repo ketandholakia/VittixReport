@@ -125,7 +125,8 @@ uses
   Test.Vittix.Expression.StatAggregates in 'Test.Vittix.Expression.StatAggregates.pas',
   Test.Vittix.Expression.DistinctAggregates in 'Test.Vittix.Expression.DistinctAggregates.pas',
   Test.Vittix.Report.BarcodeAddOns in 'Test.Vittix.Report.BarcodeAddOns.pas',
-  Test.Vittix.Expression.RunningTotals in 'Test.Vittix.Expression.RunningTotals.pas';
+  Test.Vittix.Expression.RunningTotals in 'Test.Vittix.Expression.RunningTotals.pas',
+  Test.Vittix.Expression.PageTotals in 'Test.Vittix.Expression.PageTotals.pas';
 
 var
   runner : ITestRunner;
