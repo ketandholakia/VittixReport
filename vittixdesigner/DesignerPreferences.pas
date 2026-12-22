@@ -12,7 +12,8 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.Graphics,
-  Vittix.Report.DesignerControl;
+  Vittix.Report.DesignerControl,
+  Frm.DataConnection.Helpers;
 
 type
   TDesignerPreferences = record
@@ -59,6 +60,10 @@ type
     procedure SaveThemeName(const AThemeName: string);
     procedure LoadWindowBounds(AForm: TForm);
     procedure SaveWindowBounds(AForm: TForm);
+
+    { The designer's database connection, never its password. }
+    procedure LoadDataConnection(var ASettings: TDesignerDbSettings);
+    procedure SaveDataConnection(const ASettings: TDesignerDbSettings);
 
     procedure LoadRecentFiles(ARecentFiles: TList<string>);
     procedure SaveRecentFiles(ARecentFiles: TList<string>);
@@ -325,6 +330,16 @@ begin
   finally
     ReleaseIni(Ini, OwnsIni, True);
   end;
+end;
+
+procedure TDesignerPreferencesService.LoadDataConnection(
+  var ASettings: TDesignerDbSettings);
+begin
+end;
+
+procedure TDesignerPreferencesService.SaveDataConnection(
+  const ASettings: TDesignerDbSettings);
+begin
 end;
 
 procedure TDesignerPreferencesService.LoadRecentFiles(ARecentFiles: TList<string>);
