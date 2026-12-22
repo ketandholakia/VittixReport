@@ -50,6 +50,7 @@ type
     X, Y: Integer;            // X = bounds left; Y = bounds top + page offset (row grouping key)
     Bounds: TRect;            // page-local command bounds (used by fill/border mapping)
     PageIndex: Integer;
+    Column, Section: Integer; // column layout; see CompareColumnPosition
     Row, Col: Integer;        // assigned grid position (1-based)
     FontStyle: TFontStyles;
     FontSize: Integer;
@@ -394,6 +395,7 @@ var
   I: Integer;
   PageIdx: Integer;
   LastY: Integer;
+  LastColumn: Integer;
   EscapedText: string;
   ColWidths: TDictionary<Integer, Integer>; // col index -> max text length
   ColIdxWidth: Integer;
@@ -450,7 +452,9 @@ begin
             Cell.Text := ClampCellText(TextCmd.Text);
             Cell.Runs := ClampRuns(TextCmd.Runs);
             Cell.HasRuns := Length(TextCmd.Runs) > 0;
-            Cell.X := TextCmd.Bounds.Left;
+            // A column's cells line up under the first column's.
+            Cell.X := TextCmd.Bounds.Left - TextCmd.ColumnOffset;
+            Cell.Column := TextCmd.ColumnIndex;
             Cell.Y := TextCmd.Bounds.Top + (PageIdx * 2000); // offset pages vertically
             Cell.Bounds := TextCmd.Bounds;
             Cell.PageIndex := PageIdx;
@@ -487,11 +491,34 @@ begin
       end;
     end;
 
-    // Sort by Y, then by X
+    // Where each page's columns start, to order what spans the page.
+    var Tops := TDictionary<Integer, Integer>.Create;
+    try
+      var Top: Integer;
+      for var Item in AllCells do
+        if (Item.Column > 0) and
+           (not Tops.TryGetValue(Item.PageIndex, Top) or (Item.Y < Top)) then
+          Tops.AddOrSetValue(Item.PageIndex, Item.Y);
+      for I := 0 to AllCells.Count - 1 do
+      begin
+        Cell := AllCells[I];
+        if not Tops.TryGetValue(Cell.PageIndex, Top) then
+          Top := MaxInt;
+        Cell.Section := ColumnSection(Cell.Column, Cell.Y, Top);
+        AllCells[I] := Cell;
+      end;
+    finally
+      Tops.Free;
+    end;
+
+    // Sort by page, then by Y and X, a column at a time
     AllCells.Sort(TComparer<TXLSXCell>.Construct(
       function(const Left, Right: TXLSXCell): Integer
       begin
-        Result := CompareGridPosition(Left.X, Left.Y, Right.X, Right.Y);
+        Result := Left.PageIndex - Right.PageIndex;
+        if Result = 0 then
+          Result := CompareColumnPosition(Left.Section, Left.Column, Left.X,
+            Left.Y, Right.Section, Right.Column, Right.X, Right.Y);
       end));
 
     // R-04: establish one geometry-derived column map for the whole
@@ -514,14 +541,16 @@ begin
     // The row grouping logic (roughly 5 pixels) must stay identical to the
     // row emission pass below.
     LastY := -9999;
+    LastColumn := 0;
     RowCounter := 0;
     for I := 0 to AllCells.Count - 1 do
     begin
       Cell := AllCells[I];
-      if not SameGridLine(Cell.Y, LastY) then
+      if not SameGridLine(Cell.Y, LastY) or (Cell.Column <> LastColumn) then
       begin
         Inc(RowCounter);
         LastY := Cell.Y;
+        LastColumn := Cell.Column;
       end;
       TReportXLSXExporter.ValidateGridLimits(RowCounter, ColumnPositions.Count);
       Cell.Row := RowCounter;

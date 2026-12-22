@@ -14,6 +14,9 @@ interface
 uses
   DUnitX.TestFramework,
   System.SysUtils,
+  System.Classes,
+  System.IOUtils,
+  System.Zip,
   System.Types,
   System.Generics.Collections,
   Data.DB,
@@ -25,7 +28,9 @@ uses
   Vittix.Report.PageSettings,
   Vittix.Report.Engine,
   Vittix.Report.Serializer,
-  Vittix.Report.Export.Commands;
+  Vittix.Report.Export.Commands,
+  Vittix.Report.Export.CSV,
+  Vittix.Report.Export.XLSX;
 
 type
   [TestFixture]
@@ -42,12 +47,17 @@ type
       const AText: string = ''): TReportBand;
     procedure Rows(ACount: Integer);
     procedure Run;
+    // The model's CSV (line ends shown as '|') or its XLSX worksheet XML.
+    function Exported(AXlsx: Boolean): string;
     procedure Check(const AText, APlace: string);
     procedure Diagnostic(Sender: TObject; const ADiagnostic: TReportDiagnostic);
   public
     [Setup] procedure Setup;
     [TearDown] procedure TearDown;
     [Test] procedure Test_RowsFlowDownThenAcross;
+    [Test] procedure Test_CSV_ReadsColumnByColumn;
+    [Test] procedure Test_CSV_Groups_ReadInOrder;
+    [Test] procedure Test_XLSX_ReadsColumnByColumn;
     [Test] procedure Test_OneColumn_IsUnchanged;
     [Test] procedure Test_ColumnHeader_RepeatsInEveryColumn;
     [Test] procedure Test_TitleSpansThePage_ColumnsStartBelow;
@@ -189,6 +199,97 @@ begin
   Check('11', '2:12,12');
   Check('23', '3:12,112');
   Assert.AreEqual(3, FPages);
+end;
+
+function TReportColumnTests.Exported(AXlsx: Boolean): string;
+var
+  Engine: TReportEngine;
+  Doc: TReportExportDocument;
+  Stream: TStringStream;
+  Zip: TZipFile;
+  FileName: string;
+  Bytes: TBytes;
+begin
+  Doc := TReportExportDocument.Create;
+  try
+    Engine := TReportEngine.Create(FModel, FData);
+    try
+      Engine.ExportDocument := Doc;
+      Engine.Prepare;
+    finally
+      Engine.Free;
+    end;
+
+    if not AXlsx then
+    begin
+      Stream := TStringStream.Create('', TEncoding.UTF8);
+      try
+        TReportCSVExporter.ExportToStream(Doc.Pages, Stream);
+        Exit(Stream.DataString.Replace(#13#10, '|'));
+      finally
+        Stream.Free;
+      end;
+    end;
+
+    FileName := TPath.Combine(TPath.GetTempPath,
+      'vx_columns_' + TGUID.NewGuid.ToString + '.xlsx');
+    Zip := TZipFile.Create;
+    try
+      TReportXLSXExporter.ExportToFile(Doc.Pages, FileName);
+      Zip.Open(FileName, zmRead);
+      Zip.Read('xl/worksheets/sheet1.xml', Bytes);
+      Zip.Close;
+      Result := TEncoding.UTF8.GetString(Bytes);
+    finally
+      Zip.Free;
+      if TFile.Exists(FileName) then
+        TFile.Delete(FileName);
+    end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TReportColumnTests.Test_CSV_ReadsColumnByColumn;
+var
+  Band: TReportBand;
+  Group: TReportTextObject;
+begin
+  AddBand(btReportTitle, 40, 'Title');
+  AddBand(btColumnHeader, 20, 'Head');
+  Band := AddBand(btMasterData, 50, '@Id');
+  Group := TReportTextObject.Create;
+  Group.Bounds := Rect(100, 0, 150, 15);
+  Group.DataField := 'Grp';
+  Band.Children.Add(Group);
+  AddBand(btReportSummary, 20, 'Total');
+  Rows(8);
+  Assert.AreEqual(
+    'Title,|Head,|1,A|2,A|3,A|4,A|5,B|6,B|7,B|8,B|Total,|', Exported(False));
+end;
+
+procedure TReportColumnTests.Test_CSV_Groups_ReadInOrder;
+var
+  Group: TReportBand;
+begin
+  Group := AddBand(btGroupHeader, 20, '@Grp');
+  Group.GroupField := 'Grp';
+  AddBand(btMasterData, 50, '@Id');
+  Rows(8);
+  Assert.AreEqual('A|1|2|3|4|B|5|6|7|8|', Exported(False));
+end;
+
+procedure TReportColumnTests.Test_XLSX_ReadsColumnByColumn;
+var
+  Sheet: string;
+begin
+  AddBand(btColumnHeader, 20, 'Head');
+  AddBand(btMasterData, 50, '@Id');
+  Rows(8);
+  Sheet := Exported(True);
+  // Head, 1..5, then the second column's Head, 6..8: all in column A.
+  Assert.IsFalse(Sheet.Contains('r="B'), 'a second column was used');
+  Assert.IsTrue(Sheet.Contains('r="A10"'), 'ten rows');
 end;
 
 procedure TReportColumnTests.Test_OneColumn_IsUnchanged;

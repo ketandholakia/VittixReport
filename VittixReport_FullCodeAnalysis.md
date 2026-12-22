@@ -825,7 +825,7 @@ and must keep `.vrt` backward compatibility.
    multi-column (`ColumnCount`) remains parked; it needs its own analysis.)*
    *(Multi-column engine support done 2026-12-22: `ColumnCount`/`ColumnGap`
    page settings, report `48_columns.vrt`. Designer fields and column guide
-   done 2026-12-22. Still open: sub-reports in columns; across-then-down order.)*
+   done 2026-12-22. CSV/XLSX read column by column (fixed 2026-12-23). Still open: sub-reports in columns; across-then-down order.)*
 7. **Expression functions.** *(Scalar string, number and date functions DONE
    2026-12-21: REPLACE, LEFT, RIGHT, PADLEFT, PADRIGHT, SPLITPART, FLOOR, CEIL,
    MOD, DATEADD, DATEDIFF, FORMATDATE, modern mode only.)* Still parked in the

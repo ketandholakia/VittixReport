@@ -34,6 +34,11 @@ type
     property Kind: TReportExportCommandKind read FKind;
   public
     BandRole: TReportExportBandRole;
+    { Column layout: the column the command was printed in, counted from 1,
+      and how far right of the first column that is. Both 0 for content that
+      spans the page, and in reports with one column. }
+    ColumnIndex: Integer;
+    ColumnOffset: Integer;
   end;
 
   TReportExportTextRun = record

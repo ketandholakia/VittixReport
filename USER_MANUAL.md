@@ -48,7 +48,7 @@ Report.Model.PageSettings.ColumnGap := 16;   // page units between columns
 - Across the page: report title, page header and footer, summary, overlay and the no-data band. The summary starts below the longest column.
 - Design column bands within the column width: (page width - side margins - gaps) / columns. Anything further right is clipped.
 - A sub-report in a column band makes the report print in one column (`OnDiagnostic` reports it).
-- CSV, Excel and text export rebuild rows from positions on the page, so records side by side share a row.
+- CSV and Excel export read each page a column at a time, so each record keeps its own row. Text export follows the report's bands and is not affected by columns.
 - An older VittixReport opens such a file and prints it in one column.
 
 ## Keyboard Shortcuts
