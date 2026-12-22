@@ -21,7 +21,15 @@ procedure BuildInsertMenu(
   AGetRegisteredReportObjects: TFunc<TArray<TReportObjectClass>>;
   ABandTypeName: TFunc<TReportBandType, string>);
 
+{ Fills APopup with the band items of the Insert menu: everything above
+  ASeparator, with the same captions and handlers. }
+procedure FillBandMenu(AInsertMenu, ASeparator: TMenuItem; APopup: TPopupMenu);
+
 implementation
+
+procedure FillBandMenu(AInsertMenu, ASeparator: TMenuItem; APopup: TPopupMenu);
+begin
+end;
 
 procedure BuildInsertMenu(
   AInsertMenu: TMenuItem;

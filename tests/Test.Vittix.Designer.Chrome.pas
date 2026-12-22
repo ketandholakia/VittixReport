@@ -69,6 +69,8 @@ type
     [Test] procedure Test_Options_UnitsAreNamedAndSized;
     [Test] procedure Test_Keyboard_CoarseStepFollowsTheGridUnit;
     [Test] procedure Test_DataConnection_WindowAndQueryBox;
+    [Test] procedure Test_Status_SelectedObjectIsNamedLikeTheTree;
+    [Test] procedure Test_BandMenu_MirrorsTheInsertMenu;
   end;
 
 implementation
@@ -479,6 +481,57 @@ begin
     Assert.AreEqual(SQL, Form.Settings.SQL);
   finally
     Form.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_Status_SelectedObjectIsNamedLikeTheTree;
+var
+  Obj: TReportTextObject;
+begin
+  Obj := TReportTextObject.Create;
+  try
+    Obj.Name := 'txtTitle';
+    Obj.Bounds := Rect(40, 5, 240, 25);
+    Assert.StartsWith('Selected: Text: txtTitle | X=40 Y=5 W=200 H=20',
+      SelectionStatusText(Obj));
+  finally
+    Obj.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_BandMenu_MirrorsTheInsertMenu;
+var
+  Owner: TComponent;
+  Insert, Sep: TMenuItem;
+  Popup: TPopupMenu;
+
+  function Add(const ACaption: string; ATag: Integer): TMenuItem;
+  begin
+    Result := TMenuItem.Create(Owner);
+    Result.Caption := ACaption;
+    Result.Tag := ATag;
+    Insert.Add(Result);
+  end;
+
+begin
+  Owner := TComponent.Create(nil);
+  try
+    Insert := TMenuItem.Create(Owner);
+    Add('Master Data Band', 2);
+    Add('Band: Overlay', 9);
+    Sep := Add('-', 0);
+    Add('Insert Text', 0);
+    Popup := TPopupMenu.Create(Owner);
+
+    FillBandMenu(Insert, Sep, Popup);
+    FillBandMenu(Insert, Sep, Popup);
+
+    Assert.AreEqual(2, Integer(Popup.Items.Count), 'bands only, not doubled');
+    Assert.AreEqual('Master Data Band', Popup.Items[0].Caption);
+    Assert.AreEqual('Band: Overlay', Popup.Items[1].Caption);
+    Assert.AreEqual(9, Integer(Popup.Items[1].Tag));
+  finally
+    Owner.Free;
   end;
 end;
 

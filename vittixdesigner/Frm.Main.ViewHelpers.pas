@@ -5,7 +5,8 @@ interface
 uses
   System.SysUtils,
   Vcl.ComCtrls,
-  Vittix.Report.DesignerControl;
+  Vittix.Report.DesignerControl,
+  Vittix.Report.Objects;
 
 procedure ConfigureViewToggleButtons(
   AGrid, ASnap, ARuler, AMargin: TToolButton);
@@ -28,10 +29,12 @@ function StatusFileText(const ACurrentFile: string;
 { "2 errors, 1 warning"; empty when there is neither. }
 function ProblemCountText(AErrors, AWarnings: Integer): string;
 
+{ The status bar's text for one selected object that is not a band. }
+function SelectionStatusText(AObj: TReportObject): string;
+
 implementation
 
 uses
-  Vittix.Report.Objects,
   Vittix.Report.Bands,
   Frm.Main.Helpers;
 
@@ -61,6 +64,16 @@ begin
     AMargin.Hint := 'Show or hide page margin guides';
     AMargin.ShowHint := True;
   end;
+end;
+
+function SelectionStatusText(AObj: TReportObject): string;
+begin
+  Result := 'Selected: ' + AObj.ClassName +
+    ' | X=' + IntToStr(AObj.Bounds.Left) +
+    ' Y=' + IntToStr(AObj.Bounds.Top) +
+    ' W=' + IntToStr(AObj.Bounds.Width) +
+    ' H=' + IntToStr(AObj.Bounds.Height) +
+    ' | Resize: drag handles (Shift = constrain)';
 end;
 
 function CommandLineCurrentFile(const AInput, AOutput: string;
@@ -134,13 +147,7 @@ begin
           ' | Height=' + IntToStr(TReportBand(Obj).Height) +
           ' | Resize: drag the band edge'
       else
-        AStatusBar.Panels[0].Text :=
-          'Selected: ' + Obj.ClassName +
-          ' | X=' + IntToStr(Obj.Bounds.Left) +
-          ' Y=' + IntToStr(Obj.Bounds.Top) +
-          ' W=' + IntToStr(Obj.Bounds.Width) +
-          ' H=' + IntToStr(Obj.Bounds.Height) +
-          ' | Resize: drag handles (Shift = constrain)';
+        AStatusBar.Panels[0].Text := SelectionStatusText(Obj);
     end
     else
       AStatusBar.Panels[0].Text := '1 object selected';
