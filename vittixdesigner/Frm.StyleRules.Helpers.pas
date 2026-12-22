@@ -32,6 +32,9 @@ type
     BorderColor: string;
     Bold: string;    // '' (unchanged), 'On' or 'Off'
     Italic: string;
+    FontSize: string; // '' (unchanged) or points
+    Underline: string;
+    StrikeOut: string;
   end;
 
   TRuleRows = TArray<TRuleRow>;

@@ -56,6 +56,9 @@ type
     BorderColor: TColor;
     Bold: TReportStyleFlag;
     Italic: TReportStyleFlag;
+    FontSize: Integer;   // points; 0 = unchanged
+    Underline: TReportStyleFlag;
+    StrikeOut: TReportStyleFlag;
   end;
 
   IReportRenderHooks = interface;

@@ -32,6 +32,9 @@ type
     BorderColor: string;
     Bold: string;    // '' (unchanged), 'On' or 'Off'
     Italic: string;
+    FontSize: string; // '' (unchanged) or points
+    Underline: string;
+    StrikeOut: string;
     { Name the style had when the dialog opened ('' for a new row). When it
       differs from Name the row was renamed. }
     OriginalName: string;

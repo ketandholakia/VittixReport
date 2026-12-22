@@ -86,6 +86,7 @@ uses
   Test.Vittix.Report.Export.CSV in 'Test.Vittix.Report.Export.CSV.pas',
   Test.Vittix.Designer.DataConnection in 'Test.Vittix.Designer.DataConnection.pas',
   Test.Vittix.Report.FontDecorations in 'Test.Vittix.Report.FontDecorations.pas',
+  Test.Vittix.Report.StyleFontOptions in 'Test.Vittix.Report.StyleFontOptions.pas',
   Test.Vittix.Report.DesignerLoad in 'Test.Vittix.Report.DesignerLoad.pas',
   Test.Vittix.Report.DesignerZoom in 'Test.Vittix.Report.DesignerZoom.pas',
   Test.Vittix.Report.Pagination.Planner in 'Test.Vittix.Report.Pagination.Planner.pas',
