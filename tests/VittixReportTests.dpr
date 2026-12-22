@@ -124,7 +124,8 @@ uses
   Test.Vittix.Designer.StyleRename in 'Test.Vittix.Designer.StyleRename.pas',
   Test.Vittix.Expression.StatAggregates in 'Test.Vittix.Expression.StatAggregates.pas',
   Test.Vittix.Expression.DistinctAggregates in 'Test.Vittix.Expression.DistinctAggregates.pas',
-  Test.Vittix.Report.BarcodeAddOns in 'Test.Vittix.Report.BarcodeAddOns.pas';
+  Test.Vittix.Report.BarcodeAddOns in 'Test.Vittix.Report.BarcodeAddOns.pas',
+  Test.Vittix.Expression.RunningTotals in 'Test.Vittix.Expression.RunningTotals.pas';
 
 var
   runner : ITestRunner;

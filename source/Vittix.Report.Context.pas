@@ -98,6 +98,10 @@ type
     PageNumber:  Integer;   // 1-based current page number
     TotalPages:  Integer;   // 0 until the engine finishes (two-pass becomes possible later)
     RowNumber:   Integer;   // 1-based master row number; 0 outside data rows
+    // Row number of the first row of the current group, for running totals:
+    // 0 = no group (count from the first row), -1 = not on the master data
+    // rows (running totals are then null).
+    GroupStartRow: Integer;
     PageBottom:   Integer;   // printable page bottom in the current canvas coordinate space
 
     { Report metadata }
