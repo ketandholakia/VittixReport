@@ -562,11 +562,11 @@ begin
 
     Designer.SelectObject(Band);
     UpdateStatusBar(Bar, Designer, False, '');
-    Assert.StartsWith('Selected band: Overlay | Y=', Bar.Panels[0].Text);
+    Assert.StartsWith('Selected band: Overlay | Height=40', Bar.Panels[0].Text);
 
     Band.Name := 'bndStamp';
     UpdateStatusBar(Bar, Designer, False, '');
-    Assert.StartsWith('Selected band: Overlay (bndStamp) | Y=', Bar.Panels[0].Text);
+    Assert.StartsWith('Selected band: Overlay (bndStamp) | Height=40', Bar.Panels[0].Text);
 
     Designer.SelectObject(nil);
     UpdateStatusBar(Bar, Designer, False, '');

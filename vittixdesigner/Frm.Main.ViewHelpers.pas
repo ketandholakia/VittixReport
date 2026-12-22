@@ -35,6 +35,7 @@ function SelectionStatusText(AObj: TReportObject): string;
 implementation
 
 uses
+  System.StrUtils,
   Vittix.Report.Bands,
   Frm.Main.Helpers,
   Frm.Main.Structure;
@@ -133,18 +134,19 @@ begin
 
   SelCount := ADesigner.SelectedCount;
 
-  if SelCount = 0 then
+  // A selected band is not counted in SelectedCount, only reported as the
+  // primary selection.
+  Obj := ADesigner.PrimarySelected;
+  if (SelCount = 0) and not Assigned(Obj) then
     AStatusBar.Panels[0].Text := 'No selection'
-  else if SelCount = 1 then
+  else if SelCount <= 1 then
   begin
-    Obj := ADesigner.PrimarySelected;
     if Assigned(Obj) then
     begin
       if Obj is TReportBand then
         AStatusBar.Panels[0].Text :=
           'Selected band: ' + BandTypeName(TReportBand(Obj).BandType) +
-          ' (' + TReportBand(Obj).Name + ')' +
-          ' | Y=' + IntToStr(TReportBand(Obj).Bounds.Top) +
+          IfThen(TReportBand(Obj).Name <> '', ' (' + TReportBand(Obj).Name + ')') +
           ' | Height=' + IntToStr(TReportBand(Obj).Height) +
           ' | Resize: drag the band edge'
       else

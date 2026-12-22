@@ -84,7 +84,8 @@ begin
 
   for BT := Low(TReportBandType) to High(TReportBandType) do
   begin
-    if BT in [btReportTitle, btPageHeader, btMasterData, btPageFooter, btReportSummary] then
+    if BT in [btReportTitle, btPageHeader, btMasterData, btDetail, btPageFooter,
+      btReportSummary] then
       Continue;
 
     Exists := False;
