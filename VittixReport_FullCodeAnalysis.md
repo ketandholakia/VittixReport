@@ -840,8 +840,9 @@ and must keep `.vrt` backward compatibility.
    for rules and styles DONE (Report > Styles..., and the Style Rules row in the
    property panel). Renaming a style in that dialog now also updates every
    object and rule that used it (DONE 2026-12-22). Bold / italic in named styles
-   and rules (on / off / unchanged) DONE 2026-12-22. Parked: font size,
-   underline and strikeout in rules, non-text objects, multi-object rule editing.
+   and rules (on / off / unchanged) DONE 2026-12-22. Font size, underline
+   and strikeout in named styles and rules DONE 2026-12-22. Parked: non-text
+   objects, multi-object rule editing.
 9. **Designer data access.** Designing against one read-only SQLite or Firebird
    query (Report > Data Connection...) DONE 2026-12-22. Parked: report-level
    sorting and filtering (file format change), more than one named query, a

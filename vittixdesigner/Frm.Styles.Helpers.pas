@@ -59,6 +59,13 @@ function TryStyleTextToFlag(const AText: string;
 { The next value of a Bold / Italic cell: '' -> 'On' -> 'Off' -> ''. }
 function NextStyleFlagText(const AText: string): string;
 
+{ 0 -> ''; otherwise the number. }
+function StyleSizeToText(ASize: Integer): string;
+
+{ '' -> 0 / True; a whole number from 1 to 400 -> it / True; anything else ->
+  False. }
+function TryStyleTextToSize(const AText: string; out ASize: Integer): Boolean;
+
 { Validates the rows as a whole; AMessage names the first problem (1-based row
   number included). Completely blank rows are not rows and must be dropped by
   the caller. }
@@ -153,9 +160,31 @@ begin
   Result := StyleFlagToText(F);
 end;
 
+function StyleSizeToText(ASize: Integer): string;
+begin
+  if ASize > 0 then
+    Result := IntToStr(ASize)
+  else
+    Result := '';
+end;
+
+function TryStyleTextToSize(const AText: string; out ASize: Integer): Boolean;
+var
+  T: string;
+begin
+  ASize := 0;
+  T := Trim(AText);
+  if T = '' then
+    Exit(True);
+  Result := TryStrToInt(T, ASize) and (ASize >= 1) and (ASize <= 400);
+  if not Result then
+    ASize := 0;
+end;
+
 function ValidateStyleRows(const ARows: TStyleRows;
   out AMessage: string): Boolean;
 var
+  Size: Integer;
   I, J: Integer;
   C: TColor;
   F: TReportStyleFlag;
@@ -205,6 +234,24 @@ begin
         [I + 1, ARows[I].Italic]);
       Exit(False);
     end;
+    if not TryStyleTextToFlag(ARows[I].Underline, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Underline value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Underline]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].StrikeOut, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Strikeout value (use On, Off or leave empty).',
+        [I + 1, ARows[I].StrikeOut]);
+      Exit(False);
+    end;
+    if not TryStyleTextToSize(ARows[I].FontSize, Size) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid font size (use 1 to 400 or leave empty).',
+        [I + 1, ARows[I].FontSize]);
+      Exit(False);
+    end;
   end;
   Result := True;
 end;
@@ -226,6 +273,9 @@ begin
     Result[I].BorderColor := ColorToStyleText(AModel.Styles[I].BorderColor);
     Result[I].Bold := StyleFlagToText(AModel.Styles[I].Bold);
     Result[I].Italic := StyleFlagToText(AModel.Styles[I].Italic);
+    Result[I].Underline := StyleFlagToText(AModel.Styles[I].Underline);
+    Result[I].StrikeOut := StyleFlagToText(AModel.Styles[I].StrikeOut);
+    Result[I].FontSize := StyleSizeToText(AModel.Styles[I].FontSize);
   end;
 end;
 
@@ -291,6 +341,9 @@ begin
     // Invalid text leaves the flag unchanged; validation refuses it first.
     TryStyleTextToFlag(ARows[I].Bold, S[I].Bold);
     TryStyleTextToFlag(ARows[I].Italic, S[I].Italic);
+    TryStyleTextToFlag(ARows[I].Underline, S[I].Underline);
+    TryStyleTextToFlag(ARows[I].StrikeOut, S[I].StrikeOut);
+    TryStyleTextToSize(ARows[I].FontSize, S[I].FontSize);
   end;
   AModel.Styles := S;
 end;

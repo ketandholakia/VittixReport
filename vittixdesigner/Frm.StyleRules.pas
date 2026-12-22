@@ -86,6 +86,9 @@ const
   COL_BORDER = 4;
   COL_BOLD = 5;
   COL_ITALIC = 6;
+  COL_UNDERLINE = 7;
+  COL_STRIKEOUT = 8;
+  COL_SIZE = 9;
 
 constructor TfrmStyleRules.Create(AOwner: TComponent);
 begin
@@ -93,26 +96,26 @@ begin
   Caption := 'Style Rules';
   BorderStyle := bsDialog;
   Position := poMainFormCenter;
-  ClientWidth := 744;
+  ClientWidth := 906;
   ClientHeight := 372;
   FMode := emLegacy;
 
   FHint := TLabel.Create(Self);
   FHint.Parent := Self;
-  FHint.SetBounds(16, 12, 712, 48);
+  FHint.SetBounds(16, 12, 874, 48);
   FHint.AutoSize := False;
   FHint.WordWrap := True;
   FHint.Caption :=
     'Rules apply top to bottom: every rule whose condition is true applies, ' +
     'and a later rule overrides an earlier one for anything both set. ' +
     'Double-click Condition to edit it, Style to pick a named style, a ' +
-    'colour cell to pick a colour, or Bold / Italic to switch it. An empty ' +
-    'cell is left unchanged.';
+    'colour cell to pick a colour, or Bold, Italic, Underline or Strikeout ' +
+    'to switch it; type the Size in points. An empty cell is left unchanged.';
 
   FGrid := TStringGrid.Create(Self);
   FGrid.Parent := Self;
-  FGrid.SetBounds(16, 68, 712, 224);
-  FGrid.ColCount := 7;
+  FGrid.SetBounds(16, 68, 874, 224);
+  FGrid.ColCount := 10;
   FGrid.RowCount := 2;
   FGrid.FixedRows := 1;
   FGrid.FixedCols := 0;
@@ -126,6 +129,9 @@ begin
   FGrid.ColWidths[COL_BORDER] := 96;
   FGrid.ColWidths[COL_BOLD] := 56;
   FGrid.ColWidths[COL_ITALIC] := 56;
+  FGrid.ColWidths[COL_UNDERLINE] := 62;
+  FGrid.ColWidths[COL_STRIKEOUT] := 62;
+  FGrid.ColWidths[COL_SIZE] := 40;
   FGrid.Cells[COL_COND, 0] := 'Condition';
   FGrid.Cells[COL_STYLE, 0] := 'Style';
   FGrid.Cells[COL_FONT, 0] := 'Font colour';
@@ -133,6 +139,9 @@ begin
   FGrid.Cells[COL_BORDER, 0] := 'Border colour';
   FGrid.Cells[COL_BOLD, 0] := 'Bold';
   FGrid.Cells[COL_ITALIC, 0] := 'Italic';
+  FGrid.Cells[COL_UNDERLINE, 0] := 'Underline';
+  FGrid.Cells[COL_STRIKEOUT, 0] := 'Strikeout';
+  FGrid.Cells[COL_SIZE, 0] := 'Size';
   FGrid.OnDblClick := GridDblClick;
   FGrid.OnDrawCell := GridDrawCell;
   FGrid.Row := 1;
@@ -170,14 +179,14 @@ begin
 
   FBtnOK := TButton.Create(Self);
   FBtnOK.Parent := Self;
-  FBtnOK.SetBounds(560, 332, 80, 28);
+  FBtnOK.SetBounds(722, 332, 80, 28);
   FBtnOK.Caption := 'OK';
   FBtnOK.Default := True;
   FBtnOK.ModalResult := mrOk;
 
   FBtnCancel := TButton.Create(Self);
   FBtnCancel.Parent := Self;
-  FBtnCancel.SetBounds(648, 332, 80, 28);
+  FBtnCancel.SetBounds(810, 332, 80, 28);
   FBtnCancel.Caption := 'Cancel';
   FBtnCancel.Cancel := True;
   FBtnCancel.ModalResult := mrCancel;
@@ -207,6 +216,9 @@ begin
     FGrid.Cells[COL_BORDER, I + 1] := ARows[I].BorderColor;
     FGrid.Cells[COL_BOLD, I + 1] := ARows[I].Bold;
     FGrid.Cells[COL_ITALIC, I + 1] := ARows[I].Italic;
+    FGrid.Cells[COL_UNDERLINE, I + 1] := ARows[I].Underline;
+    FGrid.Cells[COL_STRIKEOUT, I + 1] := ARows[I].StrikeOut;
+    FGrid.Cells[COL_SIZE, I + 1] := ARows[I].FontSize;
   end;
   if FGrid.RowCount < 2 then
     FGrid.RowCount := 2; // keep one blank editable row; blank rows are skipped
@@ -228,10 +240,14 @@ begin
     R.BorderColor := Trim(FGrid.Cells[COL_BORDER, I]);
     R.Bold := Trim(FGrid.Cells[COL_BOLD, I]);
     R.Italic := Trim(FGrid.Cells[COL_ITALIC, I]);
+    R.Underline := Trim(FGrid.Cells[COL_UNDERLINE, I]);
+    R.StrikeOut := Trim(FGrid.Cells[COL_STRIKEOUT, I]);
+    R.FontSize := Trim(FGrid.Cells[COL_SIZE, I]);
     // A completely blank row is just spare grid space, not a rule.
     if (R.Condition = '') and (R.StyleName = '') and (R.FontColor = '') and
        (R.Background = '') and (R.BorderColor = '') and (R.Bold = '') and
-       (R.Italic = '') then
+       (R.Italic = '') and (R.Underline = '') and (R.StrikeOut = '') and
+       (R.FontSize = '') then
       Continue;
     SetLength(Result, N + 1);
     Result[N] := R;
@@ -348,7 +364,8 @@ begin
           Menu.Free;
         end;
       end;
-    COL_BOLD, COL_ITALIC:
+    COL_SIZE: ; // typed, not picked
+    COL_BOLD, COL_ITALIC, COL_UNDERLINE, COL_STRIKEOUT:
       FGrid.Cells[FGrid.Col, FGrid.Row] :=
         NextStyleFlagText(FGrid.Cells[FGrid.Col, FGrid.Row]);
   else

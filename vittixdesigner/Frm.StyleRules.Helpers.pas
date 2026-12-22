@@ -79,6 +79,9 @@ begin
     Result[I].BorderColor := ColorToStyleText(ARules[I].BorderColor);
     Result[I].Bold := StyleFlagToText(ARules[I].Bold);
     Result[I].Italic := StyleFlagToText(ARules[I].Italic);
+    Result[I].Underline := StyleFlagToText(ARules[I].Underline);
+    Result[I].StrikeOut := StyleFlagToText(ARules[I].StrikeOut);
+    Result[I].FontSize := StyleSizeToText(ARules[I].FontSize);
   end;
 end;
 
@@ -106,6 +109,9 @@ begin
     Result[I].BorderColor := ColourOf(ARows[I].BorderColor);
     TryStyleTextToFlag(ARows[I].Bold, Result[I].Bold);
     TryStyleTextToFlag(ARows[I].Italic, Result[I].Italic);
+    TryStyleTextToFlag(ARows[I].Underline, Result[I].Underline);
+    TryStyleTextToFlag(ARows[I].StrikeOut, Result[I].StrikeOut);
+    TryStyleTextToSize(ARows[I].FontSize, Result[I].FontSize);
   end;
 end;
 
@@ -113,6 +119,7 @@ function ValidateRuleRows(const ARows: TRuleRows;
   const AStyles: TArray<TReportStyleDef>; out AMessage: string): Boolean;
 var
   I, J: Integer;
+  Size: Integer;
   C: TColor;
   F: TReportStyleFlag;
   Found: Boolean;
@@ -148,6 +155,24 @@ begin
     begin
       AMessage := Format('Row %d: "%s" is not a valid Italic value (use On, Off or leave empty).',
         [I + 1, ARows[I].Italic]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].Underline, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Underline value (use On, Off or leave empty).',
+        [I + 1, ARows[I].Underline]);
+      Exit(False);
+    end;
+    if not TryStyleTextToFlag(ARows[I].StrikeOut, F) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid Strikeout value (use On, Off or leave empty).',
+        [I + 1, ARows[I].StrikeOut]);
+      Exit(False);
+    end;
+    if not TryStyleTextToSize(ARows[I].FontSize, Size) then
+    begin
+      AMessage := Format('Row %d: "%s" is not a valid font size (use 1 to 400 or leave empty).',
+        [I + 1, ARows[I].FontSize]);
       Exit(False);
     end;
     if Trim(ARows[I].StyleName) <> '' then

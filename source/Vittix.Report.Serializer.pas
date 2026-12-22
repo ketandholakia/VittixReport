@@ -145,6 +145,7 @@ implementation
 
 uses
   System.NetEncoding,
+  System.Math,
   Vittix.Report.Context,
   Vcl.Graphics,
   Vcl.Controls,
@@ -480,6 +481,10 @@ begin
         RuleObj.AddPair('RuleBorderColor', TJSONNumber.Create(T.StyleRules[I].BorderColor));
       AddStyleFlag(RuleObj, 'RuleBold', T.StyleRules[I].Bold);
       AddStyleFlag(RuleObj, 'RuleItalic', T.StyleRules[I].Italic);
+      AddStyleFlag(RuleObj, 'RuleUnderline', T.StyleRules[I].Underline);
+      AddStyleFlag(RuleObj, 'RuleStrikeOut', T.StyleRules[I].StrikeOut);
+      if T.StyleRules[I].FontSize > 0 then
+        RuleObj.AddPair('RuleFontSize', TJSONNumber.Create(T.StyleRules[I].FontSize));
       RulesArr.AddElement(RuleObj);
     end;
     JSON.AddPair('StyleRules', RulesArr);
@@ -550,6 +555,9 @@ begin
         Rules[I].BorderColor := Trunc(RuleObj.GetValue<Double>('RuleBorderColor', Integer(clNone)));
         Rules[I].Bold := ReadStyleFlag(RuleObj, 'RuleBold');
         Rules[I].Italic := ReadStyleFlag(RuleObj, 'RuleItalic');
+        Rules[I].Underline := ReadStyleFlag(RuleObj, 'RuleUnderline');
+        Rules[I].StrikeOut := ReadStyleFlag(RuleObj, 'RuleStrikeOut');
+        Rules[I].FontSize := Max(0, Trunc(RuleObj.GetValue<Double>('RuleFontSize', 0)));
       end;
     end;
     T.StyleRules := Rules;
@@ -1353,6 +1361,10 @@ begin
       O.AddPair('BorderColor', TJSONNumber.Create(R.Styles[I].BorderColor));
     AddStyleFlag(O, 'Bold', R.Styles[I].Bold);
     AddStyleFlag(O, 'Italic', R.Styles[I].Italic);
+    AddStyleFlag(O, 'Underline', R.Styles[I].Underline);
+    AddStyleFlag(O, 'StrikeOut', R.Styles[I].StrikeOut);
+    if R.Styles[I].FontSize > 0 then
+      O.AddPair('FontSize', TJSONNumber.Create(R.Styles[I].FontSize));
     Result.AddElement(O);
   end;
 end;
@@ -1388,6 +1400,9 @@ begin
     S.BorderColor := Trunc(O.GetValue<Double>('BorderColor', Integer(clNone)));
     S.Bold := ReadStyleFlag(O, 'Bold');
     S.Italic := ReadStyleFlag(O, 'Italic');
+    S.Underline := ReadStyleFlag(O, 'Underline');
+    S.StrikeOut := ReadStyleFlag(O, 'StrikeOut');
+    S.FontSize := Max(0, Trunc(O.GetValue<Double>('FontSize', 0)));
     Styles := Styles + [S];
   end;
   AModel.Styles := Styles;
