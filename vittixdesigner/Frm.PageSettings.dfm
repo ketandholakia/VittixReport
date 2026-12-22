@@ -20,7 +20,7 @@ object frmPageSettings: TfrmPageSettings
     BevelOuter = bvNone  Color = $002C2C2C  Caption = ''
     object lblCaption: TLabel
       Left = 10  Top = 8
-      Caption = 'Page Setup — Configure paper, orientation and margins'
+      Caption = 'Page Setup '#8212' Configure paper, orientation and margins'
       Font.Color = clWhite  Font.Style = [fsBold]  ParentFont = False
     end
   end
@@ -147,7 +147,7 @@ object frmPageSettings: TfrmPageSettings
     end
     object lblDimensions: TLabel
       Left = 8  Top = 24
-      Caption = 'Page: 793 × 1122 px    Content: 713 × 1042 px    @96 DPI'
+      Caption = 'Page: 793 '#215' 1122 px    Content: 713 '#215' 1042 px    @96 DPI'
       Font.Color = clNavy
     end
   end

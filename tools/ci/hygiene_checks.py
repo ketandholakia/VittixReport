@@ -58,8 +58,6 @@ BOM_GRANDFATHERED = frozenset((
     "source/ThirdParty/QRCodeGenLib/src/Interfaces/QlpIQrCode.pas",
     "tools/runner/Vittix.Runner.Baseline.pas",
     "vittixdesigner/Frm.Main.UiStateHelpers.pas",
-    "vittixdesigner/Frm.Main.pas",
-    "vittixdesigner/Frm.PageSettings.pas",
 ))
 
 
@@ -113,6 +111,13 @@ def main():
                 and not data.startswith(b"\xef\xbb\xbf")):
             findings.append(
                 "non-ASCII Pascal source without UTF-8 BOM: %s" % path)
+
+        # A text form without a BOM is read in the Windows code page, so its
+        # non-ASCII characters show garbled; write them as #nnnn instead.
+        if (path.lower().endswith(".dfm")
+                and data.startswith((b"object", b"inherited", b"inline"))
+                and any(b >= 0x80 for b in data)):
+            findings.append("non-ASCII text form without UTF-8 BOM: %s" % path)
 
         # Secret regression scan.
         for pattern, excluded_prefixes in SECRET_PATTERNS:

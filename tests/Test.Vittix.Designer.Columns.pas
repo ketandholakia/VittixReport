@@ -36,6 +36,7 @@ type
     [Test] procedure Test_ColumnWidth;
     [Test] procedure Test_ColumnsAloneCountAsAChange;
     [Test] procedure Test_Dialog_ShowsAndSavesColumns;
+    [Test] procedure Test_Dialog_CharactersAreNotGarbled;
     [Test] procedure Test_Guide_InAColumnBandOnly;
   end;
 
@@ -105,6 +106,27 @@ begin
     Assert.AreEqual(20, Dest.ColumnGap);
   finally
     Dest.Free;
+    Source.Free;
+    Form.Free;
+  end;
+end;
+
+procedure TDesignerColumnTests.Test_Dialog_CharactersAreNotGarbled;
+var
+  Form: TfrmPageSettings;
+  Source: TReportPageSettings;
+begin
+  Form := TfrmPageSettings.Create(nil);
+  Source := TReportPageSettings.Create;
+  try
+    Form.LoadSettings(Source);
+    Assert.Contains((Form.FindComponent('lblCaption') as TLabel).Caption,
+      'Page Setup ' + #$2014 + ' ', 'title');
+    Assert.Contains((Form.FindComponent('cboPaper') as TComboBox).Items[0],
+      '210 ' + #$00D7 + ' 297', 'paper list');
+    Assert.Contains((Form.FindComponent('lblDimensions') as TLabel).Caption,
+      '793 ' + #$00D7 + ' 1122', 'page size');
+  finally
     Source.Free;
     Form.Free;
   end;
