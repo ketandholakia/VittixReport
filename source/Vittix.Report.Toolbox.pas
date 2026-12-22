@@ -52,8 +52,12 @@ procedure Register;
 implementation
 
 uses
+  Vittix.Report.Bands,
   Vittix.Report.Objects.Barcode,
-  Vittix.Report.Objects.Table;
+  Vittix.Report.Objects.Chart,
+  Vittix.Report.Objects.CrossTab,
+  Vittix.Report.Objects.Table,
+  Vittix.Report.Objects.Unknown;
 
 { ================= Constructor ================= }
 
@@ -141,6 +145,14 @@ begin
     Exit('table_object');
   if AClass.InheritsFrom(TReportTextObject) then
     Exit('text_object');
+  if AClass.InheritsFrom(TReportChartObject) then
+    Exit('analytics');
+  if AClass.InheritsFrom(TReportCrossTabObject) then
+    Exit('table_chart');
+  if AClass.InheritsFrom(TReportUnknownObject) then
+    Exit('help');
+  if AClass.InheritsFrom(TReportBand) then
+    Exit('table_rows');
 
   Result := 'description';
 end;

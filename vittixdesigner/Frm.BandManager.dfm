@@ -32,6 +32,7 @@ object frmBandManager: TfrmBandManager
     Align = alTop
     BevelOuter = bvNone
     Color = 2894892
+    ParentBackground = False
     TabOrder = 0
     object lblTitle: TLabel
       Left = 10
