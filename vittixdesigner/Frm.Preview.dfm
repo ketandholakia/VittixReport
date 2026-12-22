@@ -379,10 +379,23 @@ object frmPreview: TfrmPreview
       Spacing = 4
       OnClick = btnSavePDFClick
     end
+    object btnEmail: TSpeedButton
+      Left = 1060
+      Top = 5
+      Width = 60
+      Height = 54
+      Hint = 'Email the report as a PDF'
+      Caption = 'Email...'
+      Flat = True
+      Layout = blGlyphTop
+      Margin = 2
+      Spacing = 4
+      OnClick = btnEmailClick
+    end
     object lblGrpActions: TLabel
       Left = 932
       Top = 61
-      Width = 124
+      Width = 188
       Height = 12
       AutoSize = False
       Caption = 'Actions'

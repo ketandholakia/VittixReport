@@ -52,7 +52,7 @@ uses
 type
   { Page-navigation glyphs drawn at runtime, because the shared designer icon
     set has no first/prev/next/last page artwork. }
-  TVittixPreviewNavGlyph = (ngFirst, ngPrev, ngNext, ngLast, ngGoTo);
+  TVittixPreviewNavGlyph = (ngFirst, ngPrev, ngNext, ngLast, ngGoTo, ngMail);
 
   TfrmPreview = class(TForm)
     pnlHeader      : TPanel;
@@ -85,6 +85,7 @@ type
     pnlPrintBtn    : TPanel;
     btnPrint       : TSpeedButton;
     btnSavePDF     : TSpeedButton;
+    btnEmail       : TSpeedButton;
     lblGrpActions  : TLabel;
     pnlStatus      : TPanel;
     pnlStatusLine  : TPanel;
@@ -118,6 +119,7 @@ type
     procedure trkZoomChange(Sender: TObject);
     procedure btnPrintClick(Sender: TObject);
     procedure btnSavePDFClick(Sender: TObject);
+    procedure btnEmailClick(Sender: TObject);
     procedure btnClosePreviewClick(Sender: TObject);
     procedure PreviewPageChanged(Sender: TObject);
     procedure PreviewZoomChanged(Sender: TObject);
@@ -207,7 +209,8 @@ uses
   Winapi.Windows,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.PrintMapping,
-  Frm.Preview.ExportHelpers;
+  Frm.Preview.ExportHelpers,
+  Frm.Preview.Email;
 
 
 type
@@ -421,6 +424,11 @@ begin
         C.LineTo(19, 13);
         C.Polyline([Point(15, 9), Point(19, 13), Point(15, 17)]);
       end;
+    ngMail:
+      begin
+        C.Rectangle(3, 5, 22, 19);
+        C.Polyline([Point(4, 6), Point(12, 13), Point(20, 6)]);
+      end;
     end;
 
     InkR  := GetRValue(GLYPH_INK);
@@ -499,7 +507,8 @@ begin
 
   // Point the toolbar buttons at the lists built below.
   for Btn in [btnFirst, btnPrev, btnNext, btnLast, btnGoToPage,
-              btnZoomIn, btnZoomOut, btnFitWidth, btnFitPage, btnSavePDF] do
+              btnZoomIn, btnZoomOut, btnFitWidth, btnFitPage, btnSavePDF,
+              btnEmail] do
     Btn.Images := ilIcons;
   btnPrint.Images := ilIconsLight;
 
@@ -528,6 +537,8 @@ begin
   btnFitPage.ImageIndex := Idx;
   Idx := AddIcon(ilIcons, 'picture_as_pdf');
   btnSavePDF.ImageIndex := Idx;
+  Idx := AddNavGlyph(ngMail);
+  btnEmail.ImageIndex := Idx;
   // Re-keyed white so the glyph reads on the accented green button.
   Bmp := LoadIconBitmap('print');
   if Bmp <> nil then
@@ -1010,17 +1021,39 @@ begin
   end;
 end;
 
-function SafePdfBaseName(const AText: string): string;
+procedure TfrmPreview.btnEmailClick(Sender: TObject);
 var
-  C: Char;
+  FileName: string;
 begin
-  Result := '';
-  for C in Trim(AText) do
-    if CharInSet(C, ['A'..'Z', 'a'..'z', '0'..'9', ' ', '-', '_']) then
-      Result := Result + C;
-  Result := Trim(Result);
-  if Result = '' then
-    Result := 'Report';
+  if not Assigned(FExportDocument) or (FExportDocument.Pages.Count = 0) then
+  begin
+    SetStatusText('Nothing to email.');
+    Exit;
+  end;
+
+  Screen.Cursor := crHourGlass;
+  try
+    try
+      case EmailPreviewDocument(FExportDocument, FReportTitle, PreviewMailFolder,
+        function(const AFileName, ASubject: string): TPreviewMailResult
+        begin
+          Screen.Cursor := crDefault;
+          Result := SendByMapi(Handle, AFileName, ASubject);
+        end, FileName) of
+        pmrHandedOver: SetStatusText('Passed to your mail program.');
+        pmrCancelled:  SetStatusText('Email cancelled.');
+      else
+        MessageDlg('No mail program took the message.' + sLineBreak +
+          'The PDF is here, so you can attach it yourself:' + sLineBreak +
+          FileName, mtInformation, [mbOK], 0);
+      end;
+    except
+      on E: Exception do
+        MessageDlg('Email error: ' + E.Message, mtError, [mbOK], 0);
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
 end;
 
 procedure TfrmPreview.btnSavePDFClick(Sender: TObject);
@@ -1180,6 +1213,7 @@ begin
   FPreviewMenu := TPopupMenu.Create(Self);
   AddItem('Copy page text', ShortCut(Ord('C'), [ssCtrl]), CopyPageTextClick);
   AddItem('Copy all text', ShortCut(Ord('C'), [ssCtrl, ssShift]), CopyAllTextClick);
+  AddItem('Email as PDF...', 0, btnEmailClick);
   // PopupMenu is protected on the runtime control; a cracker keeps this
   // slice designer-only (no public API change on TVittixReportPreview).
   TControlCracker(Preview).PopupMenu := FPreviewMenu;

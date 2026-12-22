@@ -42,23 +42,136 @@ function SendByMapi(AOwner: HWND; const AFileName,
 
 implementation
 
+uses
+  System.IOUtils,
+  Winapi.Mapi,
+  Frm.Preview.ExportHelpers;
+
+type
+  // Winapi.Mapi only declares the ANSI forms, which would mangle a temporary
+  // path holding characters outside the system code page.
+  TMapiFileDescW = record
+    ulReserved: ULONG;
+    flFlags: ULONG;
+    nPosition: ULONG;
+    lpszPathName: PWideChar;
+    lpszFileName: PWideChar;
+    lpFileType: Pointer;
+  end;
+
+  TMapiMessageW = record
+    ulReserved: ULONG;
+    lpszSubject: PWideChar;
+    lpszNoteText: PWideChar;
+    lpszMessageType: PWideChar;
+    lpszDateReceived: PWideChar;
+    lpszConversationID: PWideChar;
+    flFlags: ULONG;
+    lpOriginator: Pointer;
+    nRecipCount: ULONG;
+    lpRecips: Pointer;
+    nFileCount: ULONG;
+    lpFiles: ^TMapiFileDescW;
+  end;
+
+  TMapiSendMailW = function(lhSession: LHANDLE; ulUIParam: ULONG_PTR;
+    var lpMessage: TMapiMessageW; flFlags: ULONG;
+    ulReserved: ULONG): ULONG; stdcall;
+
+var
+  // Stays loaded: mail programs do not expect to be unloaded again.
+  MapiLibrary: HMODULE;
+
 function PreviewMailFolder: string;
 begin
-  Result := '';
+  Result := TPath.Combine(TPath.GetTempPath, 'VittixReportMail');
+end;
+
+procedure RemoveCopy(const AFolder: string);
+begin
+  // A mail program may still hold the file; the next call tries again.
+  try
+    TDirectory.Delete(AFolder, True);
+  except
+    on EInOutError do ;
+  end;
+end;
+
+procedure RemoveOldCopies(const ARootFolder: string);
+var
+  Folder: string;
+begin
+  if not TDirectory.Exists(ARootFolder) then
+    Exit;
+  for Folder in TDirectory.GetDirectories(ARootFolder) do
+    if TDirectory.GetLastWriteTime(Folder) < Now - 1 then
+      RemoveCopy(Folder);
 end;
 
 function EmailPreviewDocument(ADocument: TReportExportDocument;
   const ATitle, ARootFolder: string; const ASender: TPreviewMailSender;
   out AFileName: string): TPreviewMailResult;
+var
+  Folder, Subject: string;
 begin
-  AFileName := '';
-  Result := pmrUnavailable;
+  RemoveOldCopies(ARootFolder);
+  Folder := TPath.Combine(ARootFolder, TGUID.NewGuid.ToString);
+  ForceDirectories(Folder);
+  AFileName := TPath.Combine(Folder,
+    Copy(SafePdfBaseName(ATitle), 1, 80) + '.pdf');
+  try
+    ExportPreviewDocument(ADocument, AFileName, pefPdf);
+  except
+    RemoveCopy(Folder);
+    raise;
+  end;
+  Subject := Trim(ATitle);
+  if Subject = '' then
+    Subject := 'Report';
+  Result := ASender(AFileName, Subject);
+  if Result = pmrCancelled then
+    RemoveCopy(Folder);
 end;
 
 function SendByMapi(AOwner: HWND; const AFileName,
   ASubject: string): TPreviewMailResult;
+const
+  NoPosition = $FFFFFFFF; // the attachment has no place in the note text
+var
+  Send: TMapiSendMailW;
+  Attachment: TMapiFileDescW;
+  Msg: TMapiMessageW;
+  CurrentDir: string;
 begin
-  Result := pmrUnavailable;
+  if MapiLibrary = 0 then
+    MapiLibrary := LoadLibrary('mapi32.dll');
+  if MapiLibrary = 0 then
+    Exit(pmrUnavailable);
+  @Send := GetProcAddress(MapiLibrary, 'MAPISendMailW');
+  if not Assigned(Send) then
+    Exit(pmrUnavailable);
+
+  Attachment := Default(TMapiFileDescW);
+  Attachment.nPosition := NoPosition;
+  Attachment.lpszPathName := PWideChar(AFileName);
+  Msg := Default(TMapiMessageW);
+  Msg.lpszSubject := PWideChar(ASubject);
+  Msg.lpszNoteText := '';
+  Msg.nFileCount := 1;
+  Msg.lpFiles := @Attachment;
+
+  // Some mail programs change the current directory.
+  CurrentDir := GetCurrentDir;
+  try
+    case Send(0, ULONG_PTR(AOwner), Msg, MAPI_DIALOG or MAPI_LOGON_UI, 0) of
+      SUCCESS_SUCCESS: Result := pmrHandedOver;
+      MAPI_USER_ABORT: Result := pmrCancelled;
+    else
+      Result := pmrUnavailable;
+    end;
+  finally
+    SetCurrentDir(CurrentDir);
+  end;
 end;
 
 end.
