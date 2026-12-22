@@ -1301,6 +1301,66 @@ end;
 
 { ================= Shared element drawing ================= }
 
+{ EAN-2 / EAN-5 add-on: guard 01011 (its leading space is part of the gap),
+  digits from the L/G sets separated by 01. In this unit EAN13GCode holds the
+  L (odd parity) patterns and EAN13LCode the G (even parity) ones. }
+function AddOnElements(const AAddOn: string): string;
+const
+  CEan5Parity: array[0..9] of string = ('GGLLL', 'GLGLL', 'GLLGL', 'GLLLG',
+    'LGGLL', 'LLGGL', 'LLLGG', 'LGLGL', 'LGLLG', 'LLGLG');
+  CEan2Parity: array[0..3] of string = ('LL', 'LG', 'GL', 'GG');
+var
+  I, Sum: Integer;
+  Parity, Bits: string;
+begin
+  Result := '';
+  if (Length(AAddOn) <> 2) and (Length(AAddOn) <> 5) then
+    Exit;
+  for I := 1 to Length(AAddOn) do
+    if not CharInSet(AAddOn[I], ['0'..'9']) then
+      Exit;
+
+  if Length(AAddOn) = 2 then
+    Parity := CEan2Parity[StrToInt(AAddOn) mod 4]
+  else
+  begin
+    Sum := 0;
+    for I := 1 to 5 do
+      if Odd(I) then
+        Inc(Sum, 3 * (Ord(AAddOn[I]) - 48))
+      else
+        Inc(Sum, 9 * (Ord(AAddOn[I]) - 48));
+    Parity := CEan5Parity[Sum mod 10];
+  end;
+
+  Bits := '1011';
+  for I := 1 to Length(AAddOn) do
+  begin
+    if I > 1 then
+      Bits := Bits + '01';
+    if Parity[I] = 'L' then
+      Bits := Bits + EAN13GCode(Ord(AAddOn[I]) - 48)
+    else
+      Bits := Bits + EAN13LCode(Ord(AAddOn[I]) - 48);
+  end;
+  Result := BitsToElementPattern(Bits);
+end;
+
+{ Splits 'main+addon' for the symbologies that may carry an add-on. }
+function SplitAddOn(ASymbology: TReportBarcodeSymbology; const AValue: string;
+  out AMain, AAddOn: string): Boolean;
+var
+  P: Integer;
+begin
+  P := Pos('+', AValue);
+  Result := (P > 0) and (ASymbology in [bsEAN13, bsUPCA, bsUPCE]);
+  if Result then
+  begin
+    AMain := Copy(AValue, 1, P - 1);
+    AAddOn := Copy(AValue, P + 1, MaxInt);
+  end;
+end;
+
 function BarcodeElementTotalUnits(const AElements: string): Integer;
 var
   I: Integer;
@@ -1315,7 +1375,18 @@ function EncodeBarcodeElements(ASymbology: TReportBarcodeSymbology;
 var
   SymbolValues: TArray<Byte>;
   I: Integer;
+  Main, AddOn, AddOnPattern: string;
 begin
+  if SplitAddOn(ASymbology, AValue, Main, AddOn) then
+  begin
+    Result := EncodeBarcodeElements(ASymbology, Main);
+    AddOnPattern := AddOnElements(AddOn);
+    if (Result = '') or (AddOnPattern = '') then
+      Exit('');
+    // Nine light modules between the symbols (GS1 allows 7..12, UPC needs 9).
+    Exit(Result + '9' + AddOnPattern);
+  end;
+
   case ASymbology of
     bsCode128:
       begin
@@ -1375,14 +1446,43 @@ begin
   end;
 end;
 
-procedure DrawBarcodeElements(C: TCanvas; const AElements: string;
-  const R: TRect; BarTop, BarBottom, DrawW: Integer);
+{ The usual printed look of an add-on: its bars start one text row lower with
+  its digits above them, and the main digits stay under the main symbol. False
+  (nothing changed) without an add-on, without text, or on a low object. Used
+  by the canvas and the export drawer so both lay it out the same way. }
+function ApplyAddOnLayout(ASymbology: TReportBarcodeSymbology;
+  const AValue: string; AShowText: Boolean; BarTop, BarBottom: Integer;
+  var ARects: TArray<TRect>; out AMainText, AAddOnText: string;
+  out AMainRight: Integer; out AAddOnTextRect: TRect): Boolean;
+const
+  CAddOnTextHeight = 12;
 var
-  Rects: TArray<TRect>;
+  I, MainBars: Integer;
+begin
+  Result := False;
+  AMainRight := 0;
+  AAddOnTextRect := TRect.Empty;
+  if not (AShowText and (BarBottom - BarTop > 2 * CAddOnTextHeight) and
+          SplitAddOn(ASymbology, AValue, AMainText, AAddOnText)) then
+    Exit;
+  // Every symbol starts and ends with a bar.
+  MainBars := (Length(EncodeBarcodeElements(ASymbology, AMainText)) + 1) div 2;
+  if (MainBars < 1) or (Length(ARects) <= MainBars) then
+    Exit;
+
+  for I := MainBars to High(ARects) do
+    ARects[I].Top := BarTop + CAddOnTextHeight;
+  AMainRight := ARects[MainBars - 1].Right;
+  AAddOnTextRect := Rect(ARects[MainBars].Left, BarTop,
+    ARects[High(ARects)].Right, BarTop + CAddOnTextHeight);
+  Result := True;
+end;
+
+procedure DrawBarRects(C: TCanvas; const Rects: TArray<TRect>);
+var
   I: Integer;
 begin
   C.Brush.Color := C.Pen.Color;
-  Rects := LayoutElementBarRects(AElements, R, BarTop, BarBottom, DrawW);
   for I := 0 to High(Rects) do
     C.FillRect(Rects[I]);
 end;
@@ -1424,7 +1524,14 @@ var
   BarTop, BarBottom, DrawW: Integer;
   Frame: TArray<TRect>;
   FrameI: Integer;
+  Rects: TArray<TRect>;
+  HasAddOn: Boolean;
+  MainText, AddOnText, Caption: string;
+  MainRight: Integer;
+  AddOnRect: TRect;
 begin
+  HasAddOn := False;
+  MainRight := 0;
   if not ShouldPrintBarcodeObject(Self, Context) then
     Exit;
 
@@ -1489,8 +1596,13 @@ begin
     bsCode39:
       DrawCode39Barcode(C, S, R, BarTop, BarBottom, DrawW);
     bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full:
-      DrawBarcodeElements(C, EncodeBarcodeElements(FSymbology, S),
-        R, BarTop, BarBottom, DrawW);
+      begin
+        Rects := LayoutElementBarRects(EncodeBarcodeElements(FSymbology, S),
+          R, BarTop, BarBottom, DrawW);
+        HasAddOn := ApplyAddOnLayout(FSymbology, S, FShowText, BarTop, BarBottom,
+          Rects, MainText, AddOnText, MainRight, AddOnRect);
+        DrawBarRects(C, Rects);
+      end;
     bsQR:
       DrawQRMatrix(C, EncodeQRMatrix(S, FErrorCorrection),
         R, BarTop, BarBottom, DrawW);
@@ -1510,8 +1622,16 @@ begin
     C.Font.Style := [];
     C.Font.Color := clBlack;
     TextRect := Rect(R.Left + 2, R.Bottom - 14, R.Right - 2, R.Bottom - 2);
+    Caption := S;
+    if HasAddOn then
+    begin
+      TextRect.Right := MainRight;
+      Caption := MainText;
+      C.TextRect(AddOnRect,
+        AddOnText, [tfSingleLine, tfCenter, tfVerticalCenter]);
+    end;
     C.TextRect(TextRect,
-      S, [tfSingleLine, tfCenter, tfVerticalCenter, tfEndEllipsis]);
+      Caption, [tfSingleLine, tfCenter, tfVerticalCenter, tfEndEllipsis]);
   end;
 end;
 
@@ -1529,7 +1649,13 @@ var
   FillCmd: TReportExportFillRectangleCommand;
   RectCmd: TReportExportRectangleCommand;
   TextCmd: TReportExportTextCommand;
+  HasAddOn: Boolean;
+  MainText, AddOnText: string;
+  MainRight: Integer;
+  AddOnRect: TRect;
 begin
+  HasAddOn := False;
+  MainRight := 0;
   if not Assigned(ASink) then
     Exit;
 
@@ -1589,8 +1715,12 @@ begin
     bsCode39:
       Rects := LayoutCode39BarRects(S, R, BarTop, BarBottom, DrawW);
     bsCode128, bsEAN13, bsEAN8, bsUPCA, bsITF14, bsUPCE, bsCode93, bsCode93Full:
-      Rects := LayoutElementBarRects(EncodeBarcodeElements(FSymbology, S),
-        R, BarTop, BarBottom, DrawW);
+      begin
+        Rects := LayoutElementBarRects(EncodeBarcodeElements(FSymbology, S),
+          R, BarTop, BarBottom, DrawW);
+        HasAddOn := ApplyAddOnLayout(FSymbology, S, FShowText, BarTop, BarBottom,
+          Rects, MainText, AddOnText, MainRight, AddOnRect);
+      end;
     bsQR:
       Rects := QRMatrixToRects(EncodeQRMatrix(S, FErrorCorrection),
         R, BarTop, BarBottom, DrawW);
@@ -1628,7 +1758,26 @@ begin
     TextCmd.FontColor := clBlack;
     TextCmd.HAlign := taCenter;
     TextCmd.WordWrap := False;
+    if HasAddOn then
+    begin
+      TextCmd.Bounds := Rect(R.Left + 2, R.Bottom - 14, MainRight, R.Bottom - 2);
+      TextCmd.Text := MainText;
+    end;
     ASink.AddCommand(TextCmd);
+
+    if HasAddOn then
+    begin
+      TextCmd := TReportExportTextCommand.Create;
+      TextCmd.Bounds := AddOnRect;
+      TextCmd.Text := AddOnText;
+      TextCmd.FontName := 'Arial';
+      TextCmd.FontSize := 8;
+      TextCmd.FontStyle := [];
+      TextCmd.FontColor := clBlack;
+      TextCmd.HAlign := taCenter;
+      TextCmd.WordWrap := False;
+      ASink.AddCommand(TextCmd);
+    end;
   end;
 end;
 

@@ -856,8 +856,9 @@ and must keep `.vrt` backward compatibility.
     Code 93 supports the 43 standard characters; Full ASCII DONE
     2026-12-22 as its own `Symbology` value (plain Code 93 still upcases). Slice 2 also fixed the EAN-13
     even-parity code for digit 2.)* ITF-14 bearer bars DONE 2026-12-22 (`BearerBar`
-    property, default off, key written only when on). Still parked: PDF417,
-    DataMatrix, Aztec, GS1, EAN/UPC add-ons, EAN-style text placement.
+    property, default off, key written only when on). EAN/UPC add-ons DONE
+    2026-12-22 (`value+12` / `value+12345`; no new property). Still parked:
+    PDF417, DataMatrix, Aztec, GS1, EAN-style text placement.
     (EAN-8 etc. are linear; the engine unit is `Objects.Barcode.pas`.)
 16. **Text:** rich-text editor, rotation/vertical text (today: HTML subset via
     `AllowHTML` in `MemoExport.pas`).

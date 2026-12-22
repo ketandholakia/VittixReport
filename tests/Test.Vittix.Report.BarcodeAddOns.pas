@@ -10,11 +10,13 @@ interface
 
 uses
   DUnitX.TestFramework,
+  Winapi.Windows,
   System.SysUtils,
   System.Types,
   System.Classes,
   System.Generics.Collections,
   Vcl.Graphics,
+  Vittix.Report.Context,
   Data.DB,
   Datasnap.DBClient,
   Vittix.Report.Model,
@@ -44,6 +46,7 @@ type
     [Test] procedure Test_Export_ShowText_AddOnBarsAreShorterWithDigitsAbove;
     [Test] procedure Test_Export_NoText_AllBarsFullHeight;
     [Test] procedure Test_Export_LowObject_KeepsFullHeightAndOneText;
+    [Test] procedure Test_Draw_ShowText_SameLayoutAsExport;
   end;
 
 implementation
@@ -302,6 +305,91 @@ begin
     Texts.Free;
     TextRects.Free;
     Bars.Free;
+  end;
+end;
+
+// The on-screen drawer is separate code, so check its pixels too.
+procedure TBarcodeAddOnTests.Test_Draw_ShowText_SameLayoutAsExport;
+var
+  Bmp: TBitmap;
+  Obj: TReportBarcodeObject;
+  X, Y, LastDark, MainRight, AddLeft, AddRight, BestGap: Integer;
+  TextLo, TextHi, DigitPixels, SolidColumns: Integer;
+  Solid: Boolean;
+
+  function Dark(AX, AY: Integer): Boolean;
+  begin
+    Result := GetRValue(ColorToRGB(Bmp.Canvas.Pixels[AX, AY])) < 100;
+  end;
+
+begin
+  Bmp := TBitmap.Create;
+  Obj := TReportBarcodeObject.Create;
+  try
+    Bmp.SetSize(300, 80);
+    Bmp.Canvas.Brush.Color := clWhite;
+    Bmp.Canvas.FillRect(Rect(0, 0, 300, 80));
+    Obj.Bounds := Rect(0, 0, 300, 80);
+    Obj.Value := '9780306406157+90000';
+    Obj.Symbology := bsEAN13;
+    Obj.ShowText := True;
+    Obj.BarColor := clBlack;
+    Obj.Draw(Bmp.Canvas, Default(TExpressionContext));
+
+    // The widest gap in a bar row separates the two symbols.
+    LastDark := -1;
+    MainRight := 0;
+    AddLeft := 0;
+    AddRight := 0;
+    BestGap := 0;
+    for X := 3 to 296 do
+      if Dark(X, 30) then
+      begin
+        if (LastDark >= 0) and (X - LastDark - 1 > BestGap) then
+        begin
+          BestGap := X - LastDark - 1;
+          MainRight := LastDark + 1;
+          AddLeft := X;
+        end;
+        LastDark := X;
+        AddRight := X + 1;
+      end;
+    Assert.IsTrue(BestGap >= 10, 'gap before the add-on');
+
+    // Above the add-on: digits, but no full-height bar.
+    DigitPixels := 0;
+    SolidColumns := 0;
+    for X := AddLeft to AddRight - 1 do
+    begin
+      Solid := True;
+      for Y := 4 to 15 do
+        if Dark(X, Y) then
+          Inc(DigitPixels)
+        else
+          Solid := False;
+      if Solid then
+        Inc(SolidColumns);
+    end;
+    Assert.IsTrue(DigitPixels > 0, 'add-on digits above its bars');
+    Assert.AreEqual(0, SolidColumns, 'add-on bars start lower');
+
+    // Main digits are centred under the main symbol, not the whole object.
+    TextLo := MaxInt;
+    TextHi := -1;
+    for X := 3 to 296 do
+      for Y := 66 to 77 do
+        if Dark(X, Y) then
+        begin
+          if X < TextLo then TextLo := X;
+          if X > TextHi then TextHi := X;
+        end;
+    Assert.IsTrue(TextHi >= 0, 'main digits drawn');
+    Assert.IsTrue(Abs((TextLo + TextHi) div 2 - (2 + MainRight) div 2) <= 6,
+      Format('text centre %d, expected %d',
+        [(TextLo + TextHi) div 2, (2 + MainRight) div 2]));
+  finally
+    Obj.Free;
+    Bmp.Free;
   end;
 end;
 
