@@ -15,7 +15,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 ## Basic Operations
 - **New/Open/Save**: Create or load `.vrt` report files.
 - **Save PDF**: Save the current report as a Vector PDF (Windows 10+). The main window's Export to PDF uses a user-selected destination and does not require a mail client.
-- **Save as... (preview)**: Save the previewed report as PDF, HTML, Excel (.xlsx) or CSV. The file extension you type picks the format; if it is missing or unknown, the selected file type decides. PDF is the default.
+- **Save as... (preview)**: Save the previewed report as PDF, HTML, Excel (.xlsx), CSV or plain text (.txt). The file extension you type picks the format; if it is missing or unknown, the selected file type decides. PDF is the default. Text is what Copy All (Ctrl+Shift+C) copies: tabs between objects on a line and a blank line between pages; columns are not lined up by position, so use CSV or Excel when they matter.
 - **Undo/Redo**: Unlimited undo/redo for all actions.
 - **Insert Bands**: Add report sections (title, header, footer, master data, summary).
 - **Insert Objects**: Place visual elements in bands.

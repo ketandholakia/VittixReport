@@ -790,6 +790,8 @@ and must keep `.vrt` backward compatibility.
    Still parked: N-up/booklet, paper trays.
 2. **Preview export menu.** `Frm.Preview.pas` offers only Print and Save as PDF;
    add export-to-HTML/XLSX/Text and email from preview (exporters already exist).
+   HTML, Excel, CSV and (2026-12-22) Text are in the preview's Save dialog;
+   email from preview remains parked.
 3. **PDF navigation.** Outline/bookmarks and TOC, hyperlinks (note
    `LayoutBookmarks.pas` is dataset-record bookmarks, not PDF navigation).
    **Slices A, B and C DONE (post-1.0):** `TReportExportDocument.Bookmarks` + the vector
