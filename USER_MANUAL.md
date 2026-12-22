@@ -15,7 +15,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 ## Basic Operations
 - **New/Open/Save**: Create or load `.vrt` report files.
 - **Save PDF**: Save the current report as a Vector PDF (Windows 10+). The main window's Export to PDF uses a user-selected destination and does not require a mail client.
-- **Save as... (preview)**: Save the previewed report as PDF, HTML or Excel (.xlsx). The file extension you type picks the format; if it is missing or unknown, the selected file type decides. PDF is the default.
+- **Save as... (preview)**: Save the previewed report as PDF, HTML, Excel (.xlsx) or CSV. The file extension you type picks the format; if it is missing or unknown, the selected file type decides. PDF is the default.
 - **Undo/Redo**: Unlimited undo/redo for all actions.
 - **Insert Bands**: Add report sections (title, header, footer, master data, summary).
 - **Insert Objects**: Place visual elements in bands.
@@ -77,6 +77,7 @@ VittixReport provides a visual report designer and runtime engine for Delphi VCL
 
 ## Troubleshooting
 - Ensure all required bands and objects are placed.
+- **CSV export:** `ExportToCSV` on the component (file or stream), or CSV in the preview's Save dialog. It is built from the rendered pages, so values, sorting, groups and totals match the preview: one line per visual row, the same columns throughout, values as displayed. Images, charts, barcode bars and other graphics are not included, and a memo's HTML tags are removed. By default a column header appears once and page headers, page footers and overlays are left out. The file is UTF-8 with a byte-order mark, CRLF line ends and standard quoting. Text starting with `=`, `+`, `-` or `@` gets a leading `'` so a spreadsheet does not run it as a formula (signed numbers such as `-5` are left alone). `TReportCSVOptions.Defaults` can be changed before export: `Delimiter` (for example `;` or a tab), `IncludeRepeatedBands` and `FormulaProtection`. A header that is not aligned with its values lands in its own column, as in the Excel export.
 - Vector PDF saving needs no printer driver. The optional **Export to PDF (Printer / compatibility)** path requires "Microsoft Print to PDF" (Windows 10+).
 
 ## More Help

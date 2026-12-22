@@ -1000,20 +1000,38 @@ end;
 
 procedure TVittixReport.ExportToCSV(const AFileName: string);
 begin
+  ExportToCSV(AFileName, TReportCSVOptions.Defaults);
 end;
 
 procedure TVittixReport.ExportToCSV(AStream: TStream);
 begin
+  ExportToCSV(AStream, TReportCSVOptions.Defaults);
 end;
 
 procedure TVittixReport.ExportToCSV(const AFileName: string;
   const AOptions: TReportCSVOptions);
+var
+  Options: TReportCSVOptions;
 begin
+  Options := AOptions; // an anonymous method cannot capture a const record
+  RunPreparedExportDoc(
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportCSVExporter.ExportToFile(ADoc.Pages, AFileName, Options);
+    end);
 end;
 
 procedure TVittixReport.ExportToCSV(AStream: TStream;
   const AOptions: TReportCSVOptions);
+var
+  Options: TReportCSVOptions;
 begin
+  Options := AOptions;
+  RunPreparedExportDoc(AStream,
+    procedure(const ADoc: TReportExportDocument)
+    begin
+      TReportCSVExporter.ExportToStream(ADoc.Pages, AStream, Options);
+    end);
 end;
 
 procedure TVittixReport.ExportToText(const AFileName: string);

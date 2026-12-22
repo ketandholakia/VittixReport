@@ -18,7 +18,7 @@ type
   TPreviewExportFormat = (pefPdf, pefHtml, pefXlsx, pefCsv);
 
 { File-dialog filter string; filter index 1 = PDF, 2 = HTML, 3 = Excel,
-  4 = All files. }
+  4 = CSV, 5 = All files. }
 function PreviewExportFileFilter: string;
 
 { The extension (without dot) the dialog should default to for a format. }
@@ -40,7 +40,8 @@ uses
   System.SysUtils,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.Export.HTML,
-  Vittix.Report.Export.XLSX;
+  Vittix.Report.Export.XLSX,
+  Vittix.Report.Export.CSV;
 
 function PreviewExportFileFilter: string;
 begin
@@ -48,6 +49,7 @@ begin
     'PDF Files (*.pdf)|*.pdf|' +
     'HTML Files (*.html;*.htm)|*.html;*.htm|' +
     'Excel Workbook (*.xlsx)|*.xlsx|' +
+    'CSV (*.csv)|*.csv|' +
     'All Files (*.*)|*.*';
 end;
 
@@ -56,6 +58,7 @@ begin
   case AFormat of
     pefHtml: Result := 'html';
     pefXlsx: Result := 'xlsx';
+    pefCsv:  Result := 'csv';
   else
     Result := 'pdf';
   end;
@@ -73,9 +76,12 @@ begin
     Exit(pefHtml);
   if Ext = '.xlsx' then
     Exit(pefXlsx);
+  if Ext = '.csv' then
+    Exit(pefCsv);
   case AFilterIndex of
     2: Result := pefHtml;
     3: Result := pefXlsx;
+    4: Result := pefCsv;
   else
     Result := pefPdf;
   end;
@@ -87,6 +93,7 @@ begin
   case AFormat of
     pefHtml: TReportHTMLExporter.ExportDocument(ADocument, AFileName);
     pefXlsx: TReportXLSXExporter.ExportToFile(ADocument.Pages, AFileName);
+    pefCsv:  TReportCSVExporter.ExportToFile(ADocument.Pages, AFileName);
   else
     TReportVectorPDFExporter.ExportDocumentAtomic(ADocument, AFileName);
   end;

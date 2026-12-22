@@ -225,6 +225,8 @@ type
     FStreamBaseCount: Integer;       // stack depth at the current PrintBand entry
     FInStreamFlush: Boolean;         // a page break is being prepared by the flush
     FExportOriginX: Integer;
+    { Stamped on each captured export command. }
+    FExportBandRole: TReportExportBandRole;
     FExportOriginY: Integer;
 
     FCurrentPage: TMetafile;
@@ -1081,7 +1083,13 @@ begin
             FOnBeforeBand(Self, Self, FOverlayBand, Ctx2, CanPrintBand);
           if CanPrintBand then
           begin
-            FOverlayBand.Draw(FCanvas, Ctx2);
+            var SavedRole := FExportBandRole;
+            FExportBandRole := ebrOverlay;
+            try
+              FOverlayBand.Draw(FCanvas, Ctx2);
+            finally
+              FExportBandRole := SavedRole;
+            end;
             if FIsRenderingPass and Assigned(FOnAfterBand) then
               FOnAfterBand(Self, Self, FOverlayBand, Ctx2);
           end;
@@ -2478,7 +2486,17 @@ begin
         0,
         FPageWidth - FReport.PageSettings.Margins.Left - FReport.PageSettings.Margins.Right,
         FPageHeight);
-      ABand.Draw(FCanvas, Ctx);
+      var SavedRole := FExportBandRole;
+      case ABand.BandType of
+        btPageHeader, btFirstPageHeader: FExportBandRole := ebrPageHeader;
+        btColumnHeader: FExportBandRole := ebrColumnHeader;
+        btPageFooter, btFirstPageFooter: FExportBandRole := ebrPageFooter;
+      end;
+      try
+        ABand.Draw(FCanvas, Ctx);
+      finally
+        FExportBandRole := SavedRole;
+      end;
       if FIsRenderingPass and Assigned(FOnAfterBand) then
         FOnAfterBand(Self, Self, ABand, Ctx);
       if (ABand.OnAfterPrint <> '') and Assigned(FScriptEngine) then
@@ -3309,7 +3327,10 @@ end;
 procedure TReportEngine.AddCommand(const ACommand: TReportExportCommand);
 begin
   if (ACommand <> nil) and Assigned(FPlanner.CurrentExportPage) then
+  begin
+    ACommand.BandRole := FExportBandRole;
     FPlanner.CurrentExportPage.Commands.Add(ACommand);
+  end;
 end;
 
 function TReportEngine.GetCaptureOrigin: TPoint;

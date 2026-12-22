@@ -22,7 +22,7 @@ Unlike legacy reporting tools, the VittixReport runtime relies on the standard D
 * **🧩 Rich Object Library:** Out-of-the-box support for text labels, data fields, rich text (HTML memos), images, shapes, lines, barcodes (Code 39, Code 128, EAN-13 and QR), tables, charts, crosstabs, and nested sub-reports.
 * **🚀 Runtime Event Scripting:** Hook into the engine's rendering pipeline with `OnBeforePrint` / `OnAfterPrint` events at both the band and object level, driven by your host application's Delphi code.
 * **📊 Band-Oriented Layout:** Supports standard structural bands including Report Title, Page Header/Footer, Group Header/Footer, Master Data (with runtime `TDataSet` binding), Detail bands, and Report Summary.
-* **🖨️ Print & Export:** Built-in **Vector PDF** export (the default - no printer driver required), a printer-based PDF compatibility path, HTML, XLSX and text export, and native system printing capabilities. The Designer and component preview provide **Save PDF...** with a user-selected destination and atomic replace; direct Simple MAPI email export has been retired.
+* **🖨️ Print & Export:** Built-in **Vector PDF** export (the default - no printer driver required), a printer-based PDF compatibility path, HTML, XLSX, CSV and text export, and native system printing capabilities. The Designer and component preview provide **Save PDF...** with a user-selected destination and atomic replace; direct Simple MAPI email export has been retired.
 
 ## Project Structure
 

@@ -844,7 +844,8 @@ and must keep `.vrt` backward compatibility.
    for other `TDataSet` providers, group-sorting controls, filter UI.
 
 *P3 — new exporters and PDF hardening*
-10. **Formats.** CSV (escaped/typed), JSON data, DOCX, RTF, ODT, PNG/TIFF
+10. **Formats.** CSV DONE 2026-12-22 (from the rendered pages, values as
+    displayed). Parked: typed values / JSON data, DOCX, RTF, ODT, PNG/TIFF
     multipage image export.
 11. **PDF extras.** PDF/A, encryption/permissions, digital signatures,
     attachments, tagged/accessible output.
