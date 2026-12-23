@@ -16,7 +16,9 @@ if ($LASTEXITCODE -ne 0 -or $releaseBranch -notin @('release/v1.1.0-preparation'
 git diff --quiet $releaseBase -- source packages vittixdesigner demo tools
 if ($LASTEXITCODE -ne 0) { throw 'Product build inputs differ from verified merged source' }
 $rsvars = 'C:\Program Files (x86)\Embarcadero\Studio\23.0\bin\rsvars.bat'
+# Inno Setup installs machine-wide or, without elevation, per user.
 $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+if (!(Test-Path $iscc)) { $iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
 if (!(Test-Path $rsvars) -or !(Test-Path $iscc)) { throw 'Delphi 12 / Inno Setup 6 prerequisite missing' }
 $out = Join-Path $repo 'build\release-audit'
 New-Item -ItemType Directory -Force $out | Out-Null

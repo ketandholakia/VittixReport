@@ -216,13 +216,15 @@ Local run of `tools\ci_gate.ps1 -IncludePackages` on 2026-12-23, on `main` at
   delta 0, GDI handle delta +8 (limit 16).
 - Runtime package, design package, Designer and Demo built, each with file and
   product version 1.1.0.0.
-- Not covered here: the Win64 Designer, which the installer script builds.
+- The installer script also built the Win64 Designer and an unsigned trial
+  `VittixReport-1.1.0-setup.exe` from `17d48a9`, and its payload checks passed.
+  Setup has not been run anywhere.
 
 ## Release gate (owner steps before tagging v1.1.0)
 
 - 125%/150% scaled-display re-probe.
-- Build the installer and run a clean-machine package and install pass; no
-  installer has been built from this source.
+- Run a clean-machine or VM package and install pass; the installer has only
+  been built, never installed.
 - Firebird recovery and access checks.
 - Check a real print of a column report, duplex printing, the preview's Email
   button with a mail client, and CSV / Excel output in a spreadsheet program.
