@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import pefile
+from source_state import installer_source_state
 from verify_northwind import verify_northwind
 
 stage = Path(sys.argv[1]).resolve()
@@ -128,7 +129,7 @@ if len(sys.argv) > 2:
         assert int(entry['OriginalSize']) == by_path[source]['size'], ('embedded size mismatch', str(source))
     result['compiled_payload_files'] = len(compressed)
     result['compiler_manifest_hashes_verified'] = True
-    result['installer_source_state'] = 'uncommitted release-preparation changes; see installer-source-manifest.json'
+    result['installer_source_state'] = installer_source_state(repo)
     source_records = []
     for p in sorted((repo/'installer').rglob('*')):
         if p.is_file() and '__pycache__' not in p.parts and p.suffix.lower() != '.pyc':
