@@ -1,9 +1,8 @@
-# VittixReport v1.0.1 installer
+# VittixReport v1.1.0 installer
 
-This is a proposed, unsigned release candidate. The owner reports overall PASS
-for the latest installer in a disposable Windows VM; the VM-measured hash and
-itemized scenario results were not supplied. Do not test setup on the Delphi
-development machine.
+This is a proposed, unsigned release candidate. The 1.1.0 installer has not
+been tested on a clean machine or VM; the owner's disposable-VM PASS was for
+the 1.0.1 installer. Do not test setup on the Delphi development machine.
 
 ## Baseline and identity
 
@@ -32,7 +31,7 @@ Windows 10 or later is required, matching the documented product policy.
 
 Prerequisites: Delphi 12.2 (Studio 23.0), Inno Setup >=6.1, Python 3 with
 `pefile`, and access to the Northwind helper's pinned, hash-verified SQL sources.
-No certificate is required or used. Run from the isolated release branch:
+No certificate is required or used. Run from `release/v1.1.0-preparation` or merged `main`:
 
 ```bat
 installer\test_ownership.bat
@@ -49,7 +48,7 @@ Only selected tracked distribution files and the freshly built binaries enter
 `build\release-payload`. The Demo's required canonical Northwind sample is
 built by the existing merged helper using pinned SQL hashes. No developer DB,
 test Firebird database, logs, credentials, or arbitrary BPL/DCP files enter the
-stage. PE machine, file/product version 1.0.1.0, imports and SHA-256 are checked.
+stage. PE machine, file/product version 1.1.0.0, imports and SHA-256 are checked.
 Inno compilation enforces >=6.1 and emits its own payload manifest. The build
 verifier compares all compiler-compressed inputs with the staged allowlist and
 checks that the stage did not change during compilation.
@@ -62,7 +61,7 @@ Every other byte remains checked, including unused space; row/schema changes,
 appended data and truncation are rejected. The manifest still records the exact
 raw file SHA-256 and rejects any stage change during compilation.
 
-Output: `build\installer\VittixReport-1.0.1-setup.exe`.
+Output: `build\installer\VittixReport-1.1.0-setup.exe`.
 Evidence: `build\release-audit` (ignored local output, preserve separately).
 
 The script refuses to overwrite an existing stage during a fresh build.

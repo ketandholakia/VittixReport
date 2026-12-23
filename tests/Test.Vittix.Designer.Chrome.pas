@@ -69,6 +69,10 @@ type
     [Test] procedure Test_Options_UnitsAreNamedAndSized;
     [Test] procedure Test_Keyboard_CoarseStepFollowsTheGridUnit;
     [Test] procedure Test_DataConnection_WindowAndQueryBox;
+    [Test] procedure Test_Status_SelectedObjectIsNamedLikeTheTree;
+    [Test] procedure Test_BandMenu_MirrorsTheInsertMenu;
+    [Test] procedure Test_Status_SelectedBandIsReported;
+    [Test] procedure Test_InsertMenu_DetailBandIsListedOnce;
   end;
 
 implementation
@@ -479,6 +483,120 @@ begin
     Assert.AreEqual(SQL, Form.Settings.SQL);
   finally
     Form.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_Status_SelectedObjectIsNamedLikeTheTree;
+var
+  Obj: TReportTextObject;
+begin
+  Obj := TReportTextObject.Create;
+  try
+    Obj.Name := 'txtTitle';
+    Obj.Bounds := Rect(40, 5, 240, 25);
+    Assert.StartsWith('Selected: Text: txtTitle | X=40 Y=5 W=200 H=20',
+      SelectionStatusText(Obj));
+  finally
+    Obj.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_BandMenu_MirrorsTheInsertMenu;
+var
+  Owner: TComponent;
+  Insert, Sep: TMenuItem;
+  Popup: TPopupMenu;
+
+  function Add(const ACaption: string; ATag: Integer): TMenuItem;
+  begin
+    Result := TMenuItem.Create(Owner);
+    Result.Caption := ACaption;
+    Result.Tag := ATag;
+    Insert.Add(Result);
+  end;
+
+begin
+  Owner := TComponent.Create(nil);
+  try
+    Insert := TMenuItem.Create(Owner);
+    Add('Master Data Band', 2);
+    Add('Band: Overlay', 9);
+    Sep := Add('-', 0);
+    Add('Insert Text', 0);
+    Popup := TPopupMenu.Create(Owner);
+
+    FillBandMenu(Insert, Sep, Popup);
+    FillBandMenu(Insert, Sep, Popup);
+
+    Assert.AreEqual(2, Integer(Popup.Items.Count), 'bands only, not doubled');
+    Assert.AreEqual('Master Data Band', Popup.Items[0].Caption);
+    Assert.AreEqual('Band: Overlay', Popup.Items[1].Caption);
+    Assert.AreEqual(9, Integer(Popup.Items[1].Tag));
+  finally
+    Owner.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_Status_SelectedBandIsReported;
+var
+  Form: TForm;
+  Bar: TStatusBar;
+  Designer: TVittixReportDesigner;
+  Model: TReportModel;
+  Band: TReportBand;
+  I: Integer;
+begin
+  Form := TForm.CreateNew(nil);
+  Designer := TVittixReportDesigner.Create(nil);
+  try
+    Bar := TStatusBar.Create(Form);
+    Bar.Parent := Form;
+    for I := 0 to 3 do
+      Bar.Panels.Add;
+    Model := TReportModel.Create;
+    Band := TReportBand.Create;
+    Band.BandType := btOverlay;
+    Band.Height := 40;
+    Model.Objects.Add(Band);
+    Designer.LoadReport(Model, True);
+
+    Designer.SelectObject(Band);
+    UpdateStatusBar(Bar, Designer, False, '');
+    Assert.StartsWith('Selected band: Overlay | Height=40', Bar.Panels[0].Text);
+
+    Band.Name := 'bndStamp';
+    UpdateStatusBar(Bar, Designer, False, '');
+    Assert.StartsWith('Selected band: Overlay (bndStamp) | Height=40', Bar.Panels[0].Text);
+
+    Designer.SelectObject(nil);
+    UpdateStatusBar(Bar, Designer, False, '');
+    Assert.AreEqual('No selection', Bar.Panels[0].Text);
+  finally
+    Designer.Free;
+    Form.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.Test_InsertMenu_DetailBandIsListedOnce;
+var
+  Owner: TComponent;
+  Insert: TMenuItem;
+  I: Integer;
+begin
+  Owner := TComponent.Create(nil);
+  try
+    Insert := TMenuItem.Create(Owner);
+    BuildInsertMenu(Insert, nil, nil, nil, nil, nil, nil,
+      function(BT: TReportBandType): string
+      begin
+        Result := IntToStr(Ord(BT));
+      end);
+    // The form's own menu holds the Detail Data band.
+    for I := 0 to Insert.Count - 1 do
+      Assert.AreNotEqual(Ord(btDetail), Integer(Insert.Items[I].Tag));
+    Assert.IsTrue(Insert.Count > 0);
+  finally
+    Owner.Free;
   end;
 end;
 

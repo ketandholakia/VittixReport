@@ -784,11 +784,11 @@ object frmMain: TfrmMain
         OnClick = mnuAddBandHeaderClick
       end
       object mnuAddBandData: TMenuItem
-        Caption = 'Master Data Band'
+        Caption = 'Band: Master Data'
         OnClick = mnuAddBandDataClick
       end
       object mnuAddBandDetail: TMenuItem
-        Caption = 'Detail Data Band'
+        Caption = 'Band: Detail Data'
         OnClick = mnuAddBandDetailClick
       end
       object mnuAddBandFooter: TMenuItem

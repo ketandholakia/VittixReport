@@ -10,13 +10,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve verified release source' }
 git merge-base --is-ancestor $releaseBase HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Verified release source must be an ancestor of HEAD' }
 $releaseBranch = git branch --show-current
-if ($LASTEXITCODE -ne 0 -or $releaseBranch -notin @('release/v1.0.1-preparation', 'main')) {
+if ($LASTEXITCODE -ne 0 -or $releaseBranch -notin @('release/v1.1.0-preparation', 'main')) {
   throw 'Use isolated release-preparation branch or merged main'
 }
 git diff --quiet $releaseBase -- source packages vittixdesigner demo tools
 if ($LASTEXITCODE -ne 0) { throw 'Product build inputs differ from verified merged source' }
 $rsvars = 'C:\Program Files (x86)\Embarcadero\Studio\23.0\bin\rsvars.bat'
+# Inno Setup installs machine-wide or, without elevation, per user.
 $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+if (!(Test-Path $iscc)) { $iscc = Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
 if (!(Test-Path $rsvars) -or !(Test-Path $iscc)) { throw 'Delphi 12 / Inno Setup 6 prerequisite missing' }
 $out = Join-Path $repo 'build\release-audit'
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -42,7 +44,7 @@ try {
   $win64 = Join-Path $repo 'build\release-bin\Win64'
   New-Item -ItemType Directory -Force $win32,$win64 | Out-Null
   InvokeBuild 'vittixdesigner\VittixDesigner.dproj' 'Win32' ('/p:DCC_ExeOutput="{0}" /p:DCC_DcuOutput="{0}\dcu-designer"' -f $win32) 'designer-win32-build.log'
-  InvokeBuild 'vittixdesigner\VittixDesigner.dproj' 'Win64' ('/p:DCC_ExeOutput="{0}" /p:DCC_DcuOutput="{0}\dcu-designer" /p:VerInfo_IncludeVerInfo=true /p:VerInfo_Keys="FileVersion=1.0.1.0%3BProductVersion=1.0.1.0"' -f $win64) 'designer-win64-build.log'
+  InvokeBuild 'vittixdesigner\VittixDesigner.dproj' 'Win64' ('/p:DCC_ExeOutput="{0}" /p:DCC_DcuOutput="{0}\dcu-designer" /p:VerInfo_IncludeVerInfo=true /p:VerInfo_Keys="FileVersion=1.1.0.0%3BProductVersion=1.1.0.0"' -f $win64) 'designer-win64-build.log'
   InvokeBuild 'demo\VittixReportDemo.dproj' 'Win32' ('/p:DCC_ExeOutput="{0}" /p:DCC_DcuOutput="{0}\dcu-demo"' -f $win32) 'demo-build.log'
   New-Item -ItemType Directory $stage | Out-Null
   $inputs = @(git ls-files source packages demo)
@@ -83,9 +85,9 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Payload verification failed' }
   & $iscc 'installer\VittixReport.iss' 1> (Join-Path $out 'iscc-build.log') 2>&1
   if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed; see iscc-build.log' }
-  & python installer\verify_payload.py $stage 'build\installer\VittixReport-1.0.1-setup.exe'
+  & python installer\verify_payload.py $stage 'build\installer\VittixReport-1.1.0-setup.exe'
   if ($LASTEXITCODE -ne 0) { throw 'Final artifact verification failed' }
-  Write-Output 'Release candidate built; owner reports overall disposable-VM PASS, but VM-side hash and itemized scenarios remain unverified.'
+  Write-Output 'Release candidate built. It has not been tested on a clean machine or VM.'
 } finally {
   foreach ($p in $saved.Keys) { [IO.File]::WriteAllBytes((Join-Path $repo $p), $saved[$p]) }
 }

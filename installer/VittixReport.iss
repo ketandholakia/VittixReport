@@ -28,7 +28,7 @@
 #endif
 
 #define AppName "VittixReport"
-#define AppVersion "1.0.1"
+#define AppVersion "1.1.0"
 
 ; Only the verified, tracked-only distribution stage is packaged.
 #define RepoRoot ExtractFilePath(RemoveBackslashUnlessRoot(SourcePath)) + "build\release-payload\"
@@ -51,8 +51,8 @@
 AppId={{B7E91D42-8C3A-4F6E-9D25-1A0C7E4B8F63}
 AppName={#AppName}
 AppVersion={#AppVersion}
-VersionInfoVersion=1.0.1.0
-VersionInfoProductVersion=1.0.1.0
+VersionInfoVersion=1.1.0.0
+VersionInfoProductVersion=1.1.0.0
 MinVersion=10.0
 PrivilegesRequired=admin
 AppVerName={#AppName} {#AppVersion}
@@ -70,7 +70,7 @@ Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\build\installer
 OutputBaseFilename=VittixReport-{#AppVersion}-setup
-OutputManifestFile=VittixReport-1.0.1-payload.txt
+OutputManifestFile=VittixReport-1.1.0-payload.txt
 SetupLogging=yes
 
 [Types]
