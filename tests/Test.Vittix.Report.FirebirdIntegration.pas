@@ -55,6 +55,7 @@ uses
   Vittix.Report.Model,
   Vittix.Report.Engine,
   Vittix.Report.Bands,
+  Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.Export.Commands,
   Vittix.Report.Export.VectorPDF;
@@ -94,6 +95,7 @@ type
     [TearDownFixture]
     procedure TearDownFixture;
 
+    [Test] procedure Test_DisplayFormat_NumericAndTimestampColumns;
     [Test] procedure Test_BlobLogos_DefaultFetch_PerCustomer;
     [Test] procedure Test_BlobLogos_WithoutFiBlobs_PerCustomer;
     [Test] procedure Test_Money_SumRate_Block_IsExact;
@@ -1372,6 +1374,52 @@ begin
   finally
     Txn.Free;
     Conn2.Free;
+    Conn.Free;
+  end;
+end;
+
+procedure TFirebirdIntegrationTests.Test_DisplayFormat_NumericAndTimestampColumns;
+var
+  Conn: TFDConnection;
+  Q: TFDQuery;
+  Field: TReportFieldObject;
+  Ctx: TExpressionContext;
+  Saved: TFormatSettings;
+
+  function Display(const AFieldName, AFormat: string): string;
+  begin
+    Field.DataField := AFieldName;
+    Field.DisplayFormat := AFormat;
+    Result := Field.ResolveDisplayText(Ctx);
+  end;
+
+begin
+  RequireFirebird;
+  Saved := FormatSettings;
+  Q := nil;
+  Field := nil;
+  Conn := MakeConn;
+  try
+    FormatSettings := TFormatSettings.Invariant;
+    Conn.Open;
+    Q := RunInvoiceQuery(Conn,
+      'SELECT CAST(1234.5 AS NUMERIC(18,2)) AMT, ' +
+      'CAST(-9999999999999999.99 AS DECIMAL(18,2)) BIG, ' +
+      'CAST(2.5 AS NUMERIC(18,3)) QTY, ' +
+      'CAST(NULL AS NUMERIC(18,2)) NOAMT, ' +
+      'CAST(''2026-01-15 10:30:00'' AS TIMESTAMP) TS FROM RDB$DATABASE');
+    Field := TReportFieldObject.Create;
+    Ctx := Default(TExpressionContext);
+    Ctx.DataSet := Q;
+    Assert.AreEqual('1,234.50', Display('AMT', '#,##0.00'));
+    Assert.AreEqual('-9999999999999999.99', Display('BIG', '0.00'));
+    Assert.AreEqual('2.5', Display('QTY', '0.###'));
+    Assert.AreEqual('', Display('NOAMT', '0.00'));
+    Assert.AreEqual('2026-01-15', Display('TS', 'yyyy-mm-dd'));
+  finally
+    FormatSettings := Saved;
+    Field.Free;
+    Q.Free;
     Conn.Free;
   end;
 end;

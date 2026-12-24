@@ -104,6 +104,20 @@ function VarIsBlank(const V: Variant): Boolean;
 /// </summary>
 function ConditionVariantToBool(const V: Variant): Boolean;
 
+/// <summary>
+///   True when V holds a number: any integer, float or currency type, or a
+///   decimal (FMTBcd custom variants from DECIMAL/NUMERIC fields, OLE
+///   decimals).  Booleans, dates, strings and other custom variants such as
+///   SQLTimeStamp are not numbers.
+/// </summary>
+function VarIsNumberValue(const V: Variant): Boolean;
+
+/// <summary>
+///   FormatFloat for a variant accepted by VarIsNumberValue.  Decimals too
+///   large for floating point keep all their digits.
+/// </summary>
+function FormatNumberVariant(const AFormat: string; const V: Variant): string;
+
 // ---------------------------------------------------------------------------
 // Image path policy (R-15)
 // ---------------------------------------------------------------------------
@@ -168,6 +182,7 @@ procedure NormalizeFontToReferenceDPI(AFont: TFont);
 implementation
 
 uses
+  Data.FmtBcd,
   System.Classes,
   System.IOUtils,
   System.StrUtils,
@@ -386,6 +401,59 @@ begin
   Result := VarIsNull(V)
          or System.Variants.VarIsEmpty(V)
          or ((VT = varString) or (VT = varUString)) and (V = '');
+end;
+
+function VarIsNumberValue(const V: Variant): Boolean;
+const
+  CVarOleDecimal = $000E; // VT_DECIMAL; System.Variants has no constant
+begin
+  case VarType(V) and varTypeMask of
+    varSmallint, varInteger, varSingle, varDouble, varCurrency,
+    varShortInt, varByte, varWord, varLongWord, varInt64, varUInt64,
+    CVarOleDecimal:
+      Result := True;
+  else
+    Result := VarIsFMTBcd(V);
+  end;
+end;
+
+function FormatNumberVariant(const AFormat: string; const V: Variant): string;
+const
+  // FormatBcd renders into an unchecked 256-character buffer.
+  CMaxBcdFormatLength = 100;
+var
+  Bcd: TBcd;
+  Number, ExactLimit: Extended;
+begin
+  if not VarIsFMTBcd(V) then
+  begin
+    Number := VarAsType(V, varDouble);
+    Exit(FormatFloat(AFormat, Number));
+  end;
+
+  Bcd := VarToBcd(V);
+  // Via the decimal text: on Win32 this keeps Extended precision, which a
+  // cast to varDouble would lose.
+  Number := StrToFloat(BcdToStr(Bcd, TFormatSettings.Invariant),
+    TFormatSettings.Invariant);
+
+  // Below this limit two decimals survive the float type (18 significant
+  // digits for Extended, 15 where Extended is a Double, as on Win64).
+  if SizeOf(Extended) > SizeOf(Double) then
+    ExactLimit := 1E16
+  else
+    ExactLimit := 1E13;
+
+  // FormatBcd is exact but is only the fallback for huge values: it breaks
+  // scientific formats, prints -0.00 and rounds halves to even, unlike the
+  // FormatFloat used for every other numeric field.
+  if (Abs(Number) >= ExactLimit) and
+     (Length(AFormat) <= CMaxBcdFormatLength) and
+     (Pos('E+', UpperCase(AFormat)) = 0) and
+     (Pos('E-', UpperCase(AFormat)) = 0) then
+    Result := FormatBcd(AFormat, Bcd)
+  else
+    Result := FormatFloat(AFormat, Number);
 end;
 
 function ConditionVariantToBool(const V: Variant): Boolean;
