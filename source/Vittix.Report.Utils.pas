@@ -476,13 +476,6 @@ begin
   AFont.Size := PointSize;
 end;
 
-{$IFDEF DEBUG}
-initialization
-
-finalization
-  GDataFieldDiagSeen.Free;
-{$ENDIF}
-
 function ApplyImagePathPolicy(const APath, ARoot: string; ABlockUnc: Boolean;
   out AResolved: string): Boolean;
 const
@@ -548,5 +541,12 @@ begin
     Exit;
   Result := UDS.DataSet;
 end;
+
+{$IFDEF DEBUG}
+initialization
+
+finalization
+  GDataFieldDiagSeen.Free;
+{$ENDIF}
 
 end.
