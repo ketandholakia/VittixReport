@@ -1366,7 +1366,6 @@ function FormatFieldDisplayValue(
   const AEditMask: string): string;
 var
   ValueVarType: TVarType;
-  NumericValue: Double;
 begin
   if VarIsNull(AValue) or VarIsEmpty(AValue) then
     Exit('');
@@ -1379,21 +1378,17 @@ begin
       // Normalize by-ref variants so date/datetime values are detected reliably.
       ValueVarType := VarType(AValue) and varTypeMask;
 
-      if (ValueVarType = varDate) or
-         ((ValueVarType <> varString) and (ValueVarType <> varUString) and
-          (ValueVarType <> varBoolean) and
-          not (ValueVarType in [varSmallint, varInteger, varSingle, varDouble,
-            varCurrency, varShortInt, varByte, varWord, varLongWord,
-            varInt64])) then
+      if VarIsNumberValue(AValue) then
+        // Includes the FMTBcd custom variants of DECIMAL/NUMERIC fields.
+        Result := FormatNumberVariant(ADisplayFormat, AValue)
+      else if (ValueVarType <> varString) and (ValueVarType <> varUString) and
+         (ValueVarType <> varBoolean) then
         // Date/time-carrying custom variants (such as FireDAC's SQLTimestamp)
         // must use date formatting as well as the standard varDate type.
         Result := FormatDateTime(ADisplayFormat, VarToDateTime(AValue))
       else
-      begin
-        // Guard numeric conversion before FormatFloat to keep failures non-fatal.
-        NumericValue := VarAsType(AValue, varDouble);
-        Result := FormatFloat(ADisplayFormat, NumericValue);
-      end;
+        // Strings and booleans: a failed numeric conversion is non-fatal.
+        Result := FormatFloat(ADisplayFormat, Double(VarAsType(AValue, varDouble)));
     except
       on Exception do
       begin
