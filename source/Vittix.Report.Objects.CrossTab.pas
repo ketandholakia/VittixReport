@@ -96,17 +96,20 @@ uses
 {$IFDEF FPC}
   Vittix.Compat.Windows,
 {$ENDIF}
+  FmtBcd,
   Math,
   Generics.Defaults,
   Vittix.Report.Expressions,
   Vittix.Report.Utils;   // DP-14 reference-DPI + DebugLogDataFieldIssue (DEBUG)
 
-{ True for the variant types the cell arithmetic accepts. Mirrors the set
-  FormatCell already treats as numeric. }
-function VarTypeIsNumeric(const V: Variant): Boolean;
+{ Average of an accumulated total. BCD totals are divided as Double: a BCD
+  division prints up to 64 digits when no CellFormat is set. }
+function AverageValue(const ATotal: Variant; ACount: Integer): Variant;
 begin
-  Result := VarType(V) in [varDouble, varSingle, varCurrency, varInteger,
-    varSmallint, varShortInt, varByte, varWord, varLongWord, varInt64];
+  if VarIsFMTBcd(ATotal) then
+    Result := Double(VarAsType(ATotal, varDouble)) / ACount
+  else
+    Result := ATotal / ACount;
 end;
 
 { TReportCrossTabObject }
@@ -215,7 +218,7 @@ begin
         // DP-11: a non-numeric cell must be skipped and counted, not raise
         // on '+'/'/' (text in a numeric aggregate) or silently concatenate
         // ('N/A'+'5'+'7' -> 'N/A57').
-        if not VarTypeIsNumeric(AValue) then
+        if not VarIsNumberValue(AValue) then
         begin
           Inc(FSkippedCells);
           Exit;
@@ -384,20 +387,20 @@ begin
       for Key in FMatrixData.Keys do
       begin
         if FCounts.TryGetValue(Key, CurCount) and (CurCount > 0) then
-          FMatrixData[Key] := FMatrixData[Key] / CurCount;
+          FMatrixData[Key] := AverageValue(FMatrixData[Key], CurCount);
       end;
       for RowIdx in FRowTotals.Keys do
       begin
         if FCounts.TryGetValue('R' + IntToStr(RowIdx), CurCount) and (CurCount > 0) then
-          FRowTotals[RowIdx] := FRowTotals[RowIdx] / CurCount;
+          FRowTotals[RowIdx] := AverageValue(FRowTotals[RowIdx], CurCount);
       end;
       for ColIdx in FColTotals.Keys do
       begin
         if FCounts.TryGetValue('C' + IntToStr(ColIdx), CurCount) and (CurCount > 0) then
-          FColTotals[ColIdx] := FColTotals[ColIdx] / CurCount;
+          FColTotals[ColIdx] := AverageValue(FColTotals[ColIdx], CurCount);
       end;
       if FCounts.TryGetValue('G', CurCount) and (CurCount > 0) then
-        FGrandTotal := FGrandTotal / CurCount;
+        FGrandTotal := AverageValue(FGrandTotal, CurCount);
     end;
     
     {$IFDEF DEBUG}
@@ -433,8 +436,8 @@ begin
   if FCellFormat <> '' then
   begin
     try
-      if VarType(AValue) in [varDouble, varSingle, varCurrency, varInteger, varSmallint, varShortInt, varByte, varWord, varLongWord, varInt64] then
-        Result := FormatFloat(FCellFormat, AValue)
+      if VarIsNumberValue(AValue) then
+        Result := FormatNumberVariant(FCellFormat, AValue)
       else
         Result := VarToStrDef(AValue, '');
     except

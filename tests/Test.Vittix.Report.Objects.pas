@@ -40,9 +40,11 @@ uses
   System.SysUtils,
   System.Variants,
   Data.DB,
+  Data.FmtBcd,
   Data.SqlTimSt,
   Datasnap.DBClient,
   Vittix.Report.Context,
+  Vittix.Report.UserDataSet,
   Vittix.Report.Objects;
 
 type
@@ -80,6 +82,41 @@ type
     procedure Test_FontAssignment_CopiesIntoOwnedInstance_NoAliasing;
     [Test]
     procedure Test_TimestampVariant_UsesDateDisplayFormat;
+  end;
+
+  { DisplayFormat on Firebird-style DECIMAL/NUMERIC fields.  These arrive as
+    FMTBcd custom variants and used to be formatted as dates, so '0.00'
+    printed 0.00 for every amount. }
+  [TestFixture]
+  TFieldDisplayFormatTests = class
+  private
+    FSavedSettings: TFormatSettings;
+    FSourceValue: Variant;
+    procedure SourceGetValue(Sender: TObject; const AFieldName: string;
+      var AValue: Variant);
+    procedure SourceEof(Sender: TObject; var AEof: Boolean);
+    { Formats AValue as delivered by a TVittixUserDataSet. }
+    function FormatVariant(const AValue: Variant;
+      const ADisplayFormat: string): string;
+    { Round-trips AValue ('' = NULL) through an ftFMTBcd dataset field. }
+    function FormatBcdField(const AValue, ADisplayFormat: string;
+      AScale: Integer = 2): string;
+  public
+    [Setup]
+    procedure Setup;
+    [TearDown]
+    procedure TearDown;
+
+    [Test] procedure Test_Bcd_Amount_FixedDecimals;
+    [Test] procedure Test_Bcd_Quantity_OptionalDecimals;
+    [Test] procedure Test_Bcd_Negative;
+    [Test] procedure Test_Bcd_Zero;
+    [Test] procedure Test_Bcd_Null_IsBlank;
+    [Test] procedure Test_Bcd_HalfRoundsAwayFromZero;
+    [Test] procedure Test_Bcd_Scientific;
+    [Test] procedure Test_Bcd_LargeAmounts_KeepAllDigits;
+    [Test] procedure Test_OtherNumericVariants_UseNumberFormat;
+    [Test] procedure Test_SQLTimeStamp_StillUsesDateFormat;
   end;
 
   { Minimal TReportObject derivative whose Draw records the
@@ -326,7 +363,197 @@ begin
   end;
 end;
 
+{ TFieldDisplayFormatTests }
+
+procedure TFieldDisplayFormatTests.Setup;
+begin
+  FSavedSettings := FormatSettings;
+  FormatSettings := TFormatSettings.Invariant;
+end;
+
+procedure TFieldDisplayFormatTests.TearDown;
+begin
+  FormatSettings := FSavedSettings;
+end;
+
+procedure TFieldDisplayFormatTests.SourceGetValue(Sender: TObject;
+  const AFieldName: string; var AValue: Variant);
+begin
+  AValue := FSourceValue;
+end;
+
+procedure TFieldDisplayFormatTests.SourceEof(Sender: TObject;
+  var AEof: Boolean);
+begin
+  AEof := False;
+end;
+
+function TFieldDisplayFormatTests.FormatVariant(const AValue: Variant;
+  const ADisplayFormat: string): string;
+var
+  Source: TVittixUserDataSet;
+  Field: TReportFieldObject;
+  Ctx: TExpressionContext;
+begin
+  FSourceValue := AValue;
+  Source := TVittixUserDataSet.Create(nil);
+  Field := TReportFieldObject.Create;
+  try
+    Source.OnGetValue := SourceGetValue;
+    Source.OnEof := SourceEof; // marks the source as active
+    Ctx := Default(TExpressionContext);
+    Ctx.UserDataSet := Source;
+    Field.DataField := 'V';
+    Field.DisplayFormat := ADisplayFormat;
+    Result := Field.ResolveDisplayText(Ctx);
+  finally
+    Field.Free;
+    Source.Free;
+  end;
+end;
+
+function TFieldDisplayFormatTests.FormatBcdField(const AValue,
+  ADisplayFormat: string; AScale: Integer): string;
+var
+  DS: TClientDataSet;
+  Def: TFieldDef;
+  Field: TReportFieldObject;
+  Ctx: TExpressionContext;
+begin
+  DS := TClientDataSet.Create(nil);
+  Field := TReportFieldObject.Create;
+  try
+    Def := DS.FieldDefs.AddFieldDef;
+    Def.Name := 'AMOUNT';
+    Def.DataType := ftFMTBcd;
+    Def.Precision := 32;
+    Def.Size := AScale;
+    DS.CreateDataSet;
+    DS.Append;
+    if AValue <> '' then
+      DS.FieldByName('AMOUNT').AsBCD :=
+        StrToBcd(AValue, TFormatSettings.Invariant);
+    DS.Post;
+    DS.First;
+
+    if AValue <> '' then
+      Assert.IsTrue(VarIsFMTBcd(DS.FieldByName('AMOUNT').Value),
+        'fixture must expose the FMTBcd custom variant');
+    Ctx := Default(TExpressionContext);
+    Ctx.DataSet := DS;
+    Field.DataField := 'AMOUNT';
+    Field.DisplayFormat := ADisplayFormat;
+    Result := Field.ResolveDisplayText(Ctx);
+  finally
+    Field.Free;
+    DS.Free;
+  end;
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_Amount_FixedDecimals;
+begin
+  Assert.AreEqual('1234.50', FormatBcdField('1234.5', '0.00'));
+  Assert.AreEqual('1,234.50', FormatBcdField('1234.5', '#,##0.00'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_Quantity_OptionalDecimals;
+begin
+  Assert.AreEqual('2.5', FormatBcdField('2.5', '0.###', 3));
+  Assert.AreEqual('12', FormatBcdField('12', '0.###', 3));
+  Assert.AreEqual('0.125', FormatBcdField('0.125', '0.###', 3));
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_Negative;
+begin
+  Assert.AreEqual('-1234.50', FormatBcdField('-1234.5', '0.00'));
+  Assert.AreEqual('(1,234.50)',
+    FormatBcdField('-1234.5', '#,##0.00;(#,##0.00)'));
+  Assert.AreEqual('0.00', FormatBcdField('-0.001', '0.00', 3),
+    'a value that rounds to zero must not print as -0.00');
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_Zero;
+begin
+  Assert.AreEqual('0.00', FormatBcdField('0', '0.00'));
+  Assert.AreEqual('0', FormatBcdField('0', '0.###', 3));
+  Assert.AreEqual('-', FormatBcdField('0', '0.00;-0.00;-'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_Null_IsBlank;
+begin
+  Assert.AreEqual('', FormatBcdField('', '0.00'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_HalfRoundsAwayFromZero;
+begin
+  // Same rounding a float or currency field gets from FormatFloat.
+  Assert.AreEqual('0.13', FormatBcdField('0.125', '0.00', 3));
+  Assert.AreEqual('-0.13', FormatBcdField('-0.125', '0.00', 3));
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_Scientific;
+begin
+  Assert.AreEqual('1.23E+03', FormatBcdField('1234', '0.00E+00'));
+  Assert.AreEqual('1.23E+20',
+    FormatBcdField('123000000000000000000', '0.00E+00'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_Bcd_LargeAmounts_KeepAllDigits;
+begin
+  // The whole DECIMAL(18,2) range; a Double keeps only 15-16 digits.
+  Assert.AreEqual('1,234,567,890,123,456.78',
+    FormatBcdField('1234567890123456.78', '#,##0.00'));
+  Assert.AreEqual('-9999999999999999.99',
+    FormatBcdField('-9999999999999999.99', '0.00'));
+  // Beyond Extended precision as well.
+  Assert.AreEqual('92,233,720,368,547,758.07',
+    FormatBcdField('92233720368547758.07', '#,##0.00'));
+  Assert.AreEqual('123456789012345678901234.56',
+    FormatBcdField('123456789012345678901234.56', '0.00'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_OtherNumericVariants_UseNumberFormat;
+var
+  V: Variant;
+begin
+  V := UInt64(1234);
+  Assert.AreEqual(Integer(varUInt64), Integer(VarType(V)));
+  Assert.AreEqual('1234.00', FormatVariant(V, '0.00'));
+  V := Currency(1234.5);
+  Assert.AreEqual('1234.50', FormatVariant(V, '0.00'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_SQLTimeStamp_StillUsesDateFormat;
+var
+  DS: TClientDataSet;
+  Field: TReportFieldObject;
+  Ctx: TExpressionContext;
+begin
+  DS := TClientDataSet.Create(nil);
+  Field := TReportFieldObject.Create;
+  try
+    DS.FieldDefs.Add('POSTED_AT', ftTimeStamp);
+    DS.CreateDataSet;
+    DS.Append;
+    DS.FieldByName('POSTED_AT').Value :=
+      VarSQLTimeStampCreate(EncodeDate(2026, 1, 15) +
+        EncodeTime(10, 30, 0, 0));
+    DS.Post;
+    DS.First;
+    Assert.IsTrue(VarIsSQLTimeStamp(DS.FieldByName('POSTED_AT').Value));
+    Ctx := Default(TExpressionContext);
+    Ctx.DataSet := DS;
+    Field.DataField := 'POSTED_AT';
+    Field.DisplayFormat := 'dd/mm/yyyy hh:nn';
+    Assert.AreEqual('15/01/2026 10:30', Field.ResolveDisplayText(Ctx));
+  finally
+    Field.Free;
+    DS.Free;
+  end;
+end;
+
 initialization
+  TDUnitX.RegisterTestFixture(TFieldDisplayFormatTests);
   TDUnitX.RegisterTestFixture(TRenderObjectInternalsTests);
   TDUnitX.RegisterTestFixture(TTextObjectFontTests);
 

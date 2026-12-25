@@ -20,6 +20,7 @@ uses
   System.Types,
   Vcl.Graphics,
   Data.DB,
+  Data.FmtBcd,
   Datasnap.DBClient,
   Vittix.Report.Context,
   Vittix.Report.Objects,
@@ -41,6 +42,16 @@ type
     procedure Test_TextCells_WithAverage_DoesNotRaise;
     [Test]
     procedure Test_NumericHappyPath_DrawsPopulatedGrid;
+    { DECIMAL cells arrive as FMTBcd variants: they must aggregate and format
+      exactly like the same values in a float column. }
+    [Test]
+    [TestCase('Sum', 'caSum,0.00')]
+    [TestCase('Average', 'caAverage,0.00')]
+    [TestCase('AverageUnformatted', 'caAverage,')]
+    [TestCase('Min', 'caMin,0.00')]
+    [TestCase('Max', 'caMax,0.00')]
+    procedure Test_BcdCells_RenderLikeFloatCells(
+      AAggregate: TCrossTabAggregate; const ACellFormat: string);
   end;
 
 implementation
@@ -228,6 +239,66 @@ begin
     end;
   finally
     DS.Free;
+  end;
+end;
+
+procedure TTestCrossTabHardening.Test_BcdCells_RenderLikeFloatCells(
+  AAggregate: TCrossTabAggregate; const ACellFormat: string);
+
+  function Render(AFieldType: TFieldType): TBitmap;
+  var
+    DS: TClientDataSet;
+    Def: TFieldDef;
+    ACT: TReportCrossTabObject;
+  begin
+    DS := TClientDataSet.Create(nil);
+    ACT := TReportCrossTabObject.Create;
+    try
+      DS.FieldDefs.Add('Region', ftString, 20);
+      DS.FieldDefs.Add('Product', ftString, 20);
+      Def := DS.FieldDefs.AddFieldDef;
+      Def.Name := 'Amount';
+      Def.DataType := AFieldType;
+      if AFieldType = ftFMTBcd then
+      begin
+        Def.Precision := 18;
+        Def.Size := 2;
+      end;
+      DS.CreateDataSet;
+      DS.AppendRecord(['East', 'A', 10.5]);
+      DS.AppendRecord(['East', 'A', 20.25]);
+      DS.AppendRecord(['East', 'A', 1.25]);
+      DS.AppendRecord(['East', 'B', -4.5]);
+      DS.AppendRecord(['West', 'A', 30]);
+      DS.First;
+      if AFieldType = ftFMTBcd then
+        Assert.IsTrue(VarIsFMTBcd(DS.FieldByName('Amount').Value),
+          'fixture must expose the FMTBcd custom variant');
+
+      ACT.RowField := 'Region';
+      ACT.ColumnField := 'Product';
+      ACT.CellField := 'Amount';
+      ACT.Aggregate := AAggregate;
+      ACT.CellFormat := ACellFormat;
+      RenderCrossTab(ACT, DS, Result);
+    finally
+      ACT.Free;
+      DS.Free;
+    end;
+  end;
+
+var
+  BmpFloat, BmpBcd: TBitmap;
+begin
+  BmpBcd := nil;
+  BmpFloat := Render(ftFloat);
+  try
+    BmpBcd := Render(ftFMTBcd);
+    Assert.IsFalse(BitmapsDiffer(BmpFloat, BmpBcd),
+      'BCD cells must render the same as equal float cells');
+  finally
+    BmpBcd.Free;
+    BmpFloat.Free;
   end;
 end;
 
