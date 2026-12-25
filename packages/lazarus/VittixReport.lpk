@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CONFIG>
+  <Package Version="5">
+    <PathDelim Value="\"/>
+    <Name Value="VittixReport"/>
+    <Type Value="RunTime"/>
+    <Author Value="Ketan Dholakia"/>
+    <CompilerOptions>
+      <Version Value="11"/>
+      <PathDelim Value="\"/>
+      <SearchPaths>
+        <IncludeFiles Value="..\..\source\ThirdParty\QRCodeGenLib\src\Include"/>
+        <OtherUnitFiles Value="..\..\source;..\..\source\ThirdParty\QRCodeGenLib\src\Interfaces;..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen;..\..\source\ThirdParty\QRCodeGenLib\src\Utils"/>
+        <UnitOutputDirectory Value="..\..\build\lazarus\VittixReport\$(TargetCPU)-$(TargetOS)-$(LCLWidgetType)"/>
+      </SearchPaths>
+      <Parsing>
+        <SyntaxOptions>
+          <SyntaxMode Value="delphiunicode"/>
+        </SyntaxOptions>
+      </Parsing>
+      <CodeGeneration>
+        <Optimizations>
+          <OptimizationLevel Value="2"/>
+        </Optimizations>
+      </CodeGeneration>
+      <Other>
+        <CustomOptions Value="-CF64 -FcUTF8"/>
+      </Other>
+    </CompilerOptions>
+    <Description Value="VittixReport: report engine, preview, printing and exports"/>
+    <Version Major="1"/>
+    <Files>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.pas"/>
+        <UnitName Value="Vittix.Compat"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.Graphics.pas"/>
+        <UnitName Value="Vittix.Compat.Graphics"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.JSON.pas"/>
+        <UnitName Value="Vittix.Compat.JSON"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.Messages.pas"/>
+        <UnitName Value="Vittix.Compat.Messages"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.Printers.pas"/>
+        <UnitName Value="Vittix.Compat.Printers"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.Windows.pas"/>
+        <UnitName Value="Vittix.Compat.Windows"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.XML.pas"/>
+        <UnitName Value="Vittix.Compat.XML"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Compat.Zip.pas"/>
+        <UnitName Value="Vittix.Compat.Zip"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Aggregates.pas"/>
+        <UnitName Value="Vittix.Report.Aggregates"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Bands.pas"/>
+        <UnitName Value="Vittix.Report.Bands"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Component.pas"/>
+        <UnitName Value="Vittix.Report.Component"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Context.pas"/>
+        <UnitName Value="Vittix.Report.Context"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.DataSources.pas"/>
+        <UnitName Value="Vittix.Report.DataSources"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Engine.pas"/>
+        <UnitName Value="Vittix.Report.Engine"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.CSV.pas"/>
+        <UnitName Value="Vittix.Report.Export.CSV"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.Commands.pas"/>
+        <UnitName Value="Vittix.Report.Export.Commands"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.Grid.pas"/>
+        <UnitName Value="Vittix.Report.Export.Grid"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.HTML.pas"/>
+        <UnitName Value="Vittix.Report.Export.HTML"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.PDF.pas"/>
+        <UnitName Value="Vittix.Report.Export.PDF"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.Text.pas"/>
+        <UnitName Value="Vittix.Report.Export.Text"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.VectorPDF.pas"/>
+        <UnitName Value="Vittix.Report.Export.VectorPDF"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.VectorPDF.EMF.pas"/>
+        <UnitName Value="Vittix.Report.Export.VectorPDF.EMF"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.VectorPDF.SVG.pas"/>
+        <UnitName Value="Vittix.Report.Export.VectorPDF.SVG"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.VectorPDF.Subset.pas"/>
+        <UnitName Value="Vittix.Report.Export.VectorPDF.Subset"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Export.XLSX.pas"/>
+        <UnitName Value="Vittix.Report.Export.XLSX"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expression.Diagnostics.pas"/>
+        <UnitName Value="Vittix.Report.Expression.Diagnostics"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expression.Evaluator.pas"/>
+        <UnitName Value="Vittix.Report.Expression.Evaluator"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expression.Language.pas"/>
+        <UnitName Value="Vittix.Report.Expression.Language"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expression.Migration.pas"/>
+        <UnitName Value="Vittix.Report.Expression.Migration"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expression.Mode.pas"/>
+        <UnitName Value="Vittix.Report.Expression.Mode"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expression.Tokenizer.pas"/>
+        <UnitName Value="Vittix.Report.Expression.Tokenizer"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expressions.pas"/>
+        <UnitName Value="Vittix.Report.Expressions"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Expressions.Compat.pas"/>
+        <UnitName Value="Vittix.Report.Expressions.Compat"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.FileSave.pas"/>
+        <UnitName Value="Vittix.Report.FileSave"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Interfaces.pas"/>
+        <UnitName Value="Vittix.Report.Interfaces"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.LayoutBookmarks.pas"/>
+        <UnitName Value="Vittix.Report.LayoutBookmarks"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.LayoutCache.pas"/>
+        <UnitName Value="Vittix.Report.LayoutCache"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.LayoutPagination.pas"/>
+        <UnitName Value="Vittix.Report.LayoutPagination"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.LoadResult.pas"/>
+        <UnitName Value="Vittix.Report.LoadResult"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.MemoExport.pas"/>
+        <UnitName Value="Vittix.Report.MemoExport"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Model.pas"/>
+        <UnitName Value="Vittix.Report.Model"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.ObjectRegistry.pas"/>
+        <UnitName Value="Vittix.Report.ObjectRegistry"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Objects.pas"/>
+        <UnitName Value="Vittix.Report.Objects"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Objects.Barcode.pas"/>
+        <UnitName Value="Vittix.Report.Objects.Barcode"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Objects.Chart.pas"/>
+        <UnitName Value="Vittix.Report.Objects.Chart"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Objects.CrossTab.pas"/>
+        <UnitName Value="Vittix.Report.Objects.CrossTab"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Objects.Table.pas"/>
+        <UnitName Value="Vittix.Report.Objects.Table"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Objects.Unknown.pas"/>
+        <UnitName Value="Vittix.Report.Objects.Unknown"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.PagePlanner.pas"/>
+        <UnitName Value="Vittix.Report.PagePlanner"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.PageSettings.pas"/>
+        <UnitName Value="Vittix.Report.PageSettings"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Preview.pas"/>
+        <UnitName Value="Vittix.Report.Preview"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.PrintMapping.pas"/>
+        <UnitName Value="Vittix.Report.PrintMapping"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Renderer.pas"/>
+        <UnitName Value="Vittix.Report.Renderer"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.ScriptHost.Adapter.pas"/>
+        <UnitName Value="Vittix.Report.ScriptHost.Adapter"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Scripting.pas"/>
+        <UnitName Value="Vittix.Report.Scripting"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Serializer.pas"/>
+        <UnitName Value="Vittix.Report.Serializer"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.TraversalDiagnostics.pas"/>
+        <UnitName Value="Vittix.Report.TraversalDiagnostics"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Undo.pas"/>
+        <UnitName Value="Vittix.Report.Undo"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.UserDataSet.pas"/>
+        <UnitName Value="Vittix.Report.UserDataSet"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Utils.pas"/>
+        <UnitName Value="Vittix.Report.Utils"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Interfaces\QlpIQrCode.pas"/>
+        <UnitName Value="QlpIQrCode"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Interfaces\QlpIQrSegment.pas"/>
+        <UnitName Value="QlpIQrSegment"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Interfaces\QlpIQrTemplate.pas"/>
+        <UnitName Value="QlpIQrTemplate"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Interfaces\QlpIReedSolomonGenerator.pas"/>
+        <UnitName Value="QlpIReedSolomonGenerator"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpBitBuffer.pas"/>
+        <UnitName Value="QlpBitBuffer"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpQrCode.pas"/>
+        <UnitName Value="QlpQrCode"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpQrCodeCommons.pas"/>
+        <UnitName Value="QlpQrCodeCommons"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpQrSegment.pas"/>
+        <UnitName Value="QlpQrSegment"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpQrSegmentMode.pas"/>
+        <UnitName Value="QlpQrSegmentMode"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpQrTemplate.pas"/>
+        <UnitName Value="QlpQrTemplate"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\QRCodeGen\QlpReedSolomonGenerator.pas"/>
+        <UnitName Value="QlpReedSolomonGenerator"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Utils\QlpArrayUtils.pas"/>
+        <UnitName Value="QlpArrayUtils"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Utils\QlpBits.pas"/>
+        <UnitName Value="QlpBits"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Utils\QlpConverters.pas"/>
+        <UnitName Value="QlpConverters"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Utils\QlpGuard.pas"/>
+        <UnitName Value="QlpGuard"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\ThirdParty\QRCodeGenLib\src\Utils\QlpQRCodeGenLibTypes.pas"/>
+        <UnitName Value="QlpQRCodeGenLibTypes"/>
+      </Item>
+    </Files>
+    <RequiredPkgs>
+      <Item>
+        <PackageName Value="Printer4Lazarus"/>
+      </Item>
+      <Item>
+        <PackageName Value="LCL"/>
+      </Item>
+      <Item>
+        <PackageName Value="FCL"/>
+      </Item>
+    </RequiredPkgs>
+    <UsageOptions>
+      <UnitPath Value="$(PkgOutDir)"/>
+    </UsageOptions>
+    <PublishOptions>
+      <Version Value="2"/>
+    </PublishOptions>
+  </Package>
+</CONFIG>

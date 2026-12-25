@@ -1,0 +1,62 @@
+<#
+  Builds the Lazarus packages and the Lazarus demo, then lets the demo export its
+  reports. Uses its own Lazarus settings in build\lazarus, not yours, and does not
+  install anything into the IDE.
+
+  Usage:
+    powershell -NoProfile -ExecutionPolicy Bypass -File tools\fpc\build_packages.ps1
+    ... -Lazarus D:\lazarus     (default: C:\lazarus)
+
+  Exit codes: 0 = passed, 1 = build or check failure, 2 = environment error.
+  PowerShell 5.1 compatible.
+#>
+[CmdletBinding()]
+param([string]$Lazarus = 'C:\lazarus')
+
+$ErrorActionPreference = 'Stop'
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$LazBuild = Join-Path $Lazarus 'lazbuild.exe'
+if (-not (Test-Path $LazBuild)) {
+  Write-Host "Environment error: $LazBuild not found; pass -Lazarus." -ForegroundColor Red
+  exit 2
+}
+
+function Stop-Failed([string]$Message) {
+  Write-Host "LAZARUS PACKAGES FAILED: $Message" -ForegroundColor Red
+  exit 1
+}
+
+# A unit missing from the package would be compiled again into every project.
+$Package = "$Root\packages\lazarus\VittixReport.lpk"
+$Listed = @(([xml](Get-Content -Raw $Package)).SelectNodes('//Files/Item/UnitName') |
+  ForEach-Object { $_.Value })
+$Missing = @(Get-Content "$PSScriptRoot\units.txt" | Where-Object { $_ -and $_ -notin $Listed })
+if ($Missing) { Stop-Failed "not in VittixReport.lpk: $($Missing -join ', ')" }
+
+$Out = Join-Path $Root 'build\lazarus'
+if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
+New-Item -ItemType Directory -Force "$Out\config" | Out-Null
+
+# The design package and the demo see only the compiled units of the runtime
+# package, so this also shows that those can be used without the source.
+foreach ($Item in 'packages\lazarus\VittixReport.lpk',
+    'packages\lazarus\VittixReportDesign.lpk', 'demo\lazarus\VittixLazDemo.lpi') {
+  $Log = & $LazBuild "--pcp=$Out\config" "--lazarusdir=$Lazarus" -B "$Root\$Item" 2>&1
+  if ($LASTEXITCODE -ne 0) {
+    $Log | Select-String 'Error|Fatal' | Select-Object -First 20 | ForEach-Object { Write-Host $_ }
+    Stop-Failed $Item
+  }
+  Write-Host "Built $Item"
+}
+
+$Demo = Start-Process "$Root\demo\lazarus\VittixLazDemo.exe" -PassThru `
+  -ArgumentList '--check', "`"$Out\exports`""
+$null = $Demo.Handle # keeps ExitCode readable
+if (-not $Demo.WaitForExit(60000)) { $Demo.Kill(); Stop-Failed 'the demo did not end' }
+if ($Demo.ExitCode -ne 0) {
+  Get-Content "$Out\exports\*.messages" -ErrorAction SilentlyContinue | Write-Host
+  Stop-Failed 'the demo reported an error'
+}
+$Files = @(Get-ChildItem "$Out\exports" | Where-Object Length -gt 100)
+if ($Files.Count -ne 10) { Stop-Failed "expected 10 exported files, found $($Files.Count)" }
+Write-Host 'LAZARUS PACKAGES PASSED' -ForegroundColor Green
