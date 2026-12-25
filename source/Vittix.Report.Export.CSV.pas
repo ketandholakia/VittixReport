@@ -3,9 +3,9 @@ unit Vittix.Report.Export.CSV;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
+  Classes,
+  SysUtils,
+  Generics.Collections,
   Vittix.Report.Export.Commands;
 
 type
@@ -35,7 +35,7 @@ type
 implementation
 
 uses
-  System.Generics.Defaults,
+  Generics.Defaults,
   Vittix.Report.Export.Grid;
 
 type
@@ -97,10 +97,33 @@ begin
   else if AOptions.FormulaProtection and (Result = '=') then
     Result := '''=';
   if (Result <> '') and
-     ((Result.IndexOf(AOptions.Delimiter) >= 0) or (Result.IndexOf('"') >= 0) or
-      (Result.IndexOf(#13) >= 0) or (Result.IndexOf(#10) >= 0) or
+     ((Pos(AOptions.Delimiter, Result) > 0) or (Pos('"', Result) > 0) or
+      (Pos(#13, Result) > 0) or (Pos(#10, Result) > 0) or
       (Result[1] = ' ') or (Result[Length(Result)] = ' ')) then
     Result := '"' + StringReplace(Result, '"', '""', [rfReplaceAll]) + '"';
+end;
+
+type
+  { The write step for WriteAtomic. }
+  TCSVFileWrite = class
+    Pages: TObjectList<TReportExportPage>;
+    Options: TReportCSVOptions;
+    procedure Save(AStream: TStream);
+  end;
+
+procedure TCSVFileWrite.Save(AStream: TStream);
+begin
+  TReportCSVExporter.ExportToStream(Pages, AStream, Options);
+end;
+
+function CompareCSVCells(const L, R: TCSVCell): Integer;
+begin
+  Result := L.Page - R.Page;
+  if Result = 0 then
+    Result := CompareColumnPosition(L.Section, L.Column, L.X, L.Y,
+      R.Section, R.Column, R.X, R.Y);
+  if Result = 0 then
+    Result := L.Order - R.Order;
 end;
 
 function CollectCells(APages: TObjectList<TReportExportPage>;
@@ -157,16 +180,7 @@ begin
       Tops.Free;
     end;
 
-    Result.Sort(TComparer<TCSVCell>.Construct(
-      function(const L, R: TCSVCell): Integer
-      begin
-        Result := L.Page - R.Page;
-        if Result = 0 then
-          Result := CompareColumnPosition(L.Section, L.Column, L.X, L.Y,
-            R.Section, R.Column, R.X, R.Y);
-        if Result = 0 then
-          Result := L.Order - R.Order;
-      end));
+    Result.Sort(TComparer<TCSVCell>.Construct(CompareCSVCells));
   except
     Result.Free;
     raise;
@@ -272,15 +286,17 @@ class procedure TReportCSVExporter.ExportToFile(
   APages: TObjectList<TReportExportPage>; const AFileName: string;
   const AOptions: TReportCSVOptions);
 var
-  Options: TReportCSVOptions;
+  Writer: TCSVFileWrite;
 begin
-  Options := AOptions;
   // Temp file and swap, so a failed export never leaves a partial target.
-  TReportExportFileWriter.WriteAtomic(AFileName,
-    procedure(AStream: TStream)
-    begin
-      ExportToStream(APages, AStream, Options);
-    end);
+  Writer := TCSVFileWrite.Create;
+  try
+    Writer.Pages := APages;
+    Writer.Options := AOptions;
+    TReportExportFileWriter.WriteAtomic(AFileName, Writer.Save);
+  finally
+    Writer.Free;
+  end;
 end;
 
 end.

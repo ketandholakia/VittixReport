@@ -3,11 +3,11 @@ unit Vittix.Report.ScriptHost.Adapter;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils, System.Generics.Collections,
+  Classes,
+  SysUtils, Generics.Collections,
   System.UITypes,
-  Data.DB,
-  Vcl.Graphics,
+  DB,
+  Graphics,
   Vittix.Report.Objects,
   Vittix.Report.Context,
   Vittix.Report.Utils,
@@ -116,6 +116,7 @@ var
   Current: string;
   Parts: TStringList;
 begin
+  Result := nil;
   Parts := TStringList.Create;
   try
     InQuote := False;
@@ -146,7 +147,10 @@ begin
       Inc(I);
     end;
     Parts.Add(Current);
-    Result := Parts.ToStringArray;
+    // Not ToStringArray: Free Pascal's returns 8-bit strings.
+    SetLength(Result, Parts.Count);
+    for I := 0 to Parts.Count - 1 do
+      Result[I] := Parts[I];
   finally
     Parts.Free;
   end;

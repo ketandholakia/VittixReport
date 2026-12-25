@@ -488,10 +488,10 @@ begin
   // head.checkSumAdjustment = 0xB1B0AFBA - total file checksum.
   TotalChecksum := 0;
   for I := 0 to NumOut - 1 do
-    TotalChecksum := Cardinal(Int64(TotalChecksum) + Int64(TableChecksums[I]));
-  TotalChecksum := Cardinal(Int64(TotalChecksum) +
-    Int64(TableChecksum(Out, 0, HeaderSize)));
-  Adjustment := Cardinal($B1B0AFBA) - TotalChecksum;
+    TotalChecksum := (Int64(TotalChecksum) + TableChecksums[I]) and $FFFFFFFF;
+  TotalChecksum := (Int64(TotalChecksum) +
+    TableChecksum(Out, 0, HeaderSize)) and $FFFFFFFF;
+  Adjustment := (Int64($B1B0AFBA) - TotalChecksum) and $FFFFFFFF;
 
   for I := 0 to NumOut - 1 do
     if TableTags[TableOutIdx[I]] = TAG_head then

@@ -3,10 +3,13 @@
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  Vcl.Graphics,
-  Data.DB,
+  Classes,
+  Generics.Collections,
+  Graphics,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
+  DB,
   Vittix.Report.Model,
   Vittix.Report.UserDataSet,
   Vittix.Report.Engine,
@@ -109,10 +112,14 @@ type
 implementation
 
 uses
-  System.Types,
+  Types,
   Vittix.Report.Objects,
-  Vcl.Printers,
+  Printers,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows;
+{$ELSE}
   Winapi.Windows;
+{$ENDIF}
 
 { ================= Render Page ================= }
 
@@ -120,7 +127,7 @@ constructor TRenderPage.Create(AWidth, AHeight: Integer);
 begin
   FWidth := AWidth;
   FHeight := AHeight;
-  FMetafile := Vcl.Graphics.TMetafile.Create;
+  FMetafile := TMetafile.Create;
   // The raster bitmap is deliberately NOT created here: Render must not
   // allocate a full-page raster for a page the consumer may never need
   // (GAP-005/P2). It is materialised by GetBitmap on first access.
@@ -141,13 +148,13 @@ end;
   TReportRenderer.Render, so visual output is unchanged; it simply happens on
   demand instead of for every page. Repeated access returns the same cached
   instance and does not rasterise again. }
-function TRenderPage.GetBitmap: Vcl.Graphics.TBitmap;
+function TRenderPage.GetBitmap: Graphics.TBitmap;
 var
   R: TRect;
 begin
   if not Assigned(FBitmap) then
   begin
-    FBitmap := Vcl.Graphics.TBitmap.Create;
+    FBitmap := Graphics.TBitmap.Create;
     FBitmap.SetSize(FWidth, FHeight);
     FBitmap.Canvas.Brush.Color := clWhite;
     FBitmap.Canvas.FillRect(Rect(0, 0, FWidth, FHeight));

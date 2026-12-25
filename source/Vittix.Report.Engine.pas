@@ -27,13 +27,16 @@
 interface
 
 uses
-  System.UITypes, System.Classes,
-  System.SysUtils,
-  System.Types,
-  System.Generics.Collections,
-  Vcl.Graphics,
-  System.Variants,
-  Data.DB,
+  System.UITypes, Classes,
+  SysUtils,
+  Types,
+  Generics.Collections,
+  Graphics,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
+  Variants,
+  DB,
   Vittix.Report.Model,
   Vittix.Report.Bands,
   Vittix.Report.Objects,
@@ -395,7 +398,7 @@ procedure CaptureExportObjectCommand(
 
   public
     // IInterface implementation
-    function QueryInterface(const IID: TGUID; out Obj): HResult; stdcall;
+    function QueryInterface({$IFDEF FPC}constref{$ELSE}const{$ENDIF} IID: TGUID; out Obj): HResult; stdcall;
     function _AddRef: Integer; stdcall;
     function _Release: Integer; stdcall;
 
@@ -530,11 +533,17 @@ procedure CaptureExportObjectCommand(
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  System.Math,
+{$ENDIF}
+  Math,
   System.IOUtils,
-  System.TypInfo,
-  Vcl.Imaging.PNGImage,
+  TypInfo,
+{$IFNDEF FPC}
+  PNGImage,
+{$ENDIF}
   Vittix.Report.Expressions,    // TReportExpression.Evaluate — for PrintWhen
   Vittix.Report.Serializer,
   Vittix.Report.Utils,          // DataSetSupportsBookmarks, SafeRecordCount
@@ -543,7 +552,10 @@ uses
   Vittix.Report.Objects.Table,
   Vittix.Report.Objects.Chart,
   Vittix.Report.Objects.CrossTab,
-  System.Generics.Defaults;
+  Generics.Defaults
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 function BookmarksEqual(const ALeft, ARight: TBookmark): Boolean;
 var
@@ -2891,7 +2903,7 @@ var
   D: Double;
   S: string;
 begin
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit(#1 + 'N');
   case VarType(V) and varTypeMask of
     varSmallint, varInteger, varSingle, varDouble, varCurrency,
@@ -3533,7 +3545,7 @@ procedure TReportEngine.CaptureObjectAsImage(AObject: TReportObject;
   const AContext: TExpressionContext);
 var
   R: TRect;
-  Bmp: Vcl.Graphics.TBitmap;
+  Bmp: Graphics.TBitmap;
   Png: TPngImage;
   ImgCmd: TReportExportImageCommand;
   TempFile: string;
@@ -3550,7 +3562,7 @@ begin
   if (R.Width <= 0) or (R.Height <= 0) then
     Exit;
 
-  Bmp := Vcl.Graphics.TBitmap.Create;
+  Bmp := Graphics.TBitmap.Create;
   try
     Bmp.SetSize(R.Width, R.Height);
     Bmp.Canvas.Brush.Color := clWhite;
@@ -3602,7 +3614,7 @@ begin
   AObject.CaptureExportCommands(Context, Self);
 end;
 
-function TReportEngine.QueryInterface(const IID: TGUID; out Obj): HResult;
+function TReportEngine.QueryInterface({$IFDEF FPC}constref{$ELSE}const{$ENDIF} IID: TGUID; out Obj): HResult;
 begin
   if GetInterface(IID, Obj) then
     Result := 0

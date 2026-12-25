@@ -42,8 +42,8 @@ unit Vittix.Report.Expression.Migration;
 interface
 
 uses
-  System.SysUtils,
-  System.Variants,
+  SysUtils,
+  Variants,
   Vittix.Report.Context,
   Vittix.Report.Expression.Mode,
   Vittix.Report.Expression.Diagnostics;

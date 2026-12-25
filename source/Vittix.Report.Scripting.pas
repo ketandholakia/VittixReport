@@ -3,7 +3,7 @@ unit Vittix.Report.Scripting;
 interface
 
 uses
-  System.Classes,
+  Classes,
   Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.Model;

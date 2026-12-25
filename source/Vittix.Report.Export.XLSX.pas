@@ -3,12 +3,16 @@ unit Vittix.Report.Export.XLSX;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  System.Generics.Defaults,
-  System.Zip,
-  Vcl.Graphics,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Generics.Defaults,
+{$IFDEF FPC}
+  Vittix.Compat.Zip,
+{$ELSE}
+  Zip,
+{$ENDIF}
+  Graphics,
   Vittix.Report.Export.Commands;
 
 const
@@ -34,11 +38,18 @@ type
 implementation
 
 uses
-  System.Character,
-  System.Math,
-  System.StrUtils,
-  System.Types,
+  Character,
+  Math,
+  StrUtils,
+  Types,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Export.Grid;
 
 type
@@ -66,16 +77,39 @@ type
     Color: TColor;
   end;
 
+  { The write step for WriteAtomic. }
+  TXLSXFileWrite = class
+    Pages: TObjectList<TReportExportPage>;
+    procedure Save(AStream: TStream);
+  end;
+
+procedure TXLSXFileWrite.Save(AStream: TStream);
+begin
+  TReportXLSXExporter.ExportToStream(Pages, AStream);
+end;
+
+function CompareXLSXCells(const Left, Right: TXLSXCell): Integer;
+begin
+  Result := Left.PageIndex - Right.PageIndex;
+  if Result = 0 then
+    Result := CompareColumnPosition(Left.Section, Left.Column, Left.X,
+      Left.Y, Right.Section, Right.Column, Right.X, Right.Y);
+end;
+
 class procedure TReportXLSXExporter.ExportToFile(APages: TObjectList<TReportExportPage>;
   const AFileName: string);
+var
+  Writer: TXLSXFileWrite;
 begin
   // R-14: temp file + swap, so a failed export never truncates/leaves a
   // partial target.
-  TReportExportFileWriter.WriteAtomic(AFileName,
-    procedure(AStream: TStream)
-    begin
-      ExportToStream(APages, AStream);
-    end);
+  Writer := TXLSXFileWrite.Create;
+  try
+    Writer.Pages := APages;
+    TReportExportFileWriter.WriteAtomic(AFileName, Writer.Save);
+  finally
+    Writer.Free;
+  end;
 end;
 
 // ---------------------------------------------------------------------------
@@ -115,7 +149,8 @@ function ColorToARGB(AColor: TColor): string;
 begin
   // TColor is $00BBGGRR; OOXML wants FFRRGGBB.
   Result := Format('FF%.2X%.2X%.2X',
-    [GetRValue(AColor), GetGValue(AColor), GetBValue(AColor)]);
+    [GetRValue(COLORREF(AColor)), GetGValue(COLORREF(AColor)),
+     GetBValue(COLORREF(AColor))]);
 end;
 
 // XML 1.0 permits #x9 (tab), #xA (LF), #xD (CR) and #x20..#xD7FF plus
@@ -522,14 +557,7 @@ begin
     end;
 
     // Sort by page, then by Y and X, a column at a time
-    AllCells.Sort(TComparer<TXLSXCell>.Construct(
-      function(const Left, Right: TXLSXCell): Integer
-      begin
-        Result := Left.PageIndex - Right.PageIndex;
-        if Result = 0 then
-          Result := CompareColumnPosition(Left.Section, Left.Column, Left.X,
-            Left.Y, Right.Section, Right.Column, Right.X, Right.Y);
-      end));
+    AllCells.Sort(TComparer<TXLSXCell>.Construct(CompareXLSXCells));
 
     // R-04: establish one geometry-derived column map for the whole
     // workbook. Per-row ordinal numbering shifted later cells left whenever

@@ -22,14 +22,21 @@
 interface
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows, Vittix.Compat.Messages,
+{$ELSE}
   Winapi.Messages,
-  System.Classes,
-  System.Types,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.Controls,
-  Vcl.Graphics,
-  Vcl.Printers,
+{$ENDIF}
+  Classes,
+  Types,
+  SysUtils,
+  Generics.Collections,
+  Controls,
+  Graphics,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
+  Printers,
   Vittix.Report.PageSettings,
   Vittix.Report.PrintMapping,
   Vittix.Report.Renderer;
@@ -44,7 +51,7 @@ type
 
   TVittixReportPreview = class(TCustomControl)
   private
-    FMetafilePages: TObjectList<Vcl.Graphics.TMetafile>; // owned vector pages
+    FMetafilePages: TObjectList<TMetafile>; // owned vector pages
     FPageIndex:  Integer;
     FZoomPercent: Integer;
     FOnPageChanged: TNotifyEvent;
@@ -152,8 +159,14 @@ type
       read FZoomPercent write SetZoomPercent default 100;
     property PageIndex: Integer
       read FPageIndex write SetPageIndex;
+{$IFDEF FPC} // a record cannot be published
+  public
+{$ENDIF}
     property Margins: TReportMargins
       read FMargins write SetMargins;
+{$IFDEF FPC}
+  published
+{$ENDIF}
     property ShowMarginOverlay: Boolean
       read FShowMarginOverlay write FShowMarginOverlay default True;
     property OnPageChanged: TNotifyEvent
@@ -167,8 +180,10 @@ procedure Register;
 implementation
 
 uses
+{$IFNDEF FPC}
   Winapi.Windows,
-  System.Math;
+{$ENDIF}
+  Math;
 
 { ================= Constructor / Destructor ================= }
 
@@ -178,7 +193,7 @@ begin
   DoubleBuffered := True;
   Color          := clGray;
   FZoomPercent   := 100;
-  FMetafilePages := TObjectList<Vcl.Graphics.TMetafile>.Create(True); // owns vector pages
+  FMetafilePages := TObjectList<TMetafile>.Create(True); // owns vector pages
   FMargins       := TReportMargins.Default;
   FHighlightCurrent := -1;
   FShowMarginOverlay := True;
@@ -201,7 +216,7 @@ end;
 procedure TVittixReportPreview.LoadFromRenderer(ARenderer: TReportRenderer);
 var
   i:    Integer;
-  MetaCopy: Vcl.Graphics.TMetafile;
+  MetaCopy: TMetafile;
 begin
   FMetafilePages.Clear;
   FPageIndex := 0;
@@ -221,7 +236,7 @@ begin
   // raster never has to exist at all.
   for i := 0 to ARenderer.Pages.Count - 1 do
   begin
-    MetaCopy := Vcl.Graphics.TMetafile.Create;
+    MetaCopy := TMetafile.Create;
     MetaCopy.Assign(ARenderer.Pages[i].Metafile);
     FMetafilePages.Add(MetaCopy);
   end;
@@ -510,7 +525,7 @@ procedure TVittixReportPreview.PaintHighlights(const APageRect: TRect;
 var
   I: Integer;
   HR: TRect;
-  Bmp: Vcl.Graphics.TBitmap;
+  Bmp: Graphics.TBitmap;
   Blend: TBlendFunction;
 begin
   if Length(FHighlights) = 0 then
@@ -519,7 +534,7 @@ begin
   Blend.BlendFlags := 0;
   Blend.SourceConstantAlpha := 110;
   Blend.AlphaFormat := 0;
-  Bmp := Vcl.Graphics.TBitmap.Create;
+  Bmp := Graphics.TBitmap.Create;
   try
     Bmp.PixelFormat := pf24bit;
     for I := 0 to High(FHighlights) do
@@ -539,7 +554,7 @@ begin
       else
         Bmp.Canvas.Brush.Color := TColor($0000E0FF);  // yellow: other matches
       Bmp.Canvas.FillRect(Rect(0, 0, Bmp.Width, Bmp.Height));
-      Winapi.Windows.AlphaBlend(Canvas.Handle, HR.Left, HR.Top, Bmp.Width,
+      {$IFDEF FPC}Vittix.Compat.Windows{$ELSE}Winapi.Windows{$ENDIF}.AlphaBlend(Canvas.Handle, HR.Left, HR.Top, Bmp.Width,
         Bmp.Height, Bmp.Canvas.Handle, 0, 0, Bmp.Width, Bmp.Height, Blend);
     end;
   finally
@@ -549,7 +564,7 @@ end;
 
 procedure TVittixReportPreview.Paint;
 var
-  PageMeta: Vcl.Graphics.TMetafile;
+  PageMeta: TMetafile;
   Scale:   Double;
   W, H:   Integer;
   R:      TRect;
@@ -621,7 +636,7 @@ end;
 procedure TVittixReportPreview.PaintPageThumbnail(ACanvas: TCanvas;
   const ADest: TRect; APageIndex: Integer);
 var
-  Meta: Vcl.Graphics.TMetafile;
+  Meta: TMetafile;
   R: TRect;
   OldBrush: TColor;
   OldStyle: TBrushStyle;
@@ -767,7 +782,7 @@ procedure TVittixReportPreview.Print(const AOptions: TPrintJobOptions);
 var
   n:     Integer;
   Pages: TArray<Integer>;
-  Meta:  Vcl.Graphics.TMetafile;
+  Meta:  TMetafile;
   R:     TRect;
   State: TPrintJobDeviceState;
 begin

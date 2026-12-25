@@ -3,9 +3,13 @@ unit Vittix.Report.Export.VectorPDF.SVG;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types, System.Math, System.StrUtils,
-  System.Variants,
-  Xml.XMLDoc, Xml.XMLIntf,
+  SysUtils, Classes, Types, Math, StrUtils,
+  Variants,
+{$IFDEF FPC}
+  Vittix.Compat.XML,
+{$ELSE}
+  XMLDoc, XMLIntf,
+{$ENDIF}
   Vittix.Report.Export.Commands;
 
 function TryDrawSVGToPDFCommands(ACommand: TReportExportImageCommand;
@@ -14,13 +18,13 @@ function TryDrawSVGToPDFCommands(ACommand: TReportExportImageCommand;
 implementation
 
 uses
-  Vcl.Graphics;
+  Graphics;
 
 function PdfNumber(const V: Double): AnsiString;
 var
   FS: TFormatSettings;
 begin
-  FS := TFormatSettings.Create('en-US');
+  FS := TFormatSettings.Invariant;
   Result := AnsiString(FloatToStr(RoundTo(V, -3), FS));
 end;
 

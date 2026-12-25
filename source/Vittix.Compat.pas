@@ -8,10 +8,12 @@ unit Vittix.Compat;
   clause, inside $IFDEF FPC, so these versions win over Math and StrUtils.
 }
 
+{$MODESWITCH TYPEHELPERS}
+
 interface
 
 uses
-  SysUtils, System.IOUtils, System.NetEncoding;
+  Classes, SysUtils, Generics.Defaults, System.IOUtils, System.NetEncoding;
 
 type
   { A method here; Delphi's also takes anonymous methods, which FPC lacks. }
@@ -27,15 +29,45 @@ type
     constructor Create(ACapacity: Integer = 256);
     function Append(AChar: Char): TStringBuilder; overload;
     function Append(const AText: string): TStringBuilder; overload;
+    { AStart counts from 0, as in Delphi. }
+    function Append(const AText: string; AStart, ACount: Integer): TStringBuilder; overload;
     function ToString: string; reintroduce;
     property Length: Integer read FLength;
+  end;
+
+  { For dictionaries with string keys that ignore case. FPC's compares ANSI. }
+  TIStringComparer = class(TInterfacedObject, IEqualityComparer<string>)
+  public
+    class function Ordinal: IEqualityComparer<string>; static;
+    function Equals(const ALeft, ARight: string): Boolean; reintroduce;
+    function GetHashCode(const AValue: string): UInt32; reintroduce;
+  end;
+
+  { Writes the encoding's byte-order mark first when the stream is at its
+    start, as Delphi does. }
+  TStreamWriter = class
+  private
+    FStream: TStream;
+    FEncoding: TEncoding;
+    FBuffer: TStringBuilder;
+  public
+    constructor Create(AStream: TStream; AEncoding: TEncoding);
+    destructor Destroy; override;
+    procedure Flush;
+    procedure Write(const AText: string);
+    procedure WriteLine(const AText: string);
+  end;
+
+  TCharHelper = type helper for Char
+    function IsHighSurrogate: Boolean;
   end;
 
   { FPC 3.2.4's WriteAllText writes the wrong memory, and neither text method
     handles the byte-order mark that Delphi writes and skips. }
   TFileHelper = class helper for TFile
+    class function ReadAllText(const APath: string): string; overload; static;
     class function ReadAllText(const APath: string;
-      const AEncoding: TEncoding): string; static;
+      const AEncoding: TEncoding): string; overload; static;
     class procedure WriteAllBytes(const APath: string;
       const ABytes: TBytes); static;
     { Without an encoding: UTF-8 and no byte-order mark. }
@@ -50,6 +82,8 @@ type
   TNetEncodingHelper = class helper for TNetEncoding
     function DecodeStringToBytes(const AText: string): TBytes;
     function EncodeBytesToString(const ABytes: TBytes): string;
+    { FPC 3.2.4 writes the wrong bytes. }
+    function Encode(AInput, AOutput: TStream): Integer; overload;
   end;
 
 { Rounds half to even after scaling up by the power of ten, as Delphi does.
@@ -60,10 +94,11 @@ function RoundTo(const AValue: Double; const ADigit: Integer): Double;
 { Ignores case for every letter. FPC's StrUtils version folds ASCII only. }
 function ContainsText(const AText, ASubText: string): Boolean;
 
+procedure RaiseLastOSError(ACode: Integer; const AExtra: string); overload;
+
 implementation
 
-uses
-  Classes;
+
 
 constructor TStringBuilder.Create(ACapacity: Integer);
 begin
@@ -96,9 +131,22 @@ begin
   Result := Self;
 end;
 
+function TStringBuilder.Append(const AText: string;
+  AStart, ACount: Integer): TStringBuilder;
+begin
+  if (AStart < 0) or (ACount < 0) or (AStart + ACount > System.Length(AText)) then
+    raise EArgumentOutOfRangeException.Create('TStringBuilder range');
+  Result := Append(Copy(AText, AStart + 1, ACount));
+end;
+
 function TStringBuilder.ToString: string;
 begin
   Result := Copy(FText, 1, FLength);
+end;
+
+class function TFileHelper.ReadAllText(const APath: string): string;
+begin
+  Result := ReadAllText(APath, TEncoding.UTF8);
 end;
 
 class function TFileHelper.ReadAllText(const APath: string;
@@ -188,6 +236,17 @@ begin
   SetLength(Result, Count);
 end;
 
+function TNetEncodingHelper.Encode(AInput, AOutput: TStream): Integer;
+var
+  Bytes: TBytes;
+begin
+  SetLength(Bytes, AInput.Size - AInput.Position);
+  AInput.ReadBuffer(Pointer(Bytes)^, Length(Bytes));
+  Bytes := TEncoding.UTF8.GetBytes(EncodeBytesToString(Bytes));
+  Result := Length(Bytes);
+  AOutput.WriteBuffer(Pointer(Bytes)^, Result);
+end;
+
 function TNetEncodingHelper.EncodeBytesToString(const ABytes: TBytes): string;
 var
   Text: TStringBuilder;
@@ -259,6 +318,95 @@ end;
 function ContainsText(const AText, ASubText: string): Boolean;
 begin
   Result := Pos(UnicodeUpperCase(ASubText), UnicodeUpperCase(AText)) > 0;
+end;
+
+{ TIStringComparer }
+
+class function TIStringComparer.Ordinal: IEqualityComparer<string>;
+begin
+  Result := TIStringComparer.Create;
+end;
+
+function TIStringComparer.Equals(const ALeft, ARight: string): Boolean;
+begin
+  Result := UnicodeLowerCase(ALeft) = UnicodeLowerCase(ARight);
+end;
+
+function TIStringComparer.GetHashCode(const AValue: string): UInt32;
+var
+  C: Char;
+begin
+  // FNV-1a over the lower-case text; overflow is intended.
+  {$PUSH}{$Q-}{$R-}
+  Result := 2166136261;
+  for C in UnicodeLowerCase(AValue) do
+    Result := (Result xor Ord(C)) * 16777619;
+  {$POP}
+end;
+
+{ TStreamWriter }
+
+constructor TStreamWriter.Create(AStream: TStream; AEncoding: TEncoding);
+var
+  Mark: TBytes;
+begin
+  inherited Create;
+  FStream := AStream;
+  FEncoding := AEncoding;
+  FBuffer := TStringBuilder.Create;
+  if FStream.Position = 0 then
+  begin
+    Mark := FEncoding.GetPreamble;
+    if Length(Mark) > 0 then
+      FStream.WriteBuffer(Mark[0], Length(Mark));
+  end;
+end;
+
+destructor TStreamWriter.Destroy;
+begin
+  Flush;
+  FBuffer.Free;
+  inherited;
+end;
+
+procedure TStreamWriter.Flush;
+var
+  Bytes: TBytes;
+begin
+  Bytes := FEncoding.GetBytes(FBuffer.ToString);
+  FreeAndNil(FBuffer);
+  FBuffer := TStringBuilder.Create;
+  if Length(Bytes) > 0 then
+    FStream.WriteBuffer(Bytes[0], Length(Bytes));
+end;
+
+procedure TStreamWriter.Write(const AText: string);
+begin
+  FBuffer.Append(AText);
+end;
+
+procedure TStreamWriter.WriteLine(const AText: string);
+begin
+  FBuffer.Append(AText).Append(#13#10);
+  if FBuffer.Length > 1 shl 20 then
+    Flush;
+end;
+
+{ TCharHelper }
+
+function TCharHelper.IsHighSurrogate: Boolean;
+begin
+  Result := (Self >= #$D800) and (Self <= #$DBFF);
+end;
+
+procedure RaiseLastOSError(ACode: Integer; const AExtra: string);
+var
+  E: EOSError;
+begin
+  E := EOSError.CreateFmt('System Error.  Code: %d.'#13#10'%s%s',
+    [ACode, SysErrorMessage(ACode), AExtra]);
+  E.ErrorCode := ACode;
+  raise E;
 end;
 
 initialization

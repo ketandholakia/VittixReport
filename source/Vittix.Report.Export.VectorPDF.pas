@@ -3,18 +3,30 @@ unit Vittix.Report.Export.VectorPDF;
 interface
 
 uses
-  System.Classes,
+  Classes,
   System.IOUtils,
-  System.Math,
-  System.StrUtils,
-  System.SysUtils,
-  System.Types,
-  System.ZLib,
+  Math,
+  StrUtils,
+  SysUtils,
+  Types,
+{$IFDEF FPC}
+  ZStream,
+{$ELSE}
+  ZLib,
+{$ENDIF}
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Graphics,
-  Vcl.Imaging.jpeg,
-  Vcl.Imaging.pngimage,
-  Vcl.Imaging.GIFImg,
+{$ENDIF}
+  Graphics,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ELSE}
+  jpeg,
+  pngimage,
+  GIFImg,
+{$ENDIF}
   Vittix.Report.Export.VectorPDF.SVG,
   Vittix.Report.Export.VectorPDF.EMF,
   Vittix.Report.Export.VectorPDF.Subset,
@@ -118,8 +130,12 @@ procedure SetReportVectorPdfTestHooks(AWriteHook: TReportPdfWriteHook;
 implementation
 
 uses
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ELSE}
   Winapi.AclAPI,
   Winapi.AccCtrl,
+{$ENDIF}
   Vittix.Report.Utils;
 
 {$IFDEF VITTIX_REPORT_TESTS}
@@ -192,7 +208,7 @@ begin
   if AFileName = '' then
     raise EArgumentException.Create('AFileName is required');
 
-  Stream := TFileStream.Create(AFileName, fmCreate);
+  Stream := TFileStream.Create(AFileName, Classes.fmCreate);
   try
     ExportDocument(ADocument, Stream);
   finally
@@ -858,13 +874,13 @@ var
     if (Metrics.otmfsType and $0002) <> 0 then
       Exit;
 
-    FontDataSize := GetFontData(MeasureBmp.Canvas.Handle, 0, 0, nil, 0);
+    FontDataSize := {$IFDEF FPC}GetFontDataTable{$ELSE}GetFontData{$ENDIF}(MeasureBmp.Canvas.Handle, 0, 0, nil, 0);
     if FontDataSize = GDI_ERROR then
       Exit;
 
     SetLength(AFontBytes, FontDataSize);
     if (FontDataSize > 0) and
-       (GetFontData(MeasureBmp.Canvas.Handle, 0, 0, @AFontBytes[0], FontDataSize) = GDI_ERROR) then
+       ({$IFDEF FPC}GetFontDataTable{$ELSE}GetFontData{$ENDIF}(MeasureBmp.Canvas.Handle, 0, 0, @AFontBytes[0], FontDataSize) = GDI_ERROR) then
       Exit;
 
     AOutlineMetrics := Metrics^;
@@ -1240,7 +1256,7 @@ var
       Input.Position := 0;
       Output := TMemoryStream.Create;
       try
-        Compressor := TCompressionStream.Create(System.ZLib.clDefault, Output);
+        Compressor := TCompressionStream.Create({$IFDEF FPC}ZStream{$ELSE}ZLib{$ENDIF}.clDefault, Output);
         try
           Compressor.CopyFrom(Input, 0);
         finally
@@ -1687,7 +1703,7 @@ var
     if AWidthPx <= 0 then
       Exit;
     if TextHeightPx <= 0 then
-      TextHeightPx := System.Math.Max(AText.FontSize + 2, 1);
+      TextHeightPx := Math.Max(AText.FontSize + 2, 1);
     AHeightPx := TextHeightPx;
 
     Bitmap := TBitmap.Create;

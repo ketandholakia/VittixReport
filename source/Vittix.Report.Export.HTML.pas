@@ -3,10 +3,10 @@
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.Graphics,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Graphics,
   Vittix.Report.Export.Commands;
 
 type
@@ -19,13 +19,22 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
   System.NetEncoding,
   System.IOUtils,
-  System.StrUtils,
-  System.Math,
-  Vcl.Imaging.jpeg,
-  Vcl.Imaging.pngimage;
+  StrUtils,
+  Math,
+{$IFDEF FPC}
+  Vittix.Compat,
+  Vittix.Compat.Graphics;
+{$ELSE}
+  jpeg,
+  pngimage;
+{$ENDIF}
 
 function ColorToHTML(AColor: TColor): string;
 var
@@ -54,7 +63,7 @@ begin
   try
     Fs := TFileStream.Create(ASource, fmOpenRead or fmShareDenyNone);
     try
-      Ss := TStringStream.Create('');
+      Ss := TStringStream.Create('', TEncoding.ASCII);
       try
         TNetEncoding.Base64.Encode(Fs, Ss);
         ABase64Data := 'data:' + MimeType + ';base64,' + Ss.DataString;
@@ -194,15 +203,31 @@ begin
   Result := StringReplace(Result, '''', '&#39;', [rfReplaceAll]);
 end;
 
+type
+  { The write step for WriteAtomic. }
+  THTMLFileWrite = class
+    Document: TReportExportDocument;
+    procedure Save(AStream: TStream);
+  end;
+
+procedure THTMLFileWrite.Save(AStream: TStream);
+begin
+  TReportHTMLExporter.ExportDocument(Document, AStream);
+end;
+
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; const AFileName: string);
+var
+  Writer: THTMLFileWrite;
 begin
   // R-14: temp file + swap, so a failed export never truncates/leaves a
   // partial target.
-  TReportExportFileWriter.WriteAtomic(AFileName,
-    procedure(AStream: TStream)
-    begin
-      ExportDocument(ADocument, AStream);
-    end);
+  Writer := THTMLFileWrite.Create;
+  try
+    Writer.Document := ADocument;
+    TReportExportFileWriter.WriteAtomic(AFileName, Writer.Save);
+  finally
+    Writer.Free;
+  end;
 end;
 
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; AStream: TStream);
