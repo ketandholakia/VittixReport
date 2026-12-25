@@ -92,6 +92,12 @@ type
 function RoundTo(const AValue: Double; const ADigit: Integer): Double;
 
 { Ignores case for every letter. FPC's StrUtils version folds ASCII only. }
+{ Free Pascal keeps the sign of a value that rounds to zero ("-0.00") and
+  ignores the number format when the wanted section is empty ("0.0;;"). }
+function FormatFloat(const AFormat: string; AValue: Double): string; overload;
+function FormatFloat(const AFormat: string; AValue: Double;
+  const ASettings: TFormatSettings): string; overload;
+
 function ContainsText(const AText, ASubText: string): Boolean;
 
 procedure RaiseLastOSError(ACode: Integer; const AExtra: string); overload;
@@ -291,6 +297,83 @@ begin
     Result := Result * 10;
     Dec(AExponent);
   end;
+end;
+
+{ Splits a number format at its semicolons. APlaceholders gets the placeholders of
+  the first section only, without literal text. }
+function SplitFormat(const AFormat: string; out APlaceholders: string): TArray<string>;
+var
+  I, Start: Integer;
+  Quote: Char;
+begin
+  Result := nil;
+  APlaceholders := '';
+  Quote := #0;
+  Start := 1;
+  for I := 1 to Length(AFormat) do
+    if Quote <> #0 then
+    begin
+      if AFormat[I] = Quote then
+        Quote := #0;
+    end
+    else
+      case AFormat[I] of
+        '"', '''': Quote := AFormat[I];
+        ';':
+          begin
+            Result := Result + [Copy(AFormat, Start, I - Start)];
+            Start := I + 1;
+          end;
+        '0', '#', '.', 'E', 'e':
+          if Result = nil then
+            APlaceholders := APlaceholders + AFormat[I];
+      end;
+  Result := Result + [Copy(AFormat, Start, MaxInt)];
+end;
+
+function RoundsToZero(const APlaceholders: string; AValue: Double): Boolean;
+var
+  Digit: Char;
+begin
+  // No placeholder means general format; E means scientific.
+  Result := (APlaceholders <> '') and (Pos('E', UpperCase(APlaceholders)) = 0);
+  if Result then
+    for Digit in SysUtils.FormatFloat(APlaceholders, Abs(AValue)) do
+      if (Digit >= '1') and (Digit <= '9') then
+        Exit(False);
+end;
+
+function FormatFloat(const AFormat: string; AValue: Double;
+  const ASettings: TFormatSettings): string;
+var
+  Sections: TArray<string>;
+  Placeholders, Used: string;
+  Decimals: Integer;
+begin
+  Used := AFormat;
+  Sections := SplitFormat(AFormat, Placeholders);
+  if (AValue < 0) and (Length(Sections) > 1) and (Sections[1] = '') then
+    Used := Sections[0]
+  else if (AValue = 0) and (Length(Sections) > 2) and (Sections[2] = '') then
+    Used := Sections[0];
+
+  if ((Length(Sections) = 1) or (Used <> AFormat)) and
+     RoundsToZero(Placeholders, AValue) then
+  begin
+    AValue := Abs(AValue);
+    // Delphi drops optional decimals ("0.###") only below this limit.
+    Decimals := 0;
+    if Pos('.', Placeholders) > 0 then
+      Decimals := Length(Placeholders) - Pos('.', Placeholders);
+    if AValue < 1 / PowerOfTen(Decimals + 1) then
+      AValue := 0;
+  end;
+  Result := SysUtils.FormatFloat(Used, AValue, ASettings);
+end;
+
+function FormatFloat(const AFormat: string; AValue: Double): string;
+begin
+  Result := FormatFloat(AFormat, AValue, FormatSettings);
 end;
 
 function RoundTo(const AValue: Double; const ADigit: Integer): Double;
