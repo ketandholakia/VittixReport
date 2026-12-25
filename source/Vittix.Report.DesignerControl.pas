@@ -419,6 +419,9 @@ procedure Register;
 
 implementation
 
+uses
+  Vittix.Report.Utils;
+
 const
   BAND_COLORS: array[TReportBandType] of TColor = (
     $00FFF0F0,  // btReportTitle   pale rose
@@ -1924,7 +1927,7 @@ begin
         for Obj in BL.Band.Children do
           Obj.Draw(MetaCanvas, Ctx);
       finally
-        RestoreDC(MetaCanvas.Handle, -1);
+        RestoreCanvasDC(MetaCanvas);
       end;
     end;
   except
@@ -2029,7 +2032,7 @@ begin
     for Obj in BL.Band.Children do
       Obj.Draw(ACanvas, Ctx);
   finally
-    Winapi.Windows.RestoreDC(ACanvas.Handle, SaveDC);
+    RestoreCanvasDC(ACanvas, SaveDC);
   end;
 end;
 

@@ -1200,7 +1200,7 @@ begin
           end;
         finally
           FOverlayBand.Bounds := OverlayOldBounds;
-          RestoreDC(FCanvas.Handle, -1);
+          RestoreCanvasDC(FCanvas);
         end;
       end;
     except
@@ -1756,7 +1756,7 @@ begin
               FPageHeight);
             AState.MasterBand.Draw(FCanvas, SubCtx);
           finally
-            RestoreDC(FCanvas.Handle, -1);
+            RestoreCanvasDC(FCanvas);
           end;
           Exit;
         end;
@@ -2680,7 +2680,7 @@ begin
       FExportOriginY := 0;
       for I := AdjustedCount - 1 downto 0 do
         AdjustedObjs[I].Bounds := OriginalBounds[I];
-      RestoreDC(FCanvas.Handle, -1);
+      RestoreCanvasDC(FCanvas);
     end;
 
     // Phase C: continuation is owned by the engine stream stack and flushed

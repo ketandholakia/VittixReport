@@ -165,6 +165,14 @@ const
 /// </summary>
 procedure NormalizeFontToReferenceDPI(AFont: TFont);
 
+/// <summary>
+///   Use instead of RestoreDC on the DC of a TCanvas.  RestoreDC puts the
+///   older font, pen and brush back into the DC, but the canvas believes its
+///   own are still selected, and draws the next text or line with the older
+///   ones unless a property changes in between.
+/// </summary>
+procedure RestoreCanvasDC(ACanvas: TCanvas; ASavedDC: Integer = -1);
+
 implementation
 
 uses
@@ -173,12 +181,10 @@ uses
   StrUtils,
   TypInfo,
   Vittix.Report.UserDataSet
-{$IFDEF DEBUG}
 {$IFDEF FPC}
   , Windows, Vittix.Compat.Windows
 {$ELSE}
   , Winapi.Windows
-{$ENDIF}
 {$ENDIF};
 
 {$IFDEF DEBUG}
@@ -478,6 +484,12 @@ begin
   PointSize := AFont.Size;
   AFont.PixelsPerInch := VITTIX_REFERENCE_DPI;
   AFont.Size := PointSize;
+end;
+
+procedure RestoreCanvasDC(ACanvas: TCanvas; ASavedDC: Integer);
+begin
+  RestoreDC(ACanvas.Handle, ASavedDC);
+  ACanvas.Refresh; // selects its font, pen and brush again on next use
 end;
 
 {$IFDEF DEBUG}

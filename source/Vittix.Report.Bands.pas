@@ -188,7 +188,7 @@ begin
       if Obj.Visible then
         DrawReportObjectWithHooks(Obj, C, Context);
   finally
-    RestoreDC(C.Handle, -1);
+    RestoreCanvasDC(C);
   end;
 end;
 

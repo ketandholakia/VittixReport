@@ -48,6 +48,7 @@ TESTS = [
     "Test.Vittix.Report.Expressions",
     "Test.Vittix.Report.FileCompatibility",
     "Test.Vittix.Report.FileSave",
+    "Test.Vittix.Report.CanvasState",
     "Test.Vittix.Report.FontDecorations",
     "Test.Vittix.Report.GroupPageBreaks",
     "Test.Vittix.Report.ImagePathPolicy",

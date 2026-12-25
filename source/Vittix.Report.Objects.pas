@@ -2619,7 +2619,7 @@ begin
       if Y >= TR.Bottom then Break;
     end;
   finally
-    RestoreDC(C.Handle, -1);
+    RestoreCanvasDC(C);
   end;
 
   if FSelected then DrawSelection(C);
@@ -2848,7 +2848,7 @@ begin
               SetViewportOrgEx(C.Handle, R.Left + 2, DrawY, nil);
               MasterBand.Draw(C, SubCtx);
             finally
-              RestoreDC(C.Handle, -1);
+              RestoreCanvasDC(C);
             end;
             Inc(DrawY, MasterBand.Height);
           end;
@@ -2859,7 +2859,7 @@ begin
           DS.EnableControls;
       end;
     finally
-      RestoreDC(C.Handle, -1);
+      RestoreCanvasDC(C);
       if HasSaveBM and (SaveBM <> nil) and DS.BookmarkValid(SaveBM) then
         DS.GotoBookmark(SaveBM);
       if HasSaveBM and (SaveBM <> nil) then
@@ -2952,7 +2952,7 @@ begin
             SetViewportOrgEx(ACanvas.Handle, RowX, Session.RowTop, nil);
             MasterBand.Draw(ACanvas, SubCtx);
           finally
-            RestoreDC(ACanvas.Handle, -1);
+            RestoreCanvasDC(ACanvas);
           end;
         end;
         ADS.Next;

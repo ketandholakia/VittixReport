@@ -593,7 +593,7 @@ begin
       Inc(Y, RowHeight);
     end;
   finally
-    RestoreDC(C.Handle, -1);
+    RestoreCanvasDC(C);
   end;
   
   if Selected then
