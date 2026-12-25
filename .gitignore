@@ -198,3 +198,6 @@ Thumbs.db
 *.rsj
 *.or
 backup/
+# Written by Lazarus on every package build
+packages/lazarus/VittixReport.pas
+packages/lazarus/VittixReportDesign.pas
