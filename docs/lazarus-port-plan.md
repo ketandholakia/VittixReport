@@ -1,6 +1,7 @@
 # Lazarus / Free Pascal port plan
 
-**Status:** Phase 0 done 2026-12-25, see [results](lazarus-port-phase0-results.md).
+**Status:** Phases 0 ([results](lazarus-port-phase0-results.md)) and 1 (section 9) done
+2026-12-25.
 Later phases are not approved; each needs owner approval (see `AGENTS.md`).
 **Basis:** source survey of `main` at `bd4e02a`. Effort sizes are estimates
 made before any code was compiled with Free Pascal (FPC).
@@ -63,7 +64,7 @@ compile. This is the main step in Phase 2.
 | Delphi dependency | Where | Lazarus approach |
 |---|---|---|
 | `System.*`, `Vcl.*`, `Data.*` unit names | Everywhere | Short names (`SysUtils`), resolved by Delphi unit scope names |
-| Inline variables (100+) | 14 units; most in `Engine`, `Export.HTML` | Move to `var` blocks (D5) |
+| Inline variables (133) | 13 units; most in `Engine`, `Export.HTML` | Moved to `var` blocks in Phase 1 (D5) |
 | Anonymous methods (about 25) | 10 units; most in `Component` | Named methods; FPC 3.2.4 does not support them |
 | `System.JSON` (300+ references) | `Serializer`, `Objects.Unknown` | Small `Vittix.Compat.JSON` unit with the same class names over `fpjson` |
 | `TMetafile` | `Engine`, `Renderer`, `Preview`, `Objects`, `DesignerControl`, `Interfaces`, PDF, email and EMF exporters, `Serializer` | `Vittix.Compat.Metafile`, a Windows EMF wrapper |
@@ -74,7 +75,7 @@ compile. This is the main step in Phase 2.
 | `System.Zip`, `Xml.XMLDoc` | `Export.XLSX`, `Export.VectorPDF.SVG` | FPC `zipper`, `DOM`/`XMLRead` |
 | `DesignIntf`, `DesignEditors` | `ComponentEditor`, `Reg` | `LazarusPackageIntf`, `ComponentEditors` |
 | FireDAC, ADO, madExcept | Designer application only | SQLdb; no madExcept |
-| DUnitX | Tests | FPCUnit, see section 6 |
+| DUnitX | Tests | Shared test bodies, see section 6 |
 
 The bundled QR code library already contains Free Pascal support.
 
@@ -176,8 +177,9 @@ cover everything the metafile records. This needs its own plan.
 - The existing DUnitX suite stays the reference and is not rewritten.
 - 64 of the test units name no Windows or VCL unit directly. They are the first
   candidates to port, though many still reach the main cluster.
-- Port tests alongside the units they cover. Prefer a thin assertion adapter so
-  test bodies can be shared; decide between that and FPCUnit copies in Phase 1.
+- Port tests alongside the units they cover. Decided in Phase 1: test bodies are
+  shared, not copied. `tools/fpc/port_tests.py` generates FPC units from the DUnitX
+  sources and lists every test it has to skip.
 - Generate reference data (JSON, page counts, export commands) from Delphi and
   compare it with the FPC output.
 - Cover empty datasets, null fields, large datasets, long wrapped text and images
@@ -198,3 +200,40 @@ cover everything the metafile records. This needs its own plan.
 3. Confirm the minimum Lazarus and FPC versions after Phase 0.
 4. Decide whether the designer (Phase 5) is wanted, or whether the runtime package
    is enough.
+
+## 9. Phase 1 results (2026-12-25)
+
+Branch `port/lazarus-phase1`. Run the FPC side with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\fpc\build.ps1
+```
+
+| Check | Result |
+|---|---|
+| FPC 3.2.4 Win64: 13 independent units | Build from the shared source |
+| FPC: shared tests | 114 of 114 pass, no leaks; 31 skipped (engine, model or legacy mode) |
+| Delphi Win32 suite | 1,721 of 1,746 pass, no leaks. The other 25 need a Firebird database and fail the same way on `main` |
+| Delphi `VittixRunner --strict` | 44 of 44 page-count baselines match |
+| Delphi packages, designer and demo | Build |
+| New compiler warnings | None |
+
+What changed:
+
+- 133 inline variables in 13 units moved to `var` sections with the types Delphi had
+  inferred.
+- The 13 units use short RTL names (`SysUtils`). Delphi finds them through a project's
+  unit scope names, which every project here sets and new Delphi projects have by
+  default. **A project that cleared its scope names must add `System` and `Data`.**
+- `Vittix.Compat` (FPC only) reproduces Delphi's `RoundTo` and `ContainsText` and sets
+  UTF-8 for `TStringList`.
+
+Findings for later phases:
+
+- `RoundTo` in `Vittix.Compat` matched Delphi Win64 bit for bit on 400,000 values.
+  Delphi Win32 calculates with 80-bit numbers and itself disagrees with Delphi Win64 on
+  0.85% of that sample, all halves. Compare Lazarus output with Win64.
+- FPC does not release an object created directly in a call to a `const` interface
+  parameter. `TVittixReport.ExportWith` has such a parameter, so check it in Phase 4.
+- FPC cannot create format settings from a locale name.
+- No FPC build runs in CI yet: the workflow's self-hosted runner is not registered.
