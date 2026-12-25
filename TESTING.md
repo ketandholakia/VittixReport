@@ -19,6 +19,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci_gate.ps1 -IncludePa
 share with this suite (needs Lazarus and Python; see `docs/lazarus-port-plan.md`).
 `tools\fpc\compare_render.ps1` renders the tracked reports with Delphi and Free Pascal and
 compares the results (also needs Pillow).
+`tools\fpc\build_packages.ps1` builds the Lazarus packages and demo, and lets the demo
+export its reports.
 
 `-IncludePackages` additionally builds the runtime package, the design package
 and the standalone designer. Logs land in `build\gate\`; informational

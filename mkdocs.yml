@@ -124,7 +124,8 @@ nav:
   - Development plan:
       - Full code analysis (source of truth): development-plan.md
       - Execution schedule (waves): execution-plan.md
-      - Lazarus port plan (proposed): lazarus-port-plan.md
+      - Using VittixReport with Lazarus: lazarus.md
+      - Lazarus port plan: lazarus-port-plan.md
       - Lazarus port Phase 0 results: lazarus-port-phase0-results.md
   - Project:
       - README: readme.md

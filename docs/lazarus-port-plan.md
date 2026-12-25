@@ -1,8 +1,8 @@
 # Lazarus / Free Pascal port plan
 
 **Status:** Phases 0 ([results](lazarus-port-phase0-results.md)), 1 (section 9), 2
-(section 10) and 3 (section 11) done 2026-12-25. For Phase 3, preview and printing still
-need the owner's hand checks.
+(section 10), 3 (section 11) and 4 (section 12) done 2026-12-25, except that printing
+and display scaling still need the owner's hand checks.
 Later phases are not approved; each needs owner approval (see `AGENTS.md`).
 **Basis:** source survey of `main` at `bd4e02a`. Effort sizes are estimates
 made before any code was compiled with Free Pascal (FPC).
@@ -360,3 +360,39 @@ Found in the Delphi code, not fixed:
 
 - `Export.PDF` looks up "Microsoft Print to PDF" without checking that it exists. If it
   is missing, the default printer would probably be used. Not tested.
+## 12. Phase 4 results (2026-12-25)
+
+Branch `port/lazarus-phase4`. Installation, use and differences are described in
+[Using VittixReport with Lazarus](lazarus.md). Build the packages and the demo, and let
+the demo export its reports (about 50 s), with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\fpc\build_packages.ps1
+```
+
+| Check | Result |
+|---|---|
+| `VittixReport.lpk` and `VittixReportDesign.lpk` | Build with `lazbuild` |
+| Installed into a copy of Lazarus 5.0RC2 with new settings | Lazarus rebuilds, starts and shows the "Vittix Reporting" page |
+| Demo on SQLdb and SQLite, an ordinary Lazarus project | Preview opens and "Fit Page" works; 2 reports exported to PDF, HTML, XLSX, CSV and text |
+| "Design Report..." with a stand-in for the designer | Changes come back, with accents intact; closing without saving changes nothing |
+| FPC 3.2.4 Win64: 52 units, now with `TVittixReport` | 1,165 of 1,165 tests pass, no leaks; 67 skipped |
+| Reports rendered, and report files saved, by Delphi and FPC | Equal: all 71 and all 83 |
+| Delphi Win32 suite | 1,737 of 1,762 pass, no leaks. The other 25 are the same Firebird tests as on `main` |
+| Delphi `VittixRunner --strict`, packages, designer and demo | 44 of 44 baselines match; all build |
+
+**Gate: met, except for printed output.** `Print` runs without an error, but no page was
+seen. "Microsoft Print to PDF" on the test PC fails with Windows error 126, and nothing
+was sent to the real printer.
+
+**Still to be checked by hand:** printing on a real printer, preview at 125% and 150%
+display scaling, and "Design Report..." with the real designer.
+
+What changed for Delphi:
+
+- `TPreparedEngineProc` and `TPreparedExportDocProc` in `Vittix.Report.Component` are now
+  method types (`of object`) instead of `reference to`, because Free Pascal 3.2.4 has no
+  anonymous methods. Only private methods use them, so no caller should notice.
+- `Vittix.Report.Aggregates` uses `Vittix.Report.Expressions` only in its implementation.
+  With the circular reference in its interface, Free Pascal stored an outdated checksum
+  and could not reuse the package's compiled units.
