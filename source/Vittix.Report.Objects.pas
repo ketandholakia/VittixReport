@@ -566,15 +566,17 @@ end;
 
 procedure TReportMemoObject.ExtendExportTextCommand(
   const Context: TExpressionContext; const ATextCmd: TReportExportTextCommand);
+var
+  Runs: TArray<Vittix.Report.MemoExport.TMemoRun>;
+  I: Integer;
 begin
   if not AllowHTML then
     Exit;
 
-  var Runs: TArray<Vittix.Report.MemoExport.TMemoRun>;
   Vittix.Report.MemoExport.ParseMemoRuns(ATextCmd.Text, ATextCmd.FontStyle,
     ATextCmd.FontColor, ATextCmd.FontName, ATextCmd.FontSize, True, Runs);
   SetLength(ATextCmd.Runs, Length(Runs));
-  for var I := 0 to High(Runs) do
+  for I := 0 to High(Runs) do
   begin
     ATextCmd.Runs[I].Text := Runs[I].Text;
     ATextCmd.Runs[I].FontName := Runs[I].FontName;
@@ -788,6 +790,8 @@ var
   BlobBytes: TBytes;
   BlobExt: string;
   ResolvedPath: string;
+  Ext: string;
+  IsVectorFormat: Boolean;
 begin
   if not Assigned(ASink) then
     Exit;
@@ -848,8 +852,8 @@ begin
   end;
   if (ImageSource <> '') and FileExists(ImageSource) then
   begin
-    var Ext := LowerCase(ExtractFileExt(ImageSource));
-    var IsVectorFormat := (Ext = '.svg') or (Ext = '.emf') or (Ext = '.wmf');
+    Ext := LowerCase(ExtractFileExt(ImageSource));
+    IsVectorFormat := (Ext = '.svg') or (Ext = '.emf') or (Ext = '.wmf');
     if IsVectorFormat or (Assigned(Picture.Graphic) and not Picture.Graphic.Empty) then
     begin
       if Stretch then
@@ -1451,6 +1455,10 @@ var
   DiagStr: string;
   DiagVal: Variant;
 {$ENDIF}
+  X: Integer;
+  Y: Integer;
+  TW: Integer;
+  TH: Integer;
 begin
   if not ShouldPrintObject(Self, Context) then Exit;
 
@@ -1575,10 +1583,10 @@ begin
     DrawText(C.Handle, PChar(S), Length(S), TR, Fmt)
   else
   begin
-    var X := TR.Left;
-    var Y := TR.Top;
-    var TW := C.TextWidth(S);
-    var TH := C.TextHeight(S);
+    X := TR.Left;
+    Y := TR.Top;
+    TW := C.TextWidth(S);
+    TH := C.TextHeight(S);
 
     case FHAlign of
       taRightJustify: X := TR.Right - TW;
@@ -2385,6 +2393,9 @@ var
   IsSpace: Boolean;
   DefaultH: Integer;
   Ch: Char;
+  TokenW: Integer;
+  CharText: string;
+  CharW: Integer;
 begin
   SetLength(Lines, 0);
   TotalHeight := 0;
@@ -2429,7 +2440,7 @@ begin
           Continue;
         end;
 
-        var TokenW := StyledTextWidth(C, BaseFont, Token, Run.Style, Run.FontName, Run.Size);
+        TokenW := StyledTextWidth(C, BaseFont, Token, Run.Style, Run.FontName, Run.Size);
 
         if (Line.Width + TokenW <= MaxWidth) or (Line.Width = 0) then
           AddLineSegment(Line, C, BaseFont, Token, Run.Style, Run.Color, Run.FontName, Run.Size)
@@ -2444,8 +2455,8 @@ begin
         begin
           for Ch in Token do
           begin
-            var CharText := string(Ch);
-            var CharW := StyledTextWidth(C, BaseFont, CharText, Run.Style, Run.FontName, Run.Size);
+            CharText := string(Ch);
+            CharW := StyledTextWidth(C, BaseFont, CharText, Run.Style, Run.FontName, Run.Size);
             if (Line.Width > 0) and (Line.Width + CharW > MaxWidth) then
               PushLine(Lines, Line, DefaultH, False);
             AddLineSegment(Line, C, BaseFont, CharText, Run.Style, Run.Color, Run.FontName, Run.Size);
@@ -2490,6 +2501,7 @@ var
   DrawFontColor: TColor;
   DrawBackground: TColor;
   DrawBorderColor: TColor;
+  BaseFont: TFont;
 begin
   if not ShouldPrintObject(Self, Context) then Exit;
 
@@ -2527,7 +2539,7 @@ begin
     Exit;
   end;
 
-  var BaseFont := TFont.Create;
+  BaseFont := TFont.Create;
   try
     BaseFont.Assign(FFont);
     BaseFont.Size := ResolveFontSize(Context);
@@ -2595,6 +2607,7 @@ var
   TotalH: Integer;
   MaxWidth: Integer;
   Needed: Integer;
+  BaseFont: TFont;
 begin
   Result := FBounds.Bottom;
   if not ShouldPrintObject(Self, Context) then Exit;
@@ -2618,7 +2631,7 @@ begin
     Exit;
   end;
 
-  var BaseFont := TFont.Create;
+  BaseFont := TFont.Create;
   try
     BaseFont.Assign(FFont);
     BaseFont.Size := ResolveFontSize(Context);

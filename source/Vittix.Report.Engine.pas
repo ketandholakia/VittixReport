@@ -738,6 +738,9 @@ procedure TReportEngine.Initialize(
   AUserDataSet:   TVittixUserDataSet;
   ANamedUserDataSets: TDictionary<string, TVittixUserDataSet>;
   AProgress:      IReportProgress);
+var
+  Pair: TPair<string, TDataSet>;
+  UserPair: TPair<string, TVittixUserDataSet>;
 begin
   FReport   := AReport;
   FDataSet  := ADataSet;
@@ -752,10 +755,10 @@ begin
   FDiagSeen := THashSet<string>.Create;
   FStreamStack := TObjectList<TSubReportStreamState>.Create(True);
   if Assigned(ANamedDataSets) then
-    for var Pair in ANamedDataSets do
+    for Pair in ANamedDataSets do
       FNamedDataSets.AddOrSetValue(Pair.Key, Pair.Value);
   if Assigned(ANamedUserDataSets) then
-    for var UserPair in ANamedUserDataSets do
+    for UserPair in ANamedUserDataSets do
       FNamedUserDataSets.AddOrSetValue(UserPair.Key, UserPair.Value);
   FProgress := AProgress;
   FPages    := TObjectList<TMetafile>.Create(True);
@@ -1016,16 +1019,19 @@ end;
 procedure TReportEngine.SetUpColumns;
 
   function HasSubReport(ABand: TReportBand): Boolean;
+  var
+    Child: TReportObject;
   begin
     Result := False;
     if Assigned(ABand) then
-      for var Child in ABand.Children do
+      for Child in ABand.Children do
         if Child is TReportSubReportObject then
           Exit(True);
   end;
 
 var
   Found: Boolean;
+  Band: TReportBand;
 begin
   FColumnCount := FReport.PageSettings.ColumnCount;
   if (FColumnCount > 1) and (ColumnWidth < 1) then
@@ -1034,11 +1040,11 @@ begin
     Exit;
 
   Found := HasSubReport(FMasterBand) or HasSubReport(FColumnHeaderBand);
-  for var Band in FDetailBands do
+  for Band in FDetailBands do
     Found := Found or HasSubReport(Band);
-  for var Band in FGroupHeaders do
+  for Band in FGroupHeaders do
     Found := Found or HasSubReport(Band);
-  for var Band in FGroupFooters do
+  for Band in FGroupFooters do
     Found := Found or HasSubReport(Band);
   if Found then
   begin
@@ -1119,6 +1125,9 @@ var
   Footer: TReportBand;
   KeepPage: Boolean;
   OverlayOldBounds: TRect;
+  Ctx2: TExpressionContext;
+  CanPrintBand: Boolean;
+  SavedRole: TReportExportBandRole;
 begin
   if not Assigned(FCanvas) then Exit;
 
@@ -1146,7 +1155,7 @@ begin
           OverlayOldBounds := FOverlayBand.Bounds;
           // Set band Bounds to full page so its children can use absolute positions
           FOverlayBand.Bounds := Rect(0, 0, FPageWidth, FPageHeight);
-          var Ctx2: TExpressionContext := Default(TExpressionContext);
+          Ctx2 := Default(TExpressionContext);
           Ctx2.ExpressionMode := ReportExpressionMode;
           Ctx2.Hooks := Self;
           Ctx2.DataSet    := FDataSet;
@@ -1162,12 +1171,12 @@ begin
           Ctx2.Variables   := FReport.Variables;
           Ctx2.Styles      := FReport.Styles;
           Ctx2.IsCountingPass := not FIsRenderingPass;
-          var CanPrintBand := True;
+          CanPrintBand := True;
           if FIsRenderingPass and Assigned(FOnBeforeBand) then
             FOnBeforeBand(Self, Self, FOverlayBand, Ctx2, CanPrintBand);
           if CanPrintBand then
           begin
-            var SavedRole := FExportBandRole;
+            SavedRole := FExportBandRole;
             FExportBandRole := ebrOverlay;
             try
               FOverlayBand.Draw(FCanvas, Ctx2);
@@ -1207,6 +1216,9 @@ function TReportEngine.ComputeEffectiveBandHeight(ABand: TReportBand;
 var
   Ctx: TExpressionContext;
   MaxBottom: Integer;
+  Child: TReportObject;
+  CB: Integer;
+  Natural: Integer;
 begin
   Result := 1;
   if not Assigned(ABand) then Exit;
@@ -1247,17 +1259,17 @@ begin
   Ctx.RowStreaming := True;
 
   MaxBottom := 0;
-  for var Child in ABand.Children do
+  for Child in ABand.Children do
     if Child.Visible then
     begin
-      var CB := Child.MeasuredBottom(FCanvas, Ctx);
+      CB := Child.MeasuredBottom(FCanvas, Ctx);
       if CB > MaxBottom then
         MaxBottom := CB;
     end;
 
   if MaxBottom > 0 then
   begin
-    var Natural := MaxBottom + 4; // same clearance logic as PrintBand
+    Natural := MaxBottom + 4; // same clearance logic as PrintBand
     if ABand.CanGrow and (Natural > Result) then
       Result := Natural;
     if ABand.CanShrink and (Natural < Result) and (Natural > 0) then
@@ -1269,12 +1281,14 @@ end;
 
 function TReportEngine.BandHasChildPageBreak(ABand: TReportBand;
   ABefore: Boolean): Boolean;
+var
+  Child: TReportObject;
 begin
   Result := False;
   if not Assigned(ABand) then
     Exit;
 
-  for var Child in ABand.Children do
+  for Child in ABand.Children do
     if Assigned(Child) and Child.Visible then
       if (ABefore and Child.PageBreakBefore) or
          ((not ABefore) and Child.PageBreakAfter) then
@@ -1977,6 +1991,7 @@ end;
 function TReportEngine.HasMasterLinkedDetailFor(AMasterDS: TDataSet): Boolean;
 var
   Band: TReportBand;
+  Pair: TPair<string, TDataSet>;
 begin
   Result := False;
   if not Assigned(AMasterDS) then
@@ -1986,7 +2001,7 @@ begin
        DataSetIsMasterLinked(ResolveBandDataSet(Band)) then
       Exit(True);
   if Assigned(FNamedDataSets) then
-    for var Pair in FNamedDataSets do
+    for Pair in FNamedDataSets do
       if (DataSetMasterSourceDataSet(Pair.Value) = AMasterDS) or
          DataSetIsMasterLinked(Pair.Value) then
         Exit(True);
@@ -2249,6 +2264,7 @@ var
   OpenedThisBreak: Boolean;
   ColumnHeaderH: Integer;
   PageBeforeColumnHeader: Integer;
+  ColumnBefore: Integer;
 begin
   OpenedThisBreak := False;
   for I := ABreakLevel to FGroupHeaders.Count - 1 do
@@ -2277,7 +2293,7 @@ begin
     begin
       ColumnHeaderH := ComputeEffectiveBandHeight(FColumnHeaderBand, FDataSet);
       PageBeforeColumnHeader := FPlanner.PageNumber;
-      var ColumnBefore := FColumnIndex;
+      ColumnBefore := FColumnIndex;
       EnsurePageSpaceForBand(FColumnHeaderBand, ColumnHeaderH, True);
       // A new page or column has already printed it.
       if (FPlanner.PageNumber = PageBeforeColumnHeader) and
@@ -2376,6 +2392,26 @@ var
   EffectiveH: Integer;
   GroupLevel: Integer;
   BaseCount: Integer;
+  StartY: Integer;
+  BandLeft: Integer;
+  BandWidth: Integer;
+  Ctx0: TExpressionContext;
+  PWResult: Variant;
+  ShouldPrint: Boolean;
+  CanPrintBand: Boolean;
+  MaxBottom: Integer;
+  Child: TReportObject;
+  CB: Integer;
+  Natural: Integer;
+  NewB: TRect;
+  SavedRole: TReportExportBandRole;
+  I: Integer;
+  FlushRan: Boolean;
+  S0: TSubReportStreamState;
+  NaturalEnd: Integer;
+  StackEnd: Integer;
+  LegacyEnd: Integer;
+  NewEnd: Integer;
 begin
   if not Assigned(ADataSet) then
     ADataSet := FDataSet;
@@ -2412,9 +2448,9 @@ begin
     PrintPageHeader(True);
   end;
 
-  var StartY := FPlanner.CursorY;
-  var BandLeft := FReport.PageSettings.Margins.Left;
-  var BandWidth := FPageWidth - FReport.PageSettings.Margins.Left -
+  StartY := FPlanner.CursorY;
+  BandLeft := FReport.PageSettings.Margins.Left;
+  BandWidth := FPageWidth - FReport.PageSettings.Margins.Left -
     FReport.PageSettings.Margins.Right;
   if InColumns(ABand) then
   begin
@@ -2439,7 +2475,7 @@ begin
   // Evaluate PrintWhen expression — skip band if result is falsy
   if ABand.PrintWhen <> '' then
   begin
-    var Ctx0: TExpressionContext := Default(TExpressionContext);
+    Ctx0 := Default(TExpressionContext);
     Ctx0.ExpressionMode := ReportExpressionMode;
     Ctx0.Hooks := Self;
     Ctx0.DataSet     := ADataSet;
@@ -2456,8 +2492,6 @@ begin
     Ctx0.Variables   := FReport.Variables;
     Ctx0.Styles      := FReport.Styles;
     Ctx0.IsCountingPass := not FIsRenderingPass;
-    var PWResult: Variant;
-    var ShouldPrint: Boolean;
     try
       PWResult := TReportExpression.Evaluate(ABand.PrintWhen, Ctx0);
       ShouldPrint := ConditionVariantToBool(PWResult);
@@ -2524,7 +2558,7 @@ begin
   if (FStreamStack.Count = 0) and (not FPrintingFooter) and
      (not FInStreamFlush) then
     Ctx.RowStream := Self;
-  var CanPrintBand := True;
+  CanPrintBand := True;
   if FIsRenderingPass and Assigned(FOnBeforeBand) then
     FOnBeforeBand(Self, Self, ABand, Ctx, CanPrintBand);
   if not CanPrintBand then
@@ -2547,16 +2581,16 @@ begin
     EffectiveH := ABand.Height;
     if ABand.CanGrow or ABand.CanShrink then
     begin
-      var MaxBottom := 0;
-      for var Child in ABand.Children do
+      MaxBottom := 0;
+      for Child in ABand.Children do
         if Child.Visible then
         begin
-          var CB := Child.MeasuredBottom(FCanvas, Ctx);
+          CB := Child.MeasuredBottom(FCanvas, Ctx);
           if CB > MaxBottom then MaxBottom := CB;
         end;
       if MaxBottom > 0 then
       begin
-        var Natural := MaxBottom + 4; // 4px bottom clearance
+        Natural := MaxBottom + 4; // 4px bottom clearance
         if ABand.CanGrow and (Natural > EffectiveH) then
           EffectiveH := Natural;
         if ABand.CanShrink and (Natural < EffectiveH) and (Natural > 0) then
@@ -2568,10 +2602,10 @@ begin
   AdjustedCount := 0;
   if EffectiveH > ABand.Height then
   begin
-    for var Child in ABand.Children do
+    for Child in ABand.Children do
       if Child.Visible then
       begin
-        var CB := Child.MeasuredBottom(FCanvas, Ctx);
+        CB := Child.MeasuredBottom(FCanvas, Ctx);
         if CB > Child.Bounds.Bottom then
         begin
           SetLength(AdjustedObjs, AdjustedCount + 1);
@@ -2580,7 +2614,7 @@ begin
           OriginalBounds[AdjustedCount] := Child.Bounds;
           Inc(AdjustedCount);
 
-          var NewB := Child.Bounds;
+          NewB := Child.Bounds;
           NewB.Bottom := CB;
           Child.Bounds := NewB;
         end;
@@ -2612,7 +2646,7 @@ begin
         0,
         BandWidth,
         FPageHeight);
-      var SavedRole := FExportBandRole;
+      SavedRole := FExportBandRole;
       case ABand.BandType of
         btPageHeader, btFirstPageHeader: FExportBandRole := ebrPageHeader;
         btColumnHeader: FExportBandRole := ebrColumnHeader;
@@ -2632,7 +2666,7 @@ begin
       FExportColumnIndex := 0;
       FExportColumnOffset := 0;
       FExportOriginY := 0;
-      for var I := AdjustedCount - 1 downto 0 do
+      for I := AdjustedCount - 1 downto 0 do
         AdjustedObjs[I].Bounds := OriginalBounds[I];
       RestoreDC(FCanvas.Handle, -1);
     end;
@@ -2645,18 +2679,18 @@ begin
     // positioned the cursor at the last continued row.
     if (FStreamStack.Count > BaseCount) and (not FInStreamFlush) then
     begin
-      var FlushRan := False;
+      FlushRan := False;
       try
         FlushPendingStreams(Ctx, BaseCount, FlushRan);
         if (not FlushRan) and (FStreamStack.Count > BaseCount) and
            (not FStreamStack[BaseCount].Deferred) then
         begin
-          var S0 := FStreamStack[BaseCount];
-          var NaturalEnd := S0.AnchorY + S0.BoundsTop + S0.BoundsHeight;
-          var StackEnd := S0.AnchorY + S0.BoundsTop +
+          S0 := FStreamStack[BaseCount];
+          NaturalEnd := S0.AnchorY + S0.BoundsTop + S0.BoundsHeight;
+          StackEnd := S0.AnchorY + S0.BoundsTop +
             (4 + S0.EmittedCount * S0.RowHeight) + 4;
-          var LegacyEnd := S0.AnchorY + EffectiveH;
-          var NewEnd := LegacyEnd;
+          LegacyEnd := S0.AnchorY + EffectiveH;
+          NewEnd := LegacyEnd;
           if StackEnd > NewEnd then NewEnd := StackEnd;
           if NaturalEnd > NewEnd then NewEnd := NaturalEnd;
           if FPlanner.CursorY > NewEnd then NewEnd := FPlanner.CursorY;
@@ -3416,12 +3450,13 @@ procedure TReportEngine.InvokeBeforeObjectPrint(
   var ACanPrint: Boolean);
 var
   AObject: TReportObject;
+  ScriptCtx: TExpressionContext;
 begin
   AObject := Sender as TReportObject;
   if FIsRenderingPass and Assigned(AObject) and Assigned(FScriptEngine) and
      (AObject.OnBeforePrint <> '') then
   begin
-    var ScriptCtx := Context;
+    ScriptCtx := Context;
     // Object persisted script host runs before runtime OnBeforeObject callback.
     // If the host sets ACanPrint=False, skip runtime callback and drawing/after-hooks.
     FScriptEngine.ExecuteObjectBeforePrint(FReport, AObject, AObject.OnBeforePrint, ScriptCtx, ACanPrint);
@@ -3438,6 +3473,7 @@ procedure TReportEngine.InvokeAfterObjectPrint(
   const Context: TExpressionContext);
 var
   AObject: TReportObject;
+  ScriptCtx: TExpressionContext;
 begin
   AObject := Sender as TReportObject;
   CaptureExportObjectCommand(AObject, Context);
@@ -3445,7 +3481,7 @@ begin
   if FIsRenderingPass and Assigned(AObject) and Assigned(FScriptEngine) and
      (AObject.OnAfterPrint <> '') then
   begin
-    var ScriptCtx := Context;
+    ScriptCtx := Context;
     FScriptEngine.ExecuteObjectAfterPrint(FReport, AObject, AObject.OnAfterPrint, ScriptCtx);
   end;
 
@@ -3503,6 +3539,7 @@ var
   TempFile: string;
   SavedOrg: TPoint;
   Origin: TPoint;
+  DrawCtx: TExpressionContext;
 begin
   if (AObject = nil) or not Assigned(FPlanner.CurrentExportPage) then
     Exit;
@@ -3524,7 +3561,7 @@ begin
       // DP-19: the shared guard already approved this object for the
       // current print; the re-draw for capture must not re-evaluate
       // PrintWhen (the object's own Draw now checks ShouldPrintObject).
-      var DrawCtx := AContext;
+      DrawCtx := AContext;
       DrawCtx.PrecheckedObjectForPrintWhen := AObject;
       AObject.Draw(Bmp.Canvas, DrawCtx);
     finally

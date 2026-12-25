@@ -110,6 +110,10 @@ var
   Cmd: TReportExportCommand;
   Txt: TReportExportTextCommand;
   Cell: TCSVCell;
+  Tops: TDictionary<Integer, Integer>;
+  Top: Integer;
+  Item: TCSVCell;
+  I: Integer;
 begin
   Result := TList<TCSVCell>.Create;
   try
@@ -135,14 +139,13 @@ begin
         Result.Add(Cell);
       end;
     // Where each page's columns start, to order what spans the page.
-    var Tops := TDictionary<Integer, Integer>.Create;
+    Tops := TDictionary<Integer, Integer>.Create;
     try
-      var Top: Integer;
-      for var Item in Result do
+      for Item in Result do
         if (Item.Column > 0) and
            (not Tops.TryGetValue(Item.Page, Top) or (Item.Y < Top)) then
           Tops.AddOrSetValue(Item.Page, Item.Y);
-      for var I := 0 to Result.Count - 1 do
+      for I := 0 to Result.Count - 1 do
       begin
         Cell := Result[I];
         if not Tops.TryGetValue(Cell.Page, Top) then

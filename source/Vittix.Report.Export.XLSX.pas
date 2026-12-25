@@ -424,6 +424,17 @@ var
   XfOrder: TList<string>;
   DecoratedFonts: TArray<string>; // underlined / struck-out fonts, ids 3..
   DecoratedFont, DecoratedXml: string;
+  Tops: TDictionary<Integer, Integer>;
+  Top: Integer;
+  Item: TXLSXCell;
+  ColPair: TPair<Integer, Integer>;
+  CN: Integer;
+  Parts: TArray<string>;
+  Run: TReportExportTextRun;
+  RunFontName: string;
+  RunFontSize: Integer;
+  RunColor: TColor;
+  RunText: string;
 begin
   AllCells := TList<TXLSXCell>.Create;
   ColWidths := TDictionary<Integer, Integer>.Create;
@@ -492,10 +503,9 @@ begin
     end;
 
     // Where each page's columns start, to order what spans the page.
-    var Tops := TDictionary<Integer, Integer>.Create;
+    Tops := TDictionary<Integer, Integer>.Create;
     try
-      var Top: Integer;
-      for var Item in AllCells do
+      for Item in AllCells do
         if (Item.Column > 0) and
            (not Tops.TryGetValue(Item.PageIndex, Top) or (Item.Y < Top)) then
           Tops.AddOrSetValue(Item.PageIndex, Item.Y);
@@ -600,10 +610,10 @@ begin
 
     // Build <cols> element for column widths
     ColsElement := '<cols>';
-    for var ColPair in ColWidths do
+    for ColPair in ColWidths do
     begin
       ColLetter := '';
-      var CN := ColPair.Key;
+      CN := ColPair.Key;
       while CN > 0 do
       begin
         ColLetter := Char(64 + ((CN - 1) mod 26) + 1) + ColLetter;
@@ -723,7 +733,7 @@ begin
       '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0"/>';            // xf 2: bold+italic
     for Key := 0 to XfOrder.Count - 1 do
     begin
-      var Parts := XfOrder[Key].Split([':']);
+      Parts := XfOrder[Key].Split([':']);
       CellXfsXml := CellXfsXml + Format(
         '<xf numFmtId="0" fontId="%s" fillId="%s" borderId="%s" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>',
         [Parts[0], Parts[1], Parts[2]]);
@@ -822,7 +832,7 @@ begin
 
         // Build cell reference (supports A-ZZ columns)
         ColLetter := '';
-        var CN := Cell.Col;
+        CN := Cell.Col;
         while CN > 0 do
         begin
           ColLetter := Char(64 + ((CN - 1) mod 26) + 1) + ColLetter;
@@ -839,14 +849,14 @@ begin
           MergedRuns := [];
           MergeLineBreaks(Cell.Runs, MergedRuns);
           SheetXml := SheetXml + Format('<c r="%s%d" s="%d" t="inlineStr"><is>', [ColLetter, Cell.Row, StyleId]);
-          for var Run in MergedRuns do
+          for Run in MergedRuns do
           begin
-            var RunFontName := Run.FontName;
+            RunFontName := Run.FontName;
             if RunFontName = '' then RunFontName := 'Calibri';
-            var RunFontSize := Run.FontSize;
+            RunFontSize := Run.FontSize;
             if RunFontSize <= 0 then RunFontSize := 11;
 
-            var RunColor := Run.FontColor;
+            RunColor := Run.FontColor;
             if RunColor = clNone then RunColor := clBlack;
 
             SheetXml := SheetXml + '<r><rPr>';
@@ -868,7 +878,7 @@ begin
             // Shared escape (also strips XML-invalid control characters).
             // NeedsPreserveWhitespace below must test the *unsanitized* run
             // text so run-level whitespace intent is unchanged.
-            var RunText := EscapeXMLAttr(Run.Text);
+            RunText := EscapeXMLAttr(Run.Text);
 
             if NeedsPreserveWhitespace(Run.Text) then
               SheetXml := SheetXml + Format('<t xml:space="preserve">%s</t></r>', [RunText])

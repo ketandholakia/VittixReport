@@ -657,6 +657,7 @@ var
   BtnFitPage, BtnFitWidth          : TButton;
   NavHelp  : TPreviewNavHelper;
   ExportDoc: TReportExportDocument;
+  Engine: TReportEngine;
 begin
   if FReportJSON = '' then
     raise Exception.Create(
@@ -674,7 +675,7 @@ begin
       ExportDoc := TReportExportDocument.Create;
       Renderer.ExportDocument := ExportDoc;
       ConfigureRenderer(Renderer);
-      var Engine := CreateEngine(Model);
+      Engine := CreateEngine(Model);
       try
         Renderer.Render(Engine, Model.PageSettings.PageWidth, Model.PageSettings.PageHeight);
         if not CheckLargeReport(Engine.PageCount) then
@@ -791,6 +792,7 @@ procedure TVittixReport.Print(const AOptions: TPrintJobOptions);
 var
   Model  : TReportModel;
   Renderer: TReportRenderer;
+  Engine: TReportEngine;
 begin
   if FReportJSON = '' then
     raise Exception.Create('No report design loaded.');
@@ -800,7 +802,7 @@ begin
     Renderer := TReportRenderer.Create;
     try
       ConfigureRenderer(Renderer);
-      var Engine := CreateEngine(Model);
+      Engine := CreateEngine(Model);
       try
         Renderer.Render(Engine, Model.PageSettings.PageWidth, Model.PageSettings.PageHeight);
         if not CheckLargeReport(Engine.PageCount) then

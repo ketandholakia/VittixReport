@@ -136,12 +136,13 @@ var
   BandR:  TRect;
   FillBackColor: Boolean;
   ConditionResult: Variant;
+  ActualColor: TColor;
 begin
   BandR := Rect(0, 0, Bounds.Right - Bounds.Left, FHeight);
 
   // Background fill
   FillBackColor := not FBackColorTransparent;
-  var ActualColor := FBackColor;
+  ActualColor := FBackColor;
   
   if (Context.RowNumber > 0) then
   begin

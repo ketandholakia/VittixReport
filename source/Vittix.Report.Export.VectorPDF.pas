@@ -1805,6 +1805,19 @@ var
     RichGlyphX: Double;
     RichGlyphHex: AnsiString;
     RichTempCmd: TReportExportTextCommand;
+    Kappa: Double;
+    ECx: Extended;
+    ECy: Double;
+    ERx: Extended;
+    ERy: Extended;
+    Kx: Extended;
+    Ky: Extended;
+    EE: AnsiString;
+    EN: AnsiString;
+    EW: AnsiString;
+    ES: AnsiString;
+    SVGPdfCommands: AnsiString;
+    EMFPdfCommands: AnsiString;
   begin
     Result := '';
     for Command in APage.Commands do
@@ -2220,18 +2233,18 @@ var
           R := EllipseCmd.Bounds;
           // Approximate the ellipse with four cubic Bezier arcs (kappa =
           // 0.55228475) so the output stays vector content.
-          var Kappa: Double := 0.5522847498;
-          var ECx := R.Left + R.Width / 2;
-          var ECy := PdfY(APage, R.Top + R.Height div 2);
-          var ERx := R.Width / 2;
-          var ERy := R.Height / 2;
-          var Kx := ERx * Kappa;
-          var Ky := ERy * Kappa;
+          Kappa := 0.5522847498;
+          ECx := R.Left + R.Width / 2;
+          ECy := PdfY(APage, R.Top + R.Height div 2);
+          ERx := R.Width / 2;
+          ERy := R.Height / 2;
+          Kx := ERx * Kappa;
+          Ky := ERy * Kappa;
           // Ellipse anchor points in PDF coordinates (Y grows upward).
-          var EE := PdfNumber(ECx + ERx) + ' ' + PdfNumber(ECy);          // right
-          var EN := PdfNumber(ECx) + ' ' + PdfNumber(ECy + ERy);          // top
-          var EW := PdfNumber(ECx - ERx) + ' ' + PdfNumber(ECy);          // left
-          var ES := PdfNumber(ECx) + ' ' + PdfNumber(ECy - ERy);          // bottom
+          EE := PdfNumber(ECx + ERx) + ' ' + PdfNumber(ECy);          // right
+          EN := PdfNumber(ECx) + ' ' + PdfNumber(ECy + ERy);          // top
+          EW := PdfNumber(ECx - ERx) + ' ' + PdfNumber(ECy);          // left
+          ES := PdfNumber(ECx) + ' ' + PdfNumber(ECy - ERy);          // bottom
           Result := Result + 'q' + #10;
           if EllipseCmd.HasBorder then
             Result := Result +
@@ -2278,13 +2291,11 @@ var
           end
           else if LowerCase(ExtractFileExt(ImageCmd.Source)) = '.svg' then
           begin
-            var SVGPdfCommands: AnsiString;
             if TryDrawSVGToPDFCommands(ImageCmd, APage.Height, SVGPdfCommands) then
               Result := Result + SVGPdfCommands;
           end
           else if (LowerCase(ExtractFileExt(ImageCmd.Source)) = '.emf') or (LowerCase(ExtractFileExt(ImageCmd.Source)) = '.wmf') then
           begin
-            var EMFPdfCommands: AnsiString;
             if TryDrawEMFToPDFCommands(ImageCmd, APage.Height, EMFPdfCommands) then
               Result := Result + EMFPdfCommands;
           end;

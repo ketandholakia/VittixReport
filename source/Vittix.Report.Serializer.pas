@@ -228,11 +228,13 @@ begin
 end;
 
 procedure JSONToFont(O: TJSONObject; F: TFont);
+var
+  Style: TFontStyles;
 begin
   F.Name := O.GetValue<string>('Name', 'Tahoma');
   F.Size := Trunc(O.GetValue<Double>('Size', 10));
   F.Color := Trunc(O.GetValue<Double>('Color', clBlack));
-  var Style: TFontStyles := [];
+  Style := [];
   if O.GetValue<Boolean>('Bold', False) then Include(Style, fsBold);
   if O.GetValue<Boolean>('Italic', False) then Include(Style, fsItalic);
   F.Style := Style;
@@ -1899,6 +1901,7 @@ end;
 class function TReportSerializer.LoadFromFileEx(const FN: string): TReportLoadResult;
 var
   LoadResult: TReportLoadResult;
+  Diag: TReportLoadDiagnostic;
 begin
   Result := TReportLoadResult.Create;
   try
@@ -1918,7 +1921,7 @@ begin
       // Copy diagnostics
       while LoadResult.Diagnostics.Count > 0 do
       begin
-        var Diag := LoadResult.Diagnostics.Extract(LoadResult.Diagnostics[0]);
+        Diag := LoadResult.Diagnostics.Extract(LoadResult.Diagnostics[0]);
         Result.Diagnostics.Add(Diag);
       end;
     finally

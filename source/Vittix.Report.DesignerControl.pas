@@ -2549,6 +2549,8 @@ end;
 { -- Paint ------------------------------------------------------------------ }
 
 procedure TVittixReportDesigner.Paint;
+var
+  PageRect: TRect;
 begin
   PrepareDisplayDataSet;
 
@@ -2568,7 +2570,7 @@ begin
   { Report content: rendered 1:1 in logical report coordinates, then scaled
     uniformly by zoom so geometry AND content metrics scale together.  Falls
     back to live screen-space drawing if the layer cannot be produced. }
-  var PageRect := Bounds(PageLeft, PageTop, PageWidth, PageHeight);
+  PageRect := Bounds(PageLeft, PageTop, PageWidth, PageHeight);
   if not RenderContentTo(Canvas, PageRect) then
     RenderContentLiveTo(Canvas, PageRect);
 

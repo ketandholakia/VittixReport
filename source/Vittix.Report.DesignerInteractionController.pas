@@ -131,6 +131,7 @@ var
   PP      : TPoint;
   I       : Integer;
   BL      : TDesignerBandLayout;
+  TempBand: TReportBand;
 begin
   FSurface.SetFocus;
   FMouseDown  := True;
@@ -265,7 +266,7 @@ begin
     end;
 
     { ---- EMPTY SPACE = deselect and optionally rubber band ---- }
-    var TempBand: TReportBand := FSurface.GetActiveBand();
+    TempBand := FSurface.GetActiveBand();
       if not DesignerBeginRubberBandSelection(
         FSurface.GetSelected(),
         TempBand,
@@ -295,6 +296,11 @@ var
   I        : Integer;
   SrcR     : TRect;
   SX, SY   : Double;
+  TargetBand: TReportBand;
+  TargetBandY: Integer;
+  SnappedLogDX: Integer;
+  SnappedLogDY: Integer;
+  RR: TRect;
 begin
   if not FMouseDown then
   begin
@@ -329,8 +335,6 @@ begin
 
           if FSurface.GetSmartGuides() then
           begin
-            var TargetBand: TReportBand;
-            var TargetBandY: Integer;
             if FSurface.GetObjectBandMap().TryGetValue(Obj, TargetBand) then
             begin
               TargetBandY := -1;
@@ -346,14 +350,14 @@ begin
             end;
           end;
 
-          var SnappedLogDX: Integer := R.Left - StartR.Left;
-          var SnappedLogDY: Integer := R.Top - StartR.Top;
+          SnappedLogDX := R.Left - StartR.Left;
+          SnappedLogDY := R.Top - StartR.Top;
 
           for Obj in FSurface.GetSelected() do
           begin
             if FDragStartBounds.TryGetValue(Obj, StartR) then
             begin
-              var RR: TRect := Bounds(StartR.Left + SnappedLogDX, StartR.Top + SnappedLogDY, StartR.Width, StartR.Height);
+              RR := Bounds(StartR.Left + SnappedLogDX, StartR.Top + SnappedLogDY, StartR.Width, StartR.Height);
               if RR.Left < 0 then RR := Bounds(0, RR.Top, RR.Width, RR.Height);
               if RR.Top  < 0 then RR := Bounds(RR.Left, 0, RR.Width, RR.Height);
               Obj.Bounds := RR;
@@ -529,6 +533,8 @@ var
   NewBounds: TArray<TRect>;
   J        : Integer;
   BandCmd  : TBandResizeCommand;
+  OldR: TRect;
+  ResizeCmd: TMoveObjectCommand;
 begin
   if not FMouseDown then Exit;
   FMouseDown := False;
@@ -590,10 +596,9 @@ begin
         Obj := FSurface.GetPrimarySelected;
         if Assigned(Obj) then
         begin
-          var OldR: TRect;
           if FDragStartBounds.TryGetValue(Obj, OldR) then
           begin
-            var ResizeCmd := TMoveObjectCommand.Create(Obj, OldR, Obj.Bounds);
+            ResizeCmd := TMoveObjectCommand.Create(Obj, OldR, Obj.Bounds);
             ResizeCmd.ActionName := 'Resize Object';
             FSurface.GetCommands().DoCommand(ResizeCmd);
             FSurface.DoModified;

@@ -70,6 +70,7 @@ procedure TReportUnknownObject.Draw(C: TCanvas; const Context: TExpressionContex
 var
   R: TRect;
   S: string;
+  TextR: TRect;
 begin
   // DP-19 / M-10: honour Visible/PrintWhen like every other object class.
   // The engine path already guards via DrawReportObjectWithHooks; direct
@@ -105,7 +106,7 @@ begin
   else
     S := '[Unknown Object]';
 
-  var TextR := Rect(R.Left + 4, R.Top + 4, R.Right - 4, R.Bottom - 4);
+  TextR := Rect(R.Left + 4, R.Top + 4, R.Right - 4, R.Bottom - 4);
   DrawText(C.Handle, PChar(S), Length(S), TextR,
     DT_LEFT or DT_TOP or DT_WORDBREAK or DT_END_ELLIPSIS or DT_NOPREFIX);
 
