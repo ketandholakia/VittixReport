@@ -313,9 +313,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\fpc\compare_render.ps1
 | 268 recorded pages, drawn at 192 DPI | Pixel-identical |
 | Preview window at 100%, 150% and 200% zoom | Pixel-identical |
 | 5,000-row report prepared four times | GDI handles return to the same count; 1.4 s against 1.1 s with Delphi |
-| FPC: shared tests | 1,133 of 1,133 pass, no leaks; 70 skipped |
+| FPC: shared tests | 1,137 of 1,137 pass, no leaks; 70 skipped |
 | Report files loaded and saved by both compilers | All 83 byte-identical |
-| Delphi Win32 suite | 1,733 of 1,758 pass, no leaks. The other 25 are the same Firebird tests as on `main` |
+| Delphi Win32 suite | 1,737 of 1,762 pass, no leaks. The other 25 are the same Firebird tests as on `main` |
 | Delphi `VittixRunner --strict` | 44 of 44 page-count baselines match |
 | Delphi packages, designer and demo | Build, with no new warnings |
 
@@ -347,17 +347,16 @@ Free Pascal 3.2.4 and Lazarus problems worked around:
 - `TStringStream` needs an explicit encoding.
 - One-pixel pens do not scale when a recorded page is enlarged.
 
-Two bugs found on the way are fixed for Delphi too: XLSX export dropped emoji, and an
-expression such as `1 < 2 < 3` leaked memory each time it was evaluated.
+Three bugs found on the way are fixed for Delphi too:
+
+- XLSX export dropped emoji.
+- An expression such as `1 < 2 < 3` leaked memory each time it was evaluated.
+- Preview and print drew text in the wrong font, and lines without their colour and width,
+  on rows after the first. 43 of the 71 tracked reports were affected, and they now look
+  different: text that appeared in Segoe UI has the font set in the designer. Page counts
+  and exported files are unchanged. Use `RestoreCanvasDC`, not `RestoreDC`, on a canvas.
 
 Found in the Delphi code, not fixed:
 
-- **Text in the wrong font (preview and print).** `RestoreDC` after a band resets the
-  selected Windows font, but the canvas still treats its own font as selected. If the next
-  text uses the same font, it is drawn with the canvas's default font. 43 of the 71 tracked
-  reports are affected, for example `simple_list.vrt`. The vector PDF, HTML, XLSX, CSV
-  and text exports are not. FPC draws
-  the same, so the comparison above cannot show it. Fixing it changes how these reports
-  look, so it needs the owner's approval.
 - `Export.PDF` looks up "Microsoft Print to PDF" without checking that it exists. If it
   is missing, the default printer would probably be used. Not tested.
