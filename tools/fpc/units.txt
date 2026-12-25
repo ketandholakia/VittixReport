@@ -1,5 +1,6 @@
 Vittix.Report.Aggregates
 Vittix.Report.Bands
+Vittix.Report.Component
 Vittix.Report.Context
 Vittix.Report.DataSources
 Vittix.Report.Engine

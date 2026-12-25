@@ -33,6 +33,7 @@ TESTS = [
     "Test.Vittix.Report.CapabilityGuard",
     "Test.Vittix.Report.Characterization",
     "Test.Vittix.Report.Columns",
+    "Test.Vittix.Report.Component",
     "Test.Vittix.Report.DataSources",
     "Test.Vittix.Report.Diagnostics",
     "Test.Vittix.Report.DpiReference",
@@ -133,7 +134,7 @@ REPLACED_UNITS = {
 # Names that only units not ported yet declare, and Delphi-only mechanisms:
 # SQL timestamp variants, and GetClass for graphics (see FindGraphicClass).
 NEEDS_MISSING = re.compile(
-    r"\b(TVittixReport|TReportEmail\w*|TReportDesigner\w*"
+    r"\b(TReportEmail\w*|TReportDesigner\w*"
     r"|TVittixReportDesigner|TPropertyBatchChangeCommand|TTextFontChangeCommand"
     r"|TImagePictureChangeCommand|TPageSettingsChangeCommand"
     r"|TParameterRows?|ParameterRowsFromModel|SplitChoices|JoinChoices"
@@ -227,7 +228,14 @@ def convert(name):
     routines = []
     for begin, end in zip(starts, starts[1:] + [len(code)]):
         owner, method = ROUTINE.match(code, begin).groups()
-        routines.append((owner, method, code[begin:end]))
+        body = code[begin:end]
+        routines.append((owner, method, body))
+        # A type declared after the routine stays when the routine is dropped.
+        done = re.search(r"^end;", body, re.M)
+        rest = body[done.end():] if done else ""
+        if re.search(r"^type\b", rest, re.M):
+            routines[-1] = (owner, method, body[:done.end()] + "\n")
+            routines.append((None, "", rest))
 
     dropped = {(o, m) for o, m, body in routines
                if NEEDS_MISSING.search(body) or m in SKIPPED_TESTS
@@ -274,6 +282,9 @@ def convert(name):
         first = ROUTINE.search(code).start()
         code = (code[:first] + f"type\n  TNestedArray = {nested};\n\n"
                 + code[first:])
+    # Lazarus sizes aligned controls only once their form is shown.
+    code = code.replace("    Preview.HandleNeeded;\n    Preview.LoadFromRenderer",
+                        "    Frm.Left := -5000;\n    Frm.Show;\n    Preview.LoadFromRenderer")
     # Printers and Zipper declare an fmCreate of their own.
     code = re.sub(r"(?<!\.)\bfmCreate\b", "Classes.fmCreate", code)
     code = re.sub(r"\bChr\(", "Char(", code)  # FPC's Chr is an 8-bit character
@@ -338,8 +349,8 @@ def main():
             (out / f"{name}.pas").write_text(text, encoding="utf-8")
             units.append(name)
     (out / "FpcTests.lpr").write_text(
-        "program FpcTests;\n\n{$APPTYPE CONSOLE}\n\nuses\n  Interfaces, SysUtils, "
-        "DUnitX.TestFramework,\n  " + ",\n  ".join(sorted(PORTED_UNITS) + units) + ";\n\nbegin\n"
+        "program FpcTests;\n\n{$APPTYPE CONSOLE}\n\nuses\n  Interfaces, SysUtils, Forms, "
+        "DUnitX.TestFramework,\n  " + ",\n  ".join(sorted(PORTED_UNITS) + units) + ";\n\nbegin\n  Application.Initialize;\n"
         f"  StressTests := '{','.join(STRESS_TESTS)}';\n"
         "  if RunRegisteredTests > 0 then\n    Halt(1);\nend.\n", encoding="utf-8")
     print(f"skipped in total: {skipped}")

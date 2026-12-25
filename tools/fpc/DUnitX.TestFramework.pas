@@ -41,6 +41,7 @@ type
       const AMessage: string = ''); overload;
     class procedure AreNotEqual(ANotExpected, AActual: Integer;
       const AMessage: string = ''); overload;
+    class procedure AreSame(const AExpected, AActual: TObject; const AMessage: string = '');
     class procedure IsNull(AObject: TObject; const AMessage: string = '');
     class procedure IsNotNull(AObject: TObject; const AMessage: string = '');
     class procedure IsNotEmpty(const AText: string; const AMessage: string = '');
@@ -170,6 +171,12 @@ class procedure Assert.Contains(const AText, ASubText, AMessage: string);
 begin
   if Pos(UnicodeUpperCase(ASubText), UnicodeUpperCase(AText)) = 0 then
     Fail('"' + AText + '" does not contain "' + ASubText + '". ' + AMessage);
+end;
+
+class procedure Assert.AreSame(const AExpected, AActual: TObject;
+  const AMessage: string);
+begin
+  IsTrue(AExpected = AActual, 'expected the same object. ' + AMessage);
 end;
 
 class procedure Assert.IsNull(AObject: TObject; const AMessage: string);
