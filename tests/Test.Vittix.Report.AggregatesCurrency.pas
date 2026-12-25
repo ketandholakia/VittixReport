@@ -156,6 +156,7 @@ begin
       Assert.IsTrue(Currency(V) = 1000.0,
         'Currency result must carry no rounding residue');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -191,6 +192,7 @@ begin
       V := TReportExpression.Evaluate('COUNT([Amt])', Ctx);
       Assert.AreEqual(3, Integer(V), 'COUNT must count non-null rows only');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -223,6 +225,7 @@ begin
       Assert.IsTrue(Currency(V) = 13345.6789,
         Format('SUM must be exactly 13345.6789, got %.15f', [Double(V)]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -259,6 +262,7 @@ begin
       Assert.IsTrue(Abs(Double(V) - 1.2666666666666666) < 1e-12,
         Format('AVG got %.15f', [Double(V)]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -293,6 +297,7 @@ begin
       V := TReportExpression.Evaluate('COUNT([Amt])', Ctx);
       Assert.AreEqual(0, Integer(V), 'empty-group COUNT must stay 0');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -330,6 +335,7 @@ begin
       Assert.AreEqual(1, Snapshot.AggregateCacheHits, 'second call hits');
       Assert.AreEqual(1, Snapshot.AggregateTraversals, 'dataset traversed once');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -360,6 +366,7 @@ begin
       Assert.IsTrue(Abs(Double(V) - 1000.0) < 0.001,
         Format('float SUM drifted too far: %.15f', [Double(V)]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -433,6 +440,7 @@ begin
           [AQty, CurrToStr(ARate, TFormatSettings.Invariant), AExpected,
            BcdToStr(VarToBcd(V))]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -489,6 +497,7 @@ var
           'ordered exact sum expected ' + AExpected + ', got ' +
           BcdToStr(VarToBcd(V)));
       finally
+        Ctx.Hooks := nil;
         Engine.Free;
         Model.Free;
       end;
@@ -539,6 +548,7 @@ begin
         'bare BCD SUM must preserve a negative subunit total; got ' +
         BcdToStr(VarToBcd(V)));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -572,6 +582,7 @@ begin
       Assert.IsTrue(Currency(V) = 1000.0,
         Format('SUM([Qty]*[Rate]) must be exactly 1000, got %.15f', [Double(V)]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -604,6 +615,7 @@ begin
       Assert.IsTrue(Currency(V) = 599700.0,
         Format('SUM must be exactly 599700, got %.15f', [Double(V)]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -637,6 +649,7 @@ begin
       V := TReportExpression.Evaluate('COUNT([Qty]*[Rate])', Ctx);
       Assert.AreEqual(2, Integer(V), 'COUNT counts only fully non-null rows');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -670,6 +683,7 @@ begin
       Assert.IsTrue(Abs(Double(V) - 0.6) < 0.001,
         Format('float product sum drifted: %.15f', [Double(V)]));
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -815,6 +829,7 @@ begin
       V := TReportExpression.Evaluate('AVG([R6])', Ctx);
       Assert.IsTrue(Abs(Double(V) - 1.000001) < 1e-12, 'AVG at field scale');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -846,6 +861,7 @@ begin
       Assert.AreEqual(300000.125, Double(V), 0.0000001,
         'large positive/negative products and a fraction retain their scale');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -890,6 +906,7 @@ begin
         BcdCompare(VarToBcd(V), StrToBcd('0.000003234568')),
         'a high-scale product retains all twelve mathematically significant places');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -952,6 +969,7 @@ begin
         BcdCompare(VarToBcd(V), StrToBcd('-99999999999999.9999')),
         'negative AVG keeps its input value despite an out-of-Currency sum');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -1015,6 +1033,7 @@ begin
         BcdCompare(VarToBcd(V), StrToBcd('-999999999999.999999')),
         'negative AVG preserves all six places without an overflowing sum');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -1056,6 +1075,7 @@ begin
       Assert.IsTrue(Raised,
         'unsupported high-scale BCD grammar fails explicitly instead of using Double');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -1125,6 +1145,7 @@ begin
       Assert.AreEqual(0, BcdCompare(VarToBcd(V), StrToBcd('0.00002')),
         'positive and negative five-place products retain exact scale');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;
@@ -1167,6 +1188,7 @@ begin
       Assert.IsTrue(Raised,
         'an exact product exceeding the documented capacity must raise, not round or fall back');
     finally
+      Ctx.Hooks := nil;
       Engine.Free;
       Model.Free;
     end;

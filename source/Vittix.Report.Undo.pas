@@ -27,12 +27,12 @@ interface
 {$WARN HIDDEN_VIRTUAL OFF}
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  System.Generics.Defaults,
-  System.Types,
-  System.Rtti,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Generics.Defaults,
+  Types,
+  Rtti,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
   Vittix.Report.Model;
@@ -223,6 +223,11 @@ type
   end;
 
 implementation
+
+{$IFDEF FPC}
+uses
+  TypInfo;
+{$ENDIF}
 
 { TMacroCommand }
 
@@ -505,6 +510,15 @@ begin FList.Extract(FObj); FOwned := True; end;
 // TDeleteObjectsCommand
 // ===========================================================================
 
+function CompareDeleteEntries(const L, R: TDeleteEntry): Integer;
+begin
+  if NativeInt(Pointer(L.OwnerList)) < NativeInt(Pointer(R.OwnerList)) then
+    Exit(-1);
+  if NativeInt(Pointer(L.OwnerList)) > NativeInt(Pointer(R.OwnerList)) then
+    Exit(1);
+  Result := L.OrigIndex - R.OrigIndex;
+end;
+
 constructor TDeleteObjectsCommand.Create(
   const AObjects   : TArray<TReportObject>;
   const AOwnerLists: TArray<TObjectList<TReportObject>>;
@@ -518,15 +532,13 @@ begin
     FEntries[i].OwnerList := AOwnerLists[i];
     FEntries[i].OrigIndex := AIndices[i];
   end;
-  TArray.Sort<TDeleteEntry>(FEntries, TComparer<TDeleteEntry>.Construct(
-    function(const L, R: TDeleteEntry): Integer
-    begin
-      if NativeInt(Pointer(L.OwnerList)) < NativeInt(Pointer(R.OwnerList)) then
-        Exit(-1);
-      if NativeInt(Pointer(L.OwnerList)) > NativeInt(Pointer(R.OwnerList)) then
-        Exit(1);
-      Result := L.OrigIndex - R.OrigIndex;
-    end));
+{$IFDEF FPC}
+  TArrayHelper<TDeleteEntry>.Sort(FEntries,
+    TComparer<TDeleteEntry>.Construct(CompareDeleteEntries));
+{$ELSE}
+  TArray.Sort<TDeleteEntry>(FEntries,
+    TComparer<TDeleteEntry>.Construct(CompareDeleteEntries));
+{$ENDIF}
   FBuffer := TObjectList<TReportObject>.Create(True);
   if Length(AObjects) <= 1 then
     ActionName := 'Delete Object'
@@ -686,13 +698,27 @@ begin
   ActionName := 'Property Change';
 end;
 
+procedure SetPropertyValue(AObj: TObject; AProp: TRttiProperty;
+  const AValue: TValue);
+begin
+{$IFDEF FPC}
+  // FPC 3.2.4's SetValue rejects UnicodeString properties.
+  if AProp.PropertyType.TypeKind = tkUString then
+  begin
+    SetUnicodeStrProp(AObj, AProp.Name, AValue.AsUnicodeString);
+    Exit;
+  end;
+{$ENDIF}
+  AProp.SetValue(AObj, AValue);
+end;
+
 procedure TPropertyChangeCommand.Execute;
 var ctx: TRttiContext; p: TRttiProperty;
 begin
   if not Assigned(FObj) then Exit;
   ctx := TRttiContext.Create;
   p   := ctx.GetType(FObj.ClassType).GetProperty(FPropName);
-  if Assigned(p) then p.SetValue(FObj, FNewValue);
+  if Assigned(p) then SetPropertyValue(FObj, p, FNewValue);
 end;
 
 procedure TPropertyChangeCommand.Rollback;
@@ -701,7 +727,7 @@ begin
   if not Assigned(FObj) then Exit;
   ctx := TRttiContext.Create;
   p   := ctx.GetType(FObj.ClassType).GetProperty(FPropName);
-  if Assigned(p) then p.SetValue(FObj, FOldValue);
+  if Assigned(p) then SetPropertyValue(FObj, p, FOldValue);
 end;
 
 end.

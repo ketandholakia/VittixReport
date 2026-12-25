@@ -87,12 +87,13 @@ var
   Pair: TJSONPair;
   K: string;
   IsBase: Boolean;
+  I: Integer;
 begin
   JO := TJSONObject.ParseJSONValue(AJSON) as TJSONObject;
   try
     Assert.IsNotNull(JO, 'serialized object is not valid JSON');
     Result := 0;
-    for var I := 0 to JO.Count - 1 do
+    for I := 0 to JO.Count - 1 do
     begin
       Pair := JO.Pairs[I];
       IsBase := False;
@@ -210,6 +211,7 @@ var
   Chart, Loaded: TReportChartObject;
   JSON: string;
   List: TArray<TReportObject>;
+  I: Integer;
 begin
   Chart := TReportChartObject.Create;
   try
@@ -233,7 +235,7 @@ begin
       Assert.AreEqual('Quarterly Sales', Loaded.Title);
       Assert.IsFalse(Loaded.ShowLegend);
     finally
-      for var I := 0 to High(List) do
+      for I := 0 to High(List) do
         List[I].Free;
     end;
   finally
@@ -246,6 +248,7 @@ var
   Barcode, Loaded: TReportBarcodeObject;
   JSON: string;
   List: TArray<TReportObject>;
+  I: Integer;
 begin
   Barcode := TReportBarcodeObject.Create;
   try
@@ -263,7 +266,7 @@ begin
       Assert.IsTrue(Loaded.ErrorCorrection = qrHigh);
       Assert.AreEqual('HTTPS://EXAMPLE.COM/QR-4H2', Loaded.Value);
     finally
-      for var I := 0 to High(List) do
+      for I := 0 to High(List) do
         List[I].Free;
     end;
   finally
@@ -277,6 +280,8 @@ procedure LoadRealImage(Img: TReportImageObject; const AFormat: string);
 var
   Bmp: TBitmap;
   TempFile: string;
+  Png: TPngImage;
+  Jpg: TJPEGImage;
 begin
   Bmp := TBitmap.Create;
   try
@@ -291,7 +296,7 @@ begin
       Bmp.SaveToFile(TempFile)
     else if AFormat = 'png' then
     begin
-      var Png := TPngImage.Create;
+      Png := TPngImage.Create;
       try
         Png.Assign(Bmp);
         Png.SaveToFile(TempFile);
@@ -301,7 +306,7 @@ begin
     end
     else
     begin
-      var Jpg := TJPEGImage.Create;
+      Jpg := TJPEGImage.Create;
       try
         Jpg.Assign(Bmp);
         Jpg.SaveToFile(TempFile);
@@ -370,6 +375,7 @@ var
   Img, Loaded: TReportImageObject;
   JSON: string;
   List: TArray<TReportObject>;
+  I: Integer;
 begin
   Img := TReportImageObject.Create;
   try
@@ -387,7 +393,7 @@ begin
       Assert.AreEqual(24, Loaded.Picture.Width);
       Assert.AreEqual(16, Loaded.Picture.Height);
     finally
-      for var I := 0 to High(List) do
+      for I := 0 to High(List) do
         List[I].Free;
     end;
   finally
@@ -400,6 +406,7 @@ var
   Img, Loaded: TReportImageObject;
   JSON: string;
   List: TArray<TReportObject>;
+  I: Integer;
 begin
   Img := TReportImageObject.Create;
   try
@@ -416,7 +423,7 @@ begin
       Assert.AreEqual(24, Loaded.Picture.Width);
       Assert.AreEqual(16, Loaded.Picture.Height);
     finally
-      for var I := 0 to High(List) do
+      for I := 0 to High(List) do
         List[I].Free;
     end;
   finally
@@ -429,6 +436,7 @@ var
   Img, Loaded: TReportImageObject;
   JSON: string;
   List: TArray<TReportObject>;
+  I: Integer;
 begin
   Img := TReportImageObject.Create;
   try
@@ -445,7 +453,7 @@ begin
       Assert.IsTrue(Loaded.Picture.Width > 0);
       Assert.IsTrue(Loaded.Picture.Height > 0);
     finally
-      for var I := 0 to High(List) do
+      for I := 0 to High(List) do
         List[I].Free;
     end;
   finally
@@ -493,7 +501,7 @@ begin
       not Loaded.Picture.Graphic.Empty, 'corrupt data must leave picture empty');
     // The rest of the report (band, page settings, object properties) still
     // loaded correctly around the failed image data.
-    Assert.AreEqual(btPageHeader, Band.BandType);
+    Assert.IsTrue(Band.BandType = btPageHeader);
     Assert.IsTrue(Loaded.Stretch, 'sibling property defaults still loaded');
   finally
     M2.Free;

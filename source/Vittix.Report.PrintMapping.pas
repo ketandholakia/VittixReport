@@ -24,8 +24,8 @@
 interface
 
 uses
-  System.SysUtils,
-  System.Types;
+  SysUtils,
+  Types;
 
 type
   TReportPrintScaleMode = (
@@ -127,10 +127,19 @@ function IsPrintSizeMismatch(
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+{$IFDEF FPC}
+  WinSpool,
+  Vittix.Compat.Printers,
+{$ELSE}
   Winapi.WinSpool,
-  Vcl.Printers,
-  System.Math;
+  Printers,
+{$ENDIF}
+  Math;
 
 function DefaultPrintJobOptions: TPrintJobOptions;
 begin

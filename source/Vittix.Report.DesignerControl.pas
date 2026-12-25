@@ -419,6 +419,9 @@ procedure Register;
 
 implementation
 
+uses
+  Vittix.Report.Utils;
+
 const
   BAND_COLORS: array[TReportBandType] of TColor = (
     $00FFF0F0,  // btReportTitle   pale rose
@@ -1924,7 +1927,7 @@ begin
         for Obj in BL.Band.Children do
           Obj.Draw(MetaCanvas, Ctx);
       finally
-        RestoreDC(MetaCanvas.Handle, -1);
+        RestoreCanvasDC(MetaCanvas);
       end;
     end;
   except
@@ -2029,7 +2032,7 @@ begin
     for Obj in BL.Band.Children do
       Obj.Draw(ACanvas, Ctx);
   finally
-    Winapi.Windows.RestoreDC(ACanvas.Handle, SaveDC);
+    RestoreCanvasDC(ACanvas, SaveDC);
   end;
 end;
 
@@ -2549,6 +2552,8 @@ end;
 { -- Paint ------------------------------------------------------------------ }
 
 procedure TVittixReportDesigner.Paint;
+var
+  PageRect: TRect;
 begin
   PrepareDisplayDataSet;
 
@@ -2568,7 +2573,7 @@ begin
   { Report content: rendered 1:1 in logical report coordinates, then scaled
     uniformly by zoom so geometry AND content metrics scale together.  Falls
     back to live screen-space drawing if the layer cannot be produced. }
-  var PageRect := Bounds(PageLeft, PageTop, PageWidth, PageHeight);
+  PageRect := Bounds(PageLeft, PageTop, PageWidth, PageHeight);
   if not RenderContentTo(Canvas, PageRect) then
     RenderContentLiveTo(Canvas, PageRect);
 

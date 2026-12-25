@@ -74,6 +74,9 @@ type
     [Test] procedure Test_Arity_IsChecked;
     [Test] procedure Test_Functions_Compose;
     [Test] procedure Test_FunctionNames_AreCaseInsensitive;
+    { Delphi and Free Pascal RTLs differ on these; see Vittix.Compat }
+    [Test] procedure Test_Round_ScalesUpThenRoundsHalfToEven;
+    [Test] procedure Test_Contains_IgnoresCaseOfAccentedLetters;
     [Test] procedure Test_Legacy_DoesNotKnowTheNewFunctions;
   end;
 
@@ -341,6 +344,21 @@ procedure TStringNumberFunctionTests.Test_FunctionNames_AreCaseInsensitive;
 begin
   Assert.AreEqual('ab', string(Ev('left(''abc'', 2)')));
   Assert.AreEqual('ab', string(Ev('Left(''abc'', 2)')));
+end;
+
+procedure TStringNumberFunctionTests.Test_Round_ScalesUpThenRoundsHalfToEven;
+begin
+  Assert.AreEqual(-2.35, Double(Ev('ROUND(-2.345, 2)')), 1E-9);
+  Assert.AreEqual(2.0, Double(Ev('ROUND(2.5, 0)')), 1E-9);
+  Assert.AreEqual(4.0, Double(Ev('ROUND(3.5, 0)')), 1E-9);
+  Assert.AreEqual(1200.0, Double(Ev('ROUND(1234, -2)')), 1E-9);
+end;
+
+procedure TStringNumberFunctionTests.Test_Contains_IgnoresCaseOfAccentedLetters;
+begin
+  // Upper-case E acute contains lower-case e acute.
+  Assert.IsTrue(Boolean(Ev('CONTAINS('''#$00C9'a'', '''#$00E9''')')));
+  Assert.IsFalse(Boolean(Ev('CONTAINS('''#$00C9'a'', ''x'')')));
 end;
 
 procedure TStringNumberFunctionTests.Test_Legacy_DoesNotKnowTheNewFunctions;

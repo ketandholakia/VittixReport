@@ -3,7 +3,12 @@ unit Vittix.Report.Export.VectorPDF.EMF;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Math, Winapi.Windows,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
+  Winapi.Windows,
+{$ENDIF}
+  SysUtils, Classes, Math, // after Windows, which has a Max in Free Pascal
   Vittix.Report.Context, Vittix.Report.Export.Commands;
 
 /// <summary>
@@ -19,7 +24,11 @@ function TryDrawEMFToPDFCommands(
 implementation
 
 uses
-  System.Generics.Collections, Vcl.Graphics, Vittix.Report.Export.VectorPDF;
+  Generics.Collections, Graphics,
+{$IFDEF FPC}
+  Vittix.Compat, Vittix.Compat.Graphics,
+{$ENDIF}
+  Vittix.Report.Export.VectorPDF;
 
 type
   TEMFState = record
@@ -269,14 +278,14 @@ begin
       
       SyncStyles(State.IsStroke, State.IsFill);
       
-      Pt := PPolyline.aptl[0];
+      Pt := TPoint(PPolyline.aptl[0]);
       AppendCmd(Format('%s %s m', [
         PdfNumber(MapX(Pt.X)), 
         PdfNumber(PdfY(State.PageHeight, MapY(Pt.Y)))]));
         
       for I := 1 to PPolyline.cptl - 1 do
       begin
-        Pt := PPolyline.aptl[I];
+        Pt := TPoint(PPolyline.aptl[I]);
         AppendCmd(Format('%s %s l', [
           PdfNumber(MapX(Pt.X)), 
           PdfNumber(PdfY(State.PageHeight, MapY(Pt.Y)))]));

@@ -73,12 +73,14 @@ begin
   // The production constructor initializes FChartType := ctPie and the
   // published property specifies default ctPie, so ctPie is the current
   // and internally-consistent default.
-  Assert.AreEqual(TChartType.ctPie, FChart.ChartType, 'Default chart type should be Pie');
+  Assert.IsTrue(FChart.ChartType = TChartType.ctPie, 'Default chart type should be Pie');
   Assert.IsTrue(FChart.ShowLegend, 'Default show legend should be True');
   Assert.AreEqual('', FChart.Title, 'Default title should be empty');
 end;
 
 procedure TTestReportChartObject.Test_PrepareData;
+var
+  bmp: TBitmap;
 begin
   FChart.DataFieldLabel := 'Category';
   FChart.DataFieldValue := 'Value';
@@ -86,7 +88,7 @@ begin
   // PrepareData is called during Draw, but we can also just call Draw with a dummy canvas
   // Actually, PrepareData is public? Let's check... wait, it's public or protected?
   // Since we can't be sure it's public without checking, we can just call Draw with a dummy Bitmap Canvas
-  var bmp := TBitmap.Create;
+  bmp := TBitmap.Create;
   try
     bmp.SetSize(300, 200);
     FChart.Draw(bmp.Canvas, FContext);
@@ -100,11 +102,13 @@ begin
 end;
 
 procedure TTestReportChartObject.Test_Draw_PreviewData_WhenNoDataSet;
+var
+  bmp: TBitmap;
 begin
   // Set context dataset to nil to simulate design-time preview
   FContext.DataSet := nil;
   
-  var bmp := TBitmap.Create;
+  bmp := TBitmap.Create;
   try
     bmp.SetSize(300, 200);
     FChart.Draw(bmp.Canvas, FContext);

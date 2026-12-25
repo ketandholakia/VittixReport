@@ -167,6 +167,7 @@ begin
       Assert.AreEqual(2, DataSet.FieldByName('ID').AsInteger,
         'Cache hit must preserve the caller cursor (started at row 2).');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally
@@ -214,6 +215,7 @@ begin
       Assert.AreEqual(10000, Snapshot.AggregateRowsVisited,
         'Every row visited exactly once.');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally

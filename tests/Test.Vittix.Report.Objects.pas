@@ -112,6 +112,7 @@ type
     [Test] procedure Test_Bcd_Negative;
     [Test] procedure Test_Bcd_Zero;
     [Test] procedure Test_Bcd_Null_IsBlank;
+    [Test] procedure Test_RoundsToZero_AndEmptySections;
     [Test] procedure Test_Bcd_HalfRoundsAwayFromZero;
     [Test] procedure Test_Bcd_Scientific;
     [Test] procedure Test_Bcd_LargeAmounts_KeepAllDigits;
@@ -482,6 +483,15 @@ end;
 procedure TFieldDisplayFormatTests.Test_Bcd_Null_IsBlank;
 begin
   Assert.AreEqual('', FormatBcdField('', '0.00'));
+end;
+
+procedure TFieldDisplayFormatTests.Test_RoundsToZero_AndEmptySections;
+begin
+  Assert.AreEqual('0.00', FormatVariant(-0.001, '0.00'));
+  Assert.AreEqual('0', FormatVariant(-0.00001, '0.###'));
+  Assert.AreEqual('', FormatVariant(-0.4, '#'));
+  Assert.AreEqual('-1234.6', FormatVariant(-1234.567, '0.0;;'));
+  Assert.AreEqual('0.0', FormatVariant(0.0, '0.0;;'));
 end;
 
 procedure TFieldDisplayFormatTests.Test_Bcd_HalfRoundsAwayFromZero;

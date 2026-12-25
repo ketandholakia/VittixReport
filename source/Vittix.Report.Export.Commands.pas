@@ -3,12 +3,15 @@ unit Vittix.Report.Export.Commands;
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  System.SysUtils,
+  Classes,
+  Generics.Collections,
+  SysUtils,
   System.IOUtils,
-  System.Types,
-  Vcl.Graphics;
+  Types,
+  Graphics
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 type
   TReportExportCommandKind = (
@@ -187,7 +190,11 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows;
+{$ELSE}
   Winapi.Windows;
+{$ENDIF}
 
 constructor TReportExportCommand.Create(AKind: TReportExportCommandKind);
 begin
@@ -331,7 +338,7 @@ begin
     '.' + TPath.GetFileName(Dest) + '.' + TGUID.NewGuid.ToString + '.tmp');
 
   // Raises (leaving nothing behind) if the directory is missing/unwritable.
-  Fs := TFileStream.Create(Temp, fmCreate);
+  Fs := TFileStream.Create(Temp, Classes.fmCreate);
   try
     try
       AWrite(Fs);

@@ -3,8 +3,8 @@ unit Vittix.Report.DataSources;
 interface
 
 uses
-  System.SysUtils,
-  Data.DB;
+  SysUtils,
+  DB;
 
 type
   EReportDataSourceError = class(Exception);

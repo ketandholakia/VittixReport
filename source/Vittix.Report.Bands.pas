@@ -3,13 +3,13 @@
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Types,
-  Vcl.Graphics,
-  System.Generics.Collections,
+  SysUtils,
+  Classes,
+  Types,
+  Graphics,
+  Generics.Collections,
   Vittix.Report.Objects, // Keep here
-  Data.DB,
+  DB,
   Vittix.Report.PageSettings,
   Vittix.Report.Context;
 
@@ -103,7 +103,14 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat.Windows,
+{$ENDIF}
   Vittix.Report.Expressions,
   Vittix.Report.Utils;
 
@@ -136,12 +143,13 @@ var
   BandR:  TRect;
   FillBackColor: Boolean;
   ConditionResult: Variant;
+  ActualColor: TColor;
 begin
   BandR := Rect(0, 0, Bounds.Right - Bounds.Left, FHeight);
 
   // Background fill
   FillBackColor := not FBackColorTransparent;
-  var ActualColor := FBackColor;
+  ActualColor := FBackColor;
   
   if (Context.RowNumber > 0) then
   begin
@@ -180,7 +188,7 @@ begin
       if Obj.Visible then
         DrawReportObjectWithHooks(Obj, C, Context);
   finally
-    RestoreDC(C.Handle, -1);
+    RestoreCanvasDC(C);
   end;
 end;
 

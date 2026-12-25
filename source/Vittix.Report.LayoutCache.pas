@@ -3,9 +3,9 @@ unit Vittix.Report.LayoutCache;
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  System.Generics.Defaults,
+  Classes,
+  Generics.Collections,
+  Generics.Defaults,
   Vittix.Report.Model,
   Vittix.Report.Bands,
   Vittix.Report.Objects;
@@ -44,6 +44,16 @@ procedure CacheReportBands(
 implementation
 
 { Files a page header/footer band under the slot its PageVariant names. }
+function CompareGroupHeaders(const L, R: TReportBand): Integer;
+begin
+  Result := L.GroupLevel - R.GroupLevel;
+end;
+
+function CompareGroupFooters(const L, R: TReportBand): Integer;
+begin
+  Result := R.GroupLevel - L.GroupLevel;
+end;
+
 procedure AssignByVariant(var ASet: TPageBandSet; ABand: TReportBand);
 begin
   case ABand.PageVariant of
@@ -128,17 +138,9 @@ begin
     ADetailBands.Delete(0);
   end;
 
-  AGroupHeaders.Sort(TComparer<TReportBand>.Construct(
-    function(const L, R: TReportBand): Integer
-    begin
-      Result := L.GroupLevel - R.GroupLevel;
-    end));
+  AGroupHeaders.Sort(TComparer<TReportBand>.Construct(CompareGroupHeaders));
 
-  AGroupFooters.Sort(TComparer<TReportBand>.Construct(
-    function(const L, R: TReportBand): Integer
-    begin
-      Result := R.GroupLevel - L.GroupLevel;
-    end));
+  AGroupFooters.Sort(TComparer<TReportBand>.Construct(CompareGroupFooters));
 end;
 
 end.

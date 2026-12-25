@@ -39,9 +39,16 @@ procedure SetReportFileSaverTestHooks(AWriteHook: TReportFileWriteHook;
 implementation
 
 uses
-  System.SysUtils,
+  SysUtils,
   System.IOUtils,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Serializer;
 
 const

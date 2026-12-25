@@ -38,7 +38,7 @@
 interface
 
 uses
-  System.SysUtils,
+  SysUtils,
   Vittix.Report.LayoutPagination,
   Vittix.Report.Export.Commands;
 

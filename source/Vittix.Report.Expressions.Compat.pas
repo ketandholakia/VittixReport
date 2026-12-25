@@ -42,8 +42,8 @@
 interface
 
 uses
-  System.SysUtils,
-  System.Variants,
+  SysUtils,
+  Variants,
   Vittix.Report.Context;
 
 type
@@ -63,14 +63,21 @@ type
 implementation
 
 uses
-  System.Classes,
-  System.StrUtils,
-  Data.DB,
+  Classes,
+  StrUtils,
+  DB,
   Vittix.Report.Aggregates,
   Vittix.Report.TraversalDiagnostics,
   Vittix.Report.Utils
-  {$IFDEF DEBUG}
+  {$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF}
+{$IFDEF DEBUG}
+{$IFDEF FPC}
+  , Windows, Vittix.Compat.Windows
+{$ELSE}
   , Winapi.Windows
+{$ENDIF}
   {$ENDIF}
   ;
 

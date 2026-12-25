@@ -219,6 +219,7 @@ function TStreamingNestedTests.BuildInnerModel(ARowHeight: Integer;
 var
   Band: TReportBand;
   Text: TReportTextObject;
+  LeafSub: TReportSubReportObject;
 begin
   Result := TReportModel.Create;
   ALeafModel := nil;
@@ -235,7 +236,7 @@ begin
   if AWithLeaf then
   begin
     ALeafModel := BuildLeafModel;
-    var LeafSub := TReportSubReportObject.Create;
+    LeafSub := TReportSubReportObject.Create;
     LeafSub.ReportJSON := TReportSerializer.SaveToJSON(ALeafModel);
     LeafSub.DataSetName := 'Leaves';
     LeafSub.MasterField := 'ID';

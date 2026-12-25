@@ -149,7 +149,7 @@ type
 
   TBookmarkFailingDataSet = class(TClientDataSet)
   protected
-    procedure InternalGotoBookmark(Bookmark: TBookmark); override;
+    procedure InternalGotoBookmark(Bookmark: {$IFDEF FPC}Pointer{$ELSE}TBookmark{$ENDIF}); override;
   public
     GotoBookmarkCalls: Integer;
     FreeBookmarkCalls: Integer;
@@ -221,6 +221,7 @@ end;
 procedure TTestReportEngine.Test_H01_DatasetStatePreservation;
 var
   ExpectedID: Integer;
+  LMasterBand: TReportBand;
 begin
   // Set dataset to a specific position
   FDataSet.First;
@@ -228,7 +229,7 @@ begin
   ExpectedID := FDataSet.FieldByName('ID').AsInteger;
   
   // Add a master band so the engine actually traverses the dataset
-  var LMasterBand := TReportBand.Create;
+  LMasterBand := TReportBand.Create;
   LMasterBand.BandType := btMasterData;
   LMasterBand.Height := 20;
   FReport.Objects.Add(LMasterBand);
@@ -245,9 +246,10 @@ procedure TTestReportEngine.Test_C01_FooterPageBreakRecursion;
 var
   LFooterBand: TReportBand;
   LChildObj: TReportTextObject;
+  LMasterBand: TReportBand;
 begin
   // Set up a simple master band to force at least one page
-  var LMasterBand := TReportBand.Create;
+  LMasterBand := TReportBand.Create;
   LMasterBand.BandType := btMasterData;
   LMasterBand.Height := 20;
   FReport.Objects.Add(LMasterBand);
@@ -890,6 +892,7 @@ var
   Obj: TReportTextObject;
   Cmd: TReportExportCommand;
   HeaderCount: Integer;
+  PageIndex: Integer;
 begin
   DS := TClientDataSet.Create(nil);
   try
@@ -927,7 +930,7 @@ begin
             if (Cmd is TReportExportTextCommand) and
                (TReportExportTextCommand(Cmd).Text = 'COLUMN') then
               Inc(HeaderCount);
-          for var PageIndex := 1 to Doc.Pages.Count - 1 do
+          for PageIndex := 1 to Doc.Pages.Count - 1 do
             for Cmd in Doc.Pages[PageIndex].Commands do
               if (Cmd is TReportExportTextCommand) and
                  (TReportExportTextCommand(Cmd).Text = 'COLUMN') then
@@ -958,6 +961,7 @@ var
   Obj: TReportTextObject;
   Cmd: TReportExportCommand;
   HeaderCount: Integer;
+  Page: TReportExportPage;
 begin
   DS := TClientDataSet.Create(nil);
   try
@@ -994,7 +998,7 @@ begin
           Engine.ExportDocument := Doc;
           Engine.Prepare;
           HeaderCount := 0;
-          for var Page in Doc.Pages do
+          for Page in Doc.Pages do
             for Cmd in Page.Commands do
               if (Cmd is TReportExportTextCommand) and
                  (TReportExportTextCommand(Cmd).Text = 'COLUMN') then
@@ -2661,6 +2665,7 @@ var
   Row: PByteArray;
   Pixel: Cardinal;
   InsideCount, BelowCount: Integer;
+  I: Integer;
 begin
   // DP-18 / M-8: the crosstab's prepared matrix is only available during
   // the rendering pass, so the grid can be far taller than the band that
@@ -2674,7 +2679,7 @@ begin
     DS.CreateDataSet;
     // 8 regions x 2 products -> a 10-row grid, far taller than the 40px
     // band the object sits in and taller than the object's own bounds.
-    for var I := 1 to 8 do
+    for I := 1 to 8 do
     begin
       DS.AppendRecord([Format('R%.2d', [I]), 'A', I * 10.0]);
       DS.AppendRecord([Format('R%.2d', [I]), 'B', I * 20.0]);
@@ -2832,6 +2837,7 @@ begin
         Assert.AreEqual(1, Snapshot.AggregateCacheHits,
           'the same-row re-evaluation must be served from the cache');
       finally
+        Context.Hooks := nil;
         Engine.Free;
       end;
     finally
@@ -2893,6 +2899,7 @@ begin
           Variables.Free;
         end;
       finally
+        Context.Hooks := nil;
         Engine.Free;
       end;
     finally
@@ -2919,7 +2926,8 @@ end;
 
 { TBookmarkFailingDataSet }
 
-procedure TBookmarkFailingDataSet.InternalGotoBookmark(Bookmark: TBookmark);
+procedure TBookmarkFailingDataSet.InternalGotoBookmark(
+  Bookmark: {$IFDEF FPC}Pointer{$ELSE}TBookmark{$ENDIF});
 begin
   Inc(GotoBookmarkCalls);
   if RaiseOnGotoBookmark <> nil then

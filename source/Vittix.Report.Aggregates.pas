@@ -20,12 +20,11 @@
 interface
 
 uses
-  System.SysUtils,
-  System.Variants,
-  Data.FmtBcd,
-  Data.DB,
+  SysUtils,
+  Variants,
+  FmtBcd,
+  DB,
   Vittix.Report.Context,
-  Vittix.Report.Expressions,
   Vittix.Report.TraversalDiagnostics;
 
 type
@@ -49,7 +48,15 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat.Windows,
+{$ENDIF}
+  Vittix.Report.Expressions,
   Vittix.Report.Utils;   // OutputDebugString for the DEBUG-only failure log
 
 type

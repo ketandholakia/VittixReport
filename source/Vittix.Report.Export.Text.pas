@@ -3,9 +3,9 @@ unit Vittix.Report.Export.Text;
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  Data.DB,
+  Classes,
+  Generics.Collections,
+  DB,
   Vittix.Report.Model,
   Vittix.Report.UserDataSet;
 
@@ -29,9 +29,9 @@ type
 implementation
 
 uses
-  System.SysUtils,
-  System.Variants,
-  System.Generics.Defaults,
+  SysUtils,
+  Variants,
+  Generics.Defaults,
   Vittix.Report.Bands,
   Vittix.Report.Context,
   Vittix.Report.Export.Commands,
@@ -40,15 +40,29 @@ uses
   Vittix.Report.Objects,
   Vittix.Report.Utils;
 
+type
+  { The write step for WriteAtomic. }
+  TTextFileWrite = class
+    Lines: TStringList;
+    procedure Save(AStream: TStream);
+  end;
+
+procedure TTextFileWrite.Save(AStream: TStream);
+begin
+  Lines.WriteBOM := True; // the default in Delphi, not in Free Pascal
+  Lines.SaveToStream(AStream, TEncoding.UTF8);
+end;
+
+function CompareObjectPositions(const L, R: TReportObject): Integer;
+begin
+  Result := L.Bounds.Top - R.Bounds.Top;
+  if Result = 0 then
+    Result := L.Bounds.Left - R.Bounds.Left;
+end;
+
 function ObjectSortComparer: IComparer<TReportObject>;
 begin
-  Result := TComparer<TReportObject>.Construct(
-    function(const L, R: TReportObject): Integer
-    begin
-      Result := L.Bounds.Top - R.Bounds.Top;
-      if Result = 0 then
-        Result := L.Bounds.Left - R.Bounds.Left;
-    end);
+  Result := TComparer<TReportObject>.Construct(CompareObjectPositions);
 end;
 
 function ShouldExportObject(AObject: TReportObject; const AContext: TExpressionContext): Boolean;
@@ -332,6 +346,7 @@ procedure ExportToFileCore(
   AParameters: TStrings;
   const AFileName: string);
 var
+  Writer: TTextFileWrite;
   Lines: TStringList;
   Obj: TReportObject;
   Band: TReportBand;
@@ -450,11 +465,13 @@ begin
         AppendBandText(Lines, TReportBand(Obj), Ctx);
 
     // R-14: temp file + swap instead of writing the target in place.
-    TReportExportFileWriter.WriteAtomic(AFileName,
-      procedure(AStream: TStream)
-      begin
-        Lines.SaveToStream(AStream, TEncoding.UTF8);
-      end);
+    Writer := TTextFileWrite.Create;
+    try
+      Writer.Lines := Lines;
+      TReportExportFileWriter.WriteAtomic(AFileName, Writer.Save);
+    finally
+      Writer.Free;
+    end;
   finally
     Lines.Free;
   end;

@@ -69,10 +69,10 @@
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Variants,
-  Data.DB;
+  Classes,
+  SysUtils,
+  Variants,
+  DB;
 
 type
   // -------------------------------------------------------------------------

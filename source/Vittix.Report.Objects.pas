@@ -3,19 +3,23 @@
 interface
 
 uses
-  System.UITypes, System.Classes,
-  System.Types,
-  System.SysUtils,
+  System.UITypes, Classes,
+  Types,
+  SysUtils,
   System.NetEncoding,
-  System.StrUtils,
-  System.Generics.Collections,
-  System.MaskUtils,
-  Vcl.Graphics,
-  Vcl.Controls,
+  StrUtils,
+  Generics.Collections,
+  MaskUtils,
+  Graphics,
+  Controls,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ELSE}
   Vcl.Imaging.GIFImg,
   Vcl.Imaging.jpeg,
   Vcl.Imaging.pngimage,
-  Data.DB,
+{$ENDIF}
+  DB,
   System.IOUtils,
   Vittix.Report.Context,
   Vittix.Report.Export.Commands,
@@ -437,9 +441,17 @@ uses
   Vittix.Report.Bands,
   Vittix.Report.Utils,
   Vittix.Report.TraversalDiagnostics,
+{$IFDEF FPC}
+  Windows, // Keep here
+{$ELSE}
   Winapi.Windows, // Keep here
-  System.Variants, // Keep here
-  System.SyncObjs;
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat,
+  Vittix.Compat.Windows,
+{$ENDIF}
+  Variants, // Keep here
+  SyncObjs;
 
 var
   GRegistry: TList<TReportObjectClass>;
@@ -566,15 +578,17 @@ end;
 
 procedure TReportMemoObject.ExtendExportTextCommand(
   const Context: TExpressionContext; const ATextCmd: TReportExportTextCommand);
+var
+  Runs: TArray<Vittix.Report.MemoExport.TMemoRun>;
+  I: Integer;
 begin
   if not AllowHTML then
     Exit;
 
-  var Runs: TArray<Vittix.Report.MemoExport.TMemoRun>;
   Vittix.Report.MemoExport.ParseMemoRuns(ATextCmd.Text, ATextCmd.FontStyle,
     ATextCmd.FontColor, ATextCmd.FontName, ATextCmd.FontSize, True, Runs);
   SetLength(ATextCmd.Runs, Length(Runs));
-  for var I := 0 to High(Runs) do
+  for I := 0 to High(Runs) do
   begin
     ATextCmd.Runs[I].Text := Runs[I].Text;
     ATextCmd.Runs[I].FontName := Runs[I].FontName;
@@ -776,7 +790,7 @@ var
   ImageCmd: TReportExportImageCommand;
   ImageSource: string;
   Png: TPngImage;
-  Bmp: Vcl.Graphics.TBitmap;
+  Bmp: Graphics.TBitmap;
   Ms: TMemoryStream;
   PW: Integer;
   PH: Integer;
@@ -788,6 +802,8 @@ var
   BlobBytes: TBytes;
   BlobExt: string;
   ResolvedPath: string;
+  Ext: string;
+  IsVectorFormat: Boolean;
 begin
   if not Assigned(ASink) then
     Exit;
@@ -848,8 +864,8 @@ begin
   end;
   if (ImageSource <> '') and FileExists(ImageSource) then
   begin
-    var Ext := LowerCase(ExtractFileExt(ImageSource));
-    var IsVectorFormat := (Ext = '.svg') or (Ext = '.emf') or (Ext = '.wmf');
+    Ext := LowerCase(ExtractFileExt(ImageSource));
+    IsVectorFormat := (Ext = '.svg') or (Ext = '.emf') or (Ext = '.wmf');
     if IsVectorFormat or (Assigned(Picture.Graphic) and not Picture.Graphic.Empty) then
     begin
       if Stretch then
@@ -915,7 +931,7 @@ begin
     // %TEMP% round trip.  The object's own graphic is not modified.
     if (Picture.Width > 0) and (Picture.Height > 0) then
     begin
-      Bmp := Vcl.Graphics.TBitmap.Create;
+      Bmp := Graphics.TBitmap.Create;
       Png := TPngImage.Create;
       Ms := TMemoryStream.Create;
       try
@@ -1393,7 +1409,7 @@ begin
       on Exception do
       begin
         try
-          Result := System.SysUtils.Format(ADisplayFormat, [VarToStr(AValue)]);
+          Result := SysUtils.Format(ADisplayFormat, [VarToStr(AValue)]);
         except
           Result := VarToStr(AValue);
         end;
@@ -1404,7 +1420,7 @@ begin
   if (AEditMask <> '') and (Result <> '') then
   begin
     try
-      Result := System.MaskUtils.FormatMaskText(AEditMask, Result);
+      Result := MaskUtils.FormatMaskText(AEditMask, Result);
     except
       // Keep unmasked text if mask format fails.
     end;
@@ -1446,6 +1462,10 @@ var
   DiagStr: string;
   DiagVal: Variant;
 {$ENDIF}
+  X: Integer;
+  Y: Integer;
+  TW: Integer;
+  TH: Integer;
 begin
   if not ShouldPrintObject(Self, Context) then Exit;
 
@@ -1570,10 +1590,10 @@ begin
     DrawText(C.Handle, PChar(S), Length(S), TR, Fmt)
   else
   begin
-    var X := TR.Left;
-    var Y := TR.Top;
-    var TW := C.TextWidth(S);
-    var TH := C.TextHeight(S);
+    X := TR.Left;
+    Y := TR.Top;
+    TW := C.TextWidth(S);
+    TH := C.TextHeight(S);
 
     case FHAlign of
       taRightJustify: X := TR.Right - TW;
@@ -1897,7 +1917,7 @@ begin
           (ABytes[2] = Ord('F')) and (ABytes[3] = Ord('8')) then
     G := TGIFImage.Create
   else if (ABytes[0] = Ord('B')) and (ABytes[1] = Ord('M')) then
-    G := Vcl.Graphics.TBitmap.Create
+    G := Graphics.TBitmap.Create
   else
     Exit;
   try
@@ -1985,7 +2005,9 @@ function TryLoadPictureFromFile(APicture: TPicture; const AFileName: string): Bo
 var
   Ext: string;
   Meta: TMetafile;
+{$IFNDEF FPC}
   Wic: TWICImage;
+{$ENDIF}
 begin
   Result := False;
   if not Assigned(APicture) then
@@ -2022,6 +2044,16 @@ begin
     APicture.Assign(nil);
   end;
 
+{$IFDEF FPC}
+  // The LCL detects formats itself; it has no WIC.
+  try
+    LoadPictureByContent(APicture, AFileName);
+    Result := Assigned(APicture.Graphic) and (not APicture.Graphic.Empty);
+  except
+    APicture.Assign(nil);
+    Result := False;
+  end;
+{$ELSE}
   Wic := TWICImage.Create;
   try
     try
@@ -2038,6 +2070,7 @@ begin
   finally
     Wic.Free;
   end;
+{$ENDIF}
 end;
 
 procedure TReportImageObject.Draw(C: TCanvas; const Context: TExpressionContext);
@@ -2380,6 +2413,9 @@ var
   IsSpace: Boolean;
   DefaultH: Integer;
   Ch: Char;
+  TokenW: Integer;
+  CharText: string;
+  CharW: Integer;
 begin
   SetLength(Lines, 0);
   TotalHeight := 0;
@@ -2424,7 +2460,7 @@ begin
           Continue;
         end;
 
-        var TokenW := StyledTextWidth(C, BaseFont, Token, Run.Style, Run.FontName, Run.Size);
+        TokenW := StyledTextWidth(C, BaseFont, Token, Run.Style, Run.FontName, Run.Size);
 
         if (Line.Width + TokenW <= MaxWidth) or (Line.Width = 0) then
           AddLineSegment(Line, C, BaseFont, Token, Run.Style, Run.Color, Run.FontName, Run.Size)
@@ -2439,8 +2475,8 @@ begin
         begin
           for Ch in Token do
           begin
-            var CharText := string(Ch);
-            var CharW := StyledTextWidth(C, BaseFont, CharText, Run.Style, Run.FontName, Run.Size);
+            CharText := string(Ch);
+            CharW := StyledTextWidth(C, BaseFont, CharText, Run.Style, Run.FontName, Run.Size);
             if (Line.Width > 0) and (Line.Width + CharW > MaxWidth) then
               PushLine(Lines, Line, DefaultH, False);
             AddLineSegment(Line, C, BaseFont, CharText, Run.Style, Run.Color, Run.FontName, Run.Size);
@@ -2485,6 +2521,7 @@ var
   DrawFontColor: TColor;
   DrawBackground: TColor;
   DrawBorderColor: TColor;
+  BaseFont: TFont;
 begin
   if not ShouldPrintObject(Self, Context) then Exit;
 
@@ -2522,7 +2559,7 @@ begin
     Exit;
   end;
 
-  var BaseFont := TFont.Create;
+  BaseFont := TFont.Create;
   try
     BaseFont.Assign(FFont);
     BaseFont.Size := ResolveFontSize(Context);
@@ -2577,7 +2614,7 @@ begin
       if Y >= TR.Bottom then Break;
     end;
   finally
-    RestoreDC(C.Handle, -1);
+    RestoreCanvasDC(C);
   end;
 
   if FSelected then DrawSelection(C);
@@ -2590,6 +2627,7 @@ var
   TotalH: Integer;
   MaxWidth: Integer;
   Needed: Integer;
+  BaseFont: TFont;
 begin
   Result := FBounds.Bottom;
   if not ShouldPrintObject(Self, Context) then Exit;
@@ -2613,7 +2651,7 @@ begin
     Exit;
   end;
 
-  var BaseFont := TFont.Create;
+  BaseFont := TFont.Create;
   try
     BaseFont.Assign(FFont);
     BaseFont.Size := ResolveFontSize(Context);
@@ -2805,7 +2843,7 @@ begin
               SetViewportOrgEx(C.Handle, R.Left + 2, DrawY, nil);
               MasterBand.Draw(C, SubCtx);
             finally
-              RestoreDC(C.Handle, -1);
+              RestoreCanvasDC(C);
             end;
             Inc(DrawY, MasterBand.Height);
           end;
@@ -2816,7 +2854,7 @@ begin
           DS.EnableControls;
       end;
     finally
-      RestoreDC(C.Handle, -1);
+      RestoreCanvasDC(C);
       if HasSaveBM and (SaveBM <> nil) and DS.BookmarkValid(SaveBM) then
         DS.GotoBookmark(SaveBM);
       if HasSaveBM and (SaveBM <> nil) then
@@ -2909,7 +2947,7 @@ begin
             SetViewportOrgEx(ACanvas.Handle, RowX, Session.RowTop, nil);
             MasterBand.Draw(ACanvas, SubCtx);
           finally
-            RestoreDC(ACanvas.Handle, -1);
+            RestoreCanvasDC(ACanvas);
           end;
         end;
         ADS.Next;

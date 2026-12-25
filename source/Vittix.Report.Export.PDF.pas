@@ -35,9 +35,12 @@
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  Vcl.Graphics,
+  Classes,
+  Generics.Collections,
+  Graphics,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
   Vittix.Report.Interfaces;   // IReportExporter
 
 type
@@ -59,9 +62,13 @@ type
 implementation
 
 uses
-  System.SysUtils,
-  Vcl.Printers,
+  SysUtils,
+  Printers,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
   Vittix.Report.PrintMapping;
 
 // ---------------------------------------------------------------------------

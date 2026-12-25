@@ -23,7 +23,7 @@ type
   [TestFixture]
   TDataSourceScaffoldTests = class
   private
-    procedure AssertInert(const ASource: IReportDataSource; const AName: string);
+    procedure AssertInert(ASource: IReportDataSource; const AName: string);
   public
     [Test] procedure Test_Json_IsInert;
     [Test] procedure Test_Csv_IsInert;
@@ -34,7 +34,8 @@ type
 
 implementation
 
-procedure TDataSourceScaffoldTests.AssertInert(const ASource: IReportDataSource;
+{ By value: FPC leaks an object created straight into a const interface parameter. }
+procedure TDataSourceScaffoldTests.AssertInert(ASource: IReportDataSource;
   const AName: string);
 begin
   Assert.WillNotRaise(

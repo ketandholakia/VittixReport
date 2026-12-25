@@ -245,6 +245,7 @@ var
   I: Integer;
   Page: TReportExportPage;
   Cmd: TReportExportCommand;
+  Bmp: TBitmap;
 begin
   Result := Default(TRenderGuardSummary);
   SetLength(Values, ARowCount);
@@ -302,7 +303,7 @@ begin
     Result.DemandedBitmapHeight := 0;
     for I := 0 to Renderer.Pages.Count - 1 do
     begin
-      var Bmp := Renderer.Pages[I].Bitmap;
+      Bmp := Renderer.Pages[I].Bitmap;
       if Bmp = nil then
         Result.AllDemandedBitmapsPresent := False
       else if I = 0 then
@@ -469,29 +470,32 @@ begin
   // proves the guard is wired to the real engine/renderer/export artefacts and
   // does not fire spuriously.
   Summary := RenderAndSummarise(120, Exporter);
+  try
+    Assert.IsTrue(Summary.EnginePageCount > 1,
+      'The fixture must produce multiple pages.');
+    Assert.AreEqual(Summary.EnginePageCount, Summary.RetainedPages,
+      'Every logical page must currently be retained (see the P4 contract test).');
+    Assert.AreEqual(Summary.EnginePageCount, Summary.RendererPages,
+      'The renderer must retain one page per engine page.');
+    Assert.IsTrue(Summary.AllMetafilesPresent,
+      'Every renderer page must retain a valid metafile after Render.');
+    Assert.AreEqual(0, Summary.EagerRasterisations,
+      'Render must not eagerly rasterise any page (GAP-005/P2).');
+    Assert.IsTrue(Summary.AllDemandedBitmapsPresent,
+      'Demanding each page must materialise a bitmap.');
+    Assert.AreEqual(Summary.PageWidth, Summary.DemandedBitmapWidth,
+      'A demanded bitmap must have the page width.');
+    Assert.AreEqual(Summary.PageHeight, Summary.DemandedBitmapHeight,
+      'A demanded bitmap must have the page height.');
+    Assert.IsTrue(Summary.FirstTextSample <> '',
+      'The fixture must render text so output changes are observable.');
 
-  Assert.IsTrue(Summary.EnginePageCount > 1,
-    'The fixture must produce multiple pages.');
-  Assert.AreEqual(Summary.EnginePageCount, Summary.RetainedPages,
-    'Every logical page must currently be retained (see the P4 contract test).');
-  Assert.AreEqual(Summary.EnginePageCount, Summary.RendererPages,
-    'The renderer must retain one page per engine page.');
-  Assert.IsTrue(Summary.AllMetafilesPresent,
-    'Every renderer page must retain a valid metafile after Render.');
-  Assert.AreEqual(0, Summary.EagerRasterisations,
-    'Render must not eagerly rasterise any page (GAP-005/P2).');
-  Assert.IsTrue(Summary.AllDemandedBitmapsPresent,
-    'Demanding each page must materialise a bitmap.');
-  Assert.AreEqual(Summary.PageWidth, Summary.DemandedBitmapWidth,
-    'A demanded bitmap must have the page width.');
-  Assert.AreEqual(Summary.PageHeight, Summary.DemandedBitmapHeight,
-    'A demanded bitmap must have the page height.');
-  Assert.IsTrue(Summary.FirstTextSample <> '',
-    'The fixture must render text so output changes are observable.');
-
-  Violations := GuardViolations(Summary, Summary);
-  Assert.AreEqual(0, Length(Violations),
-    'A real render must satisfy its own guard.');
+    Violations := GuardViolations(Summary, Summary);
+    Assert.AreEqual(0, Length(Violations),
+      'A real render must satisfy its own guard.');
+  finally
+    Exporter.Free;
+  end;
 end;
 
 procedure TGap005OutputGuardTests.Test_Guard_PageCountTracksRetainedPages;
@@ -504,11 +508,15 @@ begin
   // If a future change evicts pages, THIS assertion must be revisited
   // deliberately rather than broken by accident.
   Summary := RenderAndSummarise(120, Exporter);
-  Assert.AreEqual(Summary.EnginePageCount, Summary.RetainedPages,
-    'PageCount must equal the number of retained pages under the current ' +
-    'design; any eviction change must update this contract explicitly.');
-  Assert.AreEqual(Summary.EnginePageCount, Exporter.PageCount,
-    'The export seam must receive every page.');
+  try
+    Assert.AreEqual(Summary.EnginePageCount, Summary.RetainedPages,
+      'PageCount must equal the number of retained pages under the current ' +
+      'design; any eviction change must update this contract explicitly.');
+    Assert.AreEqual(Summary.EnginePageCount, Exporter.PageCount,
+      'The export seam must receive every page.');
+  finally
+    Exporter.Free;
+  end;
 end;
 
 procedure TGap005OutputGuardTests.Test_Guard_ExportPagesSeamContract;
@@ -521,13 +529,16 @@ begin
   // so this test guards the CONTRACT they depend on and does not pretend to
   // verify them: the list must be complete and every entry a usable metafile.
   Summary := RenderAndSummarise(120, Exporter);
-
-  Assert.IsTrue(Exporter.PageCount > 0,
-    'The export seam must receive at least one page.');
-  Assert.AreEqual(Summary.RetainedPages, Exporter.PageCount,
-    'The export seam must receive every retained page.');
-  Assert.IsTrue(Exporter.AllMetafilesValid,
-    'Every page handed to the export seam must be a usable metafile.');
+  try
+    Assert.IsTrue(Exporter.PageCount > 0,
+      'The export seam must receive at least one page.');
+    Assert.AreEqual(Summary.RetainedPages, Exporter.PageCount,
+      'The export seam must receive every retained page.');
+    Assert.IsTrue(Exporter.AllMetafilesValid,
+      'Every page handed to the export seam must be a usable metafile.');
+  finally
+    Exporter.Free;
+  end;
 end;
 
 initialization

@@ -137,7 +137,7 @@ begin
   Result.CreateDataSet;
   for I := 0 to 14 do
     if ASecondField then
-      Result.AppendRecord([Groups[I div 5], Chr(Ord('x') + (I mod 5) div 3)])
+      Result.AppendRecord([Groups[I div 5], string(Chr(Ord('x') + (I mod 5) div 3))])
     else
       Result.AppendRecord([Groups[I div 5], 'x']);
   Result.First;
