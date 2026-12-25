@@ -10,7 +10,12 @@
   PowerShell 5.1 compatible.
 #>
 [CmdletBinding()]
-param([string]$Fpc)
+param(
+  [string]$Fpc,
+  # Compile only this program, into OutDir (used by compare_vrt.ps1).
+  [string]$Program,
+  [string]$OutDir
+)
 
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -29,40 +34,45 @@ if ($null -eq (Get-Command python -ErrorAction SilentlyContinue)) {
   exit 2
 }
 
-# Units that need neither the LCL nor Windows. Later phases extend this list.
-$Units = @(
-  'Vittix.Report.Context', 'Vittix.Report.DataSources', 'Vittix.Report.Export.Grid',
-  'Vittix.Report.Export.VectorPDF.Subset', 'Vittix.Report.Expression.Diagnostics',
-  'Vittix.Report.Expression.Evaluator', 'Vittix.Report.Expression.Language',
-  'Vittix.Report.Expression.Mode', 'Vittix.Report.Expression.Tokenizer',
-  'Vittix.Report.LayoutPagination', 'Vittix.Report.PageSettings',
-  'Vittix.Report.TraversalDiagnostics', 'Vittix.Report.UserDataSet')
-
 $Out = Join-Path $Root 'build\fpc'
+if ($Program) { $Out = $OutDir }
 if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
 $Obj = Join-Path $Out 'units'
 $Gen = Join-Path $Out 'tests'
 New-Item -ItemType Directory -Force -Path $Obj, $Gen | Out-Null
 
-# UTF-16 strings as in Delphi; UTF-8 source; debug info and leak tracing.
-$Common = @('-Mdelphiunicode', '-FcUTF8', '-Cr', '-gl', '-gh', '-v0e', "-FU$Obj", "-Fu$Root\source")
-
-function Invoke-Fpc([string]$File, [string[]]$Extra) {
-  $Text = & $Fpc @Common @Extra $File 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) {
-    Write-Host $Text
-    Write-Host "FPC FAILED: $File" -ForegroundColor Red
-    exit 1
-  }
+# UTF-16 strings as in Delphi; 64-bit constants, because FPC would evaluate
+# 6.25 / 3 in single precision; UTF-8 source; debug info and leak tracing.
+$Lcl = Join-Path (Split-Path (Split-Path (Split-Path (Split-Path (Split-Path $Fpc))))) 'lcl\units\x86_64-win64'
+$LazUtils = $Lcl -replace 'lcl\\units', 'components\lazutils\lib'
+$Qr = "$Root\source\ThirdParty\QRCodeGenLib\src"
+if (-not (Test-Path "$Lcl\win32\interfaces.ppu")) {
+  Write-Host "Environment error: LCL units not found under $Lcl." -ForegroundColor Red
+  exit 2
 }
+$Common = @('-Mdelphiunicode', '-CF64', '-FcUTF8', '-gl', '-gh', '-v0e', "-FU$Obj", "-Fu$Root\source",
+  "-Fu$Lcl", "-Fu$Lcl\win32", "-Fu$LazUtils",
+  "-Fu$Qr\QRCodeGen", "-Fu$Qr\Interfaces", "-Fu$Qr\Utils", "-Fi$Qr\Include")
 
 Write-Host "Compiler: $Fpc ($(& $Fpc -iV))"
-foreach ($Unit in $Units) { Invoke-Fpc "$Root\source\$Unit.pas" @() }
-Write-Host "Units built: $($Units.Count)"
+if (-not $Program) {
+  & python "$PSScriptRoot\port_tests.py" $Gen
+  if ($LASTEXITCODE -ne 0) { exit 1 }
+  $Program = "$Gen\FpcTests.lpr"
+  $RunTests = $true
+  $Common += '-Cr' # range checks, in the tests only: Delphi builds have none
+}
 
-& python "$PSScriptRoot\port_tests.py" $Gen
-if ($LASTEXITCODE -ne 0) { exit 1 }
-Invoke-Fpc "$Gen\FpcTests.lpr" @("-Fu$Gen", "-Fu$PSScriptRoot", "-FE$Out")
+# One compiler run for everything: FPC 3.2.4 stops with internal error 200510011
+# when units that use each other are rebuilt in separate runs.
+$Text = & $Fpc @Common "-Fu$Gen" "-Fu$PSScriptRoot" "-FE$Out" $Program 2>&1 | Out-String
+if ($LASTEXITCODE -ne 0) {
+  Write-Host $Text
+  Write-Host 'FPC BUILD FAILED' -ForegroundColor Red
+  exit 1
+}
+
+if (-not $RunTests) { exit 0 }
 
 $HeapLog = Join-Path $Out 'heap.txt'
 $env:HEAPTRC = "log=$HeapLog"

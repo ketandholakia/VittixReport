@@ -15,48 +15,90 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 TESTS = [
-    "Test.Vittix.Expression.StringNumberFunctions",
     "Test.Vittix.Expression.DateFunctions",
-    "Test.Vittix.Expression.StatAggregates",
     "Test.Vittix.Expression.DistinctAggregates",
-    "Test.Vittix.Expression.RunningTotals",
     "Test.Vittix.Expression.PageTotals",
+    "Test.Vittix.Expression.RunningTotals",
+    "Test.Vittix.Expression.StatAggregates",
+    "Test.Vittix.Expression.StringNumberFunctions",
+    "Test.Vittix.Report.AggregatesCurrency",
+    "Test.Vittix.Report.AggregatesMixedTypes",
+    "Test.Vittix.Report.BarcodeAddOns",
     "Test.Vittix.Report.DataSources",
+    "Test.Vittix.Report.DpiReference",
+    "Test.Vittix.Report.Export.Commands",
+    "Test.Vittix.Report.ExpressionAudit",
+    "Test.Vittix.Report.Expressions",
+    "Test.Vittix.Report.FileCompatibility",
+    "Test.Vittix.Report.LoadFromFileDiagnostics",
+    "Test.Vittix.Report.NamedStyles",
+    "Test.Vittix.Report.Objects",
+    "Test.Vittix.Report.Objects.Barcode",
+    "Test.Vittix.Report.Objects.Chart",
+    "Test.Vittix.Report.Objects.CrossTab",
+    "Test.Vittix.Report.Objects.Memo",
+    "Test.Vittix.Report.Objects.QR",
+    "Test.Vittix.Report.Objects.Text",
+    "Test.Vittix.Report.ParameterDeclarations",
+    "Test.Vittix.Report.Phase4A",
     "Test.Vittix.Report.PortableCore",
+    "Test.Vittix.Report.Serializer",
+    "Test.Vittix.Report.Serializer.Registry",
+    "Test.Vittix.Report.StyleRules",
+    "Test.Vittix.Report.UDSAggregates",
+    "Test.Vittix.Report.UndoCommands",
 ]
 
-# Units Free Pascal cannot build yet; their users are skipped.
-MISSING_UNITS = {
-    "Vittix.Report.Model", "Vittix.Report.Bands", "Vittix.Report.Objects",
-    "Vittix.Report.Engine", "Vittix.Report.Export.Commands",
-}
+# Test units without tests of their own that the ones above use.
+HELPERS = ["Test.Vittix.Report.ExpressionLegacyReference"]
+
+# The library units Free Pascal builds. The test program uses all of them.
+PORTED_UNITS = set((ROOT / "tools/fpc/units.txt").read_text().split())
+
 REPLACED_UNITS = {
-    "Vittix.Report.Expressions": "Fpc.TestSupport",
-    "Datasnap.DBClient": "Fpc.TestSupport",
+    "datasnap.dbclient": ["Fpc.TestSupport"],
+    "system.json": ["Vittix.Compat.JSON"],
+    "system.ioutils": ["System.IOUtils", "Vittix.Compat"],
+    "system.netencoding": ["System.NetEncoding", "Vittix.Compat"],
+    "vcl.imaging.pngimage": ["Vittix.Compat.Graphics"],
+    "vcl.imaging.jpeg": ["Vittix.Compat.Graphics"],
+    "vcl.graphics": ["Graphics", "Vittix.Compat.Graphics"],
+    "data.sqltimst": [],  # FPC datasets return TDateTime instead
+    "winapi.windows": ["Windows", "Vittix.Compat.Windows"],
 }
+
+# Names that only units not ported yet declare, and Delphi-only mechanisms:
+# SQL timestamp variants, and GetClass for graphics (see FindGraphicClass).
 NEEDS_MISSING = re.compile(
-    r"\b(TReport(Model|Band|BandType|Engine|TextObject|Export\w+)|emLegacy"
-    r"|vittixdesigner)\b")
+    r"\b(TReportEngine|TVittixReport|TReport\w*Exporter|TReportDesigner\w*"
+    r"|TVittixReportDesigner|TPropertyBatchChangeCommand|TTextFontChangeCommand"
+    r"|TImagePictureChangeCommand|TPageSettingsChangeCommand"
+    r"|TReportSnapshotCommand|TDesigner\w*|vittixdesigner|VarSQLTimeStamp\w*|GetClass)\b")
 
 ROUTINE = re.compile(
-    r"^(?:class )?(?:procedure|function|constructor|destructor) (T\w+)\.(\w+)", re.M)
+    r"^(?:class )?(?:procedure|function|constructor|destructor) (?:(T\w+)\.)?(\w+)", re.M)
 RAISES = re.compile(
     r"Assert\.WillRaise\(\s*procedure\s*begin(.*?)\bend\s*,\s*(\w+)\s*\);", re.S)
 NOT_RAISES = re.compile(
-    r"Assert\.WillNotRaise\(\s*procedure\s*begin(.*?)\bend\s*,\s*nil\s*,(.*?)\);", re.S)
+    r"Assert\.WillNotRaise\(\s*procedure\s*begin(.*?)\bend"
+    r"(?:\s*,\s*nil\s*,(.*?))?\);", re.S)
 
 
 def convert_uses(match):
-    names = [n.strip() for n in match.group(1).split(",")]
+    text = re.sub(r"\{[^$].*?\}|//[^\n]*", "", match.group(1), flags=re.S)
     kept = []
-    for name in names:
-        if name in MISSING_UNITS:
+    for name in (n.strip() for n in text.split(",")):
+        if name.startswith("Vittix.Report.") and name not in PORTED_UNITS:
             continue
-        name = REPLACED_UNITS.get(name, name)
-        if name != "System.UITypes":
-            name = re.sub(r"^(System|Data)\.", "", name)
-        if name not in kept:
-            kept.append(name)
+        if name.startswith("Frm."):
+            continue
+        for unit in REPLACED_UNITS.get(name.lower(), [name]):
+            if unit not in ("System.UITypes", "System.IOUtils", "System.NetEncoding"):
+                unit = re.sub(r"^(System|Data|Vcl)\.", "", unit)
+            # The compat units must come after the units they override.
+            if unit in kept:
+                kept.remove(unit)
+            kept.append(unit)
     return "uses\n  " + ",\n  ".join(kept) + ";"
 
 
@@ -94,13 +136,13 @@ def convert(name):
     dropped = {(o, m) for o, m, body in routines if NEEDS_MISSING.search(body)}
     while True:
         more = {(o, m) for o, m, body in routines if (o, m) not in dropped and any(
-            o == do and re.search(rf"\b{dm}\b", body.split(";", 1)[1])
+            do in (None, o) and re.search(rf"\b{dm}\b", body.split(";", 1)[1])
             for do, dm in dropped)}
         if not more:
             break
         dropped |= more
 
-    tests, setups = [], {}
+    tests, setups, teardowns = [], {}, {}
 
     def convert_class(match):
         owner = match.group(1)
@@ -112,12 +154,14 @@ def convert(name):
                 tests.append((owner, method))
             if "[Setup]" in part:
                 setups[owner] = method
+            if "[TearDown]" in part:
+                teardowns[owner] = method
             if (owner, method) in dropped:
                 # Keep a visibility keyword that precedes the dropped line.
                 keep = re.findall(r"^\s*(?:private|protected|public)\b", part, re.M)
                 out.append("\n".join(keep))
             else:
-                out.append(re.sub(r"\[(Test|Setup)\]\s*", "", part))
+                out.append(re.sub(r"\[(Test|Setup|TearDown)\]\s*", "", part))
         return f"  {owner} = class{match.group(2)}{''.join(out)}\n  end;"
 
     head = re.sub(r"^\s*\[TestFixture\]\s*\n", "", head, flags=re.M)
@@ -125,18 +169,32 @@ def convert(name):
                   lambda m: convert_class(_Class(m)), head, flags=re.M | re.S)
 
     code = preamble + "".join(b for o, m, b in routines if (o, m) not in dropped)
+    # FPC cannot parse a constructor on a nested generic; give the type a name.
+    nested = "TArray<TObjectList<TReportObject>>"
+    if nested + ".Create(" in code:
+        code = code.replace(nested + ".Create(", "TNestedArray.Create(")
+        first = ROUTINE.search(code).start()
+        code = (code[:first] + f"type\n  TNestedArray = {nested};\n\n"
+                + code[first:])
+    code = re.sub(r"\bChr\(", "Char(", code)  # FPC's Chr is an 8-bit character
+    code = re.sub(r"(\w+\.Picture\.Graphic)\.ClassName",
+                  r"DelphiGraphicClassName(\1)", code)
     code = RAISES.sub(
         r"try\1 Assert.Fail('expected \2'); except on X: \2 do ; end;", code)
     code = NOT_RAISES.sub(
-        r"try\1 except on X: Exception do Assert.Fail(X.Message + \2); end;", code)
+        lambda m: f"try{m.group(1)} except on X: Exception do "
+        f"Assert.Fail(X.Message + {m.group(2) or repr('')}); end;", code)
 
     text = head + "implementation" + code
     text = re.sub(r"^uses\b(.*?);", convert_uses, text, flags=re.M | re.S)
 
+    def address(owner, methods):
+        return f"@{owner}.{methods[owner]}" if owner in methods else "nil"
+
     kept = [t for t in tests if t not in dropped]
     text += "initialization\n" + "".join(
-        "  RegisterTest({0}, '{1}', @{0}.{1}, {2});\n".format(
-            o, m, f"@{o}.{setups[o]}" if o in setups else "nil") for o, m in kept)
+        "  RegisterTest({0}, '{1}', @{0}.{1}, {2}, {3});\n".format(
+            o, m, address(o, setups), address(o, teardowns)) for o, m in kept)
     return text + "\nend.\n", kept, [t for t in tests if t in dropped]
 
 
@@ -155,6 +213,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     skipped = 0
     units = []
+    for name in HELPERS:
+        (out / f"{name}.pas").write_text(convert(name)[0], encoding="utf-8")
     for name in TESTS:
         text, kept, dropped = convert(name)
         print(f"{name}: {len(kept)} shared, {len(dropped)} skipped")
@@ -165,8 +225,8 @@ def main():
             (out / f"{name}.pas").write_text(text, encoding="utf-8")
             units.append(name)
     (out / "FpcTests.lpr").write_text(
-        "program FpcTests;\n\n{$APPTYPE CONSOLE}\n\nuses\n  SysUtils, Math, "
-        "DUnitX.TestFramework,\n  " + ",\n  ".join(units) + ";\n\nbegin\n"
+        "program FpcTests;\n\n{$APPTYPE CONSOLE}\n\nuses\n  Interfaces, SysUtils, "
+        "DUnitX.TestFramework,\n  " + ",\n  ".join(sorted(PORTED_UNITS) + units) + ";\n\nbegin\n"
         "  if RunRegisteredTests > 0 then\n    Halt(1);\nend.\n", encoding="utf-8")
     print(f"skipped in total: {skipped}")
 

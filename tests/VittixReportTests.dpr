@@ -122,6 +122,7 @@ uses
   Test.Vittix.Designer.PreviewCopyText in 'Test.Vittix.Designer.PreviewCopyText.pas',
   Test.Vittix.Report.NoDataBand in 'Test.Vittix.Report.NoDataBand.pas',
   Test.Vittix.Report.PageVariants in 'Test.Vittix.Report.PageVariants.pas',
+  Test.Vittix.Report.FileCompatibility in 'Test.Vittix.Report.FileCompatibility.pas',
   Test.Vittix.Report.PortableCore in 'Test.Vittix.Report.PortableCore.pas',
   Test.Vittix.Expression.StringNumberFunctions in 'Test.Vittix.Expression.StringNumberFunctions.pas',
   Test.Vittix.Expression.DateFunctions in 'Test.Vittix.Expression.DateFunctions.pas',

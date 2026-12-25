@@ -67,6 +67,7 @@ var
   JSON: string;
   B: TReportBand;
   L: TReportTextObject;
+  B2: TReportBand;
 begin
   M1 := TReportModel.Create;
   try
@@ -99,8 +100,8 @@ begin
       Assert.InheritsFrom(M2.Objects[0].ClassType, TReportBand);
       Assert.AreEqual('HeaderBand', M2.Objects[0].Name);
       
-      var B2 := TReportBand(M2.Objects[0]);
-      Assert.AreEqual(btPageHeader, B2.BandType);
+      B2 := TReportBand(M2.Objects[0]);
+      Assert.IsTrue(B2.BandType = btPageHeader);
       Assert.AreEqual(1, B2.Children.Count);
       Assert.AreEqual('TitleLabel', B2.Children[0].Name);
     finally
@@ -220,6 +221,7 @@ var
   Arr: TArray<TReportObject>;
   Arr2: TArray<TReportObject>;
   JSON: string;
+  O: TReportObject;
 begin
   O1 := TReportTextObject.Create;
   O1.Name := 'O1';
@@ -244,7 +246,7 @@ begin
       Assert.InheritsFrom(Arr2[0].ClassType, TReportTextObject);
       Assert.InheritsFrom(Arr2[1].ClassType, TReportShapeObject);
     finally
-      for var O in Arr2 do O.Free;
+      for O in Arr2 do O.Free;
     end;
   finally
     O1.Free;

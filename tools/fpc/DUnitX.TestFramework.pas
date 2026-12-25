@@ -9,7 +9,7 @@ unit DUnitX.TestFramework;
 interface
 
 uses
-  SysUtils;
+  SysUtils, Types;
 
 type
   ETestFailure = class(Exception);
@@ -24,17 +24,35 @@ type
       const AMessage: string = ''); overload;
     class procedure AreEqual(AExpected, AActual: Integer;
       const AMessage: string = ''); overload;
+    class procedure AreEqual(AExpected, AActual: Double;
+      const AMessage: string = ''); overload;
+    class procedure AreEqual(AExpected, AActual: Boolean;
+      const AMessage: string = ''); overload;
+    class procedure AreEqual(AExpected, AActual: Currency;
+      const AMessage: string = ''); overload;
+    class procedure AreEqual(AExpected, AActual: TObject;
+      const AMessage: string = ''); overload;
+    class procedure AreEqual(const AExpected, AActual: TRect;
+      const AMessage: string = ''); overload;
     class procedure AreEqual(AExpected, AActual, ATolerance: Double;
       const AMessage: string = ''); overload;
     class procedure AreNotEqual(const ANotExpected, AActual: string;
+      const AMessage: string = ''); overload;
+    class procedure AreNotEqual(ANotExpected, AActual: Integer;
+      const AMessage: string = ''); overload;
+    class procedure IsNull(AObject: TObject; const AMessage: string = '');
+    class procedure IsNotNull(AObject: TObject; const AMessage: string = '');
+    class procedure IsNotEmpty(const AText: string; const AMessage: string = '');
+    class procedure InheritsFrom(ADescendant, AParent: TClass;
       const AMessage: string = '');
+    class procedure Pass(const AMessage: string = '');
     class procedure Contains(const AText, ASubText: string;
       const AMessage: string = '');
   end;
 
-{ ASetup may be nil. A new fixture instance is created for every test. }
+{ ASetup and ATearDown may be nil. A new fixture instance is created for every test. }
 procedure RegisterTest(AClass: TClass; const AName: string;
-  AMethod, ASetup: Pointer);
+  AMethod, ASetup, ATearDown: Pointer);
 
 { Runs everything; returns the number of failures. }
 function RunRegisteredTests: Integer;
@@ -45,7 +63,7 @@ type
   TEntry = record
     TestClass: TClass;
     Name: string;
-    Method, Setup: Pointer;
+    Method, Setup, TearDown: Pointer;
   end;
 
 var
@@ -82,6 +100,39 @@ begin
     Fail(Format('expected %d but got %d. %s', [AExpected, AActual, AMessage]));
 end;
 
+class procedure Assert.AreEqual(AExpected, AActual: Double;
+  const AMessage: string);
+begin
+  if AExpected <> AActual then
+    Fail('expected ' + string(FloatToStr(AExpected)) + ' but got ' + string(FloatToStr(AActual)) + '. ' + AMessage);
+end;
+
+class procedure Assert.AreEqual(AExpected, AActual: Boolean;
+  const AMessage: string);
+begin
+  if AExpected <> AActual then
+    Fail('expected ' + string(BoolToStr(AExpected, True)) + ' but got ' + string(BoolToStr(AActual, True)) + '. ' + AMessage);
+end;
+
+class procedure Assert.AreEqual(AExpected, AActual: Currency;
+  const AMessage: string);
+begin
+  if AExpected <> AActual then
+    Fail('expected ' + string(CurrToStr(AExpected)) + ' but got ' + string(CurrToStr(AActual)) + '. ' + AMessage);
+end;
+
+class procedure Assert.AreEqual(AExpected, AActual: TObject;
+  const AMessage: string);
+begin
+  IsTrue(AExpected = AActual, 'objects differ. ' + AMessage);
+end;
+
+class procedure Assert.AreEqual(const AExpected, AActual: TRect;
+  const AMessage: string);
+begin
+  IsTrue(AExpected = AActual, 'rectangles differ. ' + AMessage);
+end;
+
 class procedure Assert.AreEqual(AExpected, AActual, ATolerance: Double;
   const AMessage: string);
 begin
@@ -95,14 +146,47 @@ begin
     Fail('did not expect "' + AActual + '". ' + AMessage);
 end;
 
+class procedure Assert.AreNotEqual(ANotExpected, AActual: Integer;
+  const AMessage: string);
+begin
+  if ANotExpected = AActual then
+    Fail(Format('did not expect %d. %s', [AActual, AMessage]));
+end;
+
 class procedure Assert.Contains(const AText, ASubText, AMessage: string);
 begin
   if Pos(UnicodeUpperCase(ASubText), UnicodeUpperCase(AText)) = 0 then
     Fail('"' + AText + '" does not contain "' + ASubText + '". ' + AMessage);
 end;
 
+class procedure Assert.IsNull(AObject: TObject; const AMessage: string);
+begin
+  IsTrue(AObject = nil, AMessage);
+end;
+
+class procedure Assert.IsNotNull(AObject: TObject; const AMessage: string);
+begin
+  IsTrue(AObject <> nil, AMessage);
+end;
+
+class procedure Assert.IsNotEmpty(const AText, AMessage: string);
+begin
+  IsTrue(AText <> '', AMessage);
+end;
+
+class procedure Assert.InheritsFrom(ADescendant, AParent: TClass;
+  const AMessage: string);
+begin
+  IsTrue(ADescendant.InheritsFrom(AParent), AMessage);
+end;
+
+class procedure Assert.Pass(const AMessage: string);
+begin
+  // Reaching this line is the result; the tests that use it end here.
+end;
+
 procedure RegisterTest(AClass: TClass; const AName: string;
-  AMethod, ASetup: Pointer);
+  AMethod, ASetup, ATearDown: Pointer);
 var
   N: Integer;
 begin
@@ -112,6 +196,7 @@ begin
   GEntries[N].Name := AName;
   GEntries[N].Method := AMethod;
   GEntries[N].Setup := ASetup;
+  GEntries[N].TearDown := ATearDown;
 end;
 
 procedure Call(AInstance: TObject; ACode: Pointer);
@@ -137,7 +222,11 @@ begin
     try
       try
         Call(Fixture, GEntries[I].Setup);
-        Call(Fixture, GEntries[I].Method);
+        try
+          Call(Fixture, GEntries[I].Method);
+        finally
+          Call(Fixture, GEntries[I].TearDown);
+        end;
       except
         on E: Exception do
         begin
