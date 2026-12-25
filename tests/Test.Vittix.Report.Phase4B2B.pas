@@ -167,6 +167,7 @@ type
     [Test] procedure Test_Modern_AggregateComposition;
     [Test] procedure Test_Modern_Diagnostics;
     [Test] procedure Test_Modern_DiagnosticCodes;
+    [Test] procedure Test_Modern_ChainedComparison_DoesNotLeak;
     [Test] procedure Test_Modern_Validate;
     [Test] procedure Test_Modern_DataResolution;
     [Test] procedure Test_Legacy_TwoArgUnchanged;
@@ -1283,6 +1284,23 @@ begin
   Assert.Contains(EvalModernRaises('1 +'), 'expression');
   // Expression length limit (Section 25).
   Assert.Contains(EvalModernRaises('1' + StringOfChar(' ', 5000) + '+ 1'), 'exceeds');
+end;
+
+procedure TPhase4B2BModernEvaluatorTests.Test_Modern_ChainedComparison_DoesNotLeak;
+var
+  I: Integer;
+  Before: NativeUInt;
+  Code: TExpressionDiagnosticCode;
+begin
+  EvalModernCode('1 < 2 < 3', Code);
+  Before := {$WARN SYMBOL_PLATFORM OFF}{$WARN SYMBOL_DEPRECATED OFF}GetHeapStatus.TotalAllocated;
+  for I := 1 to 200 do
+    EvalModernCode('1 < 2 < 3', Code);
+  Assert.AreEqual(Ord(NonAssociativeComparison), Ord(Code));
+  // The rejected tree is some 400 bytes, so a leak shows as about 80 KB.
+  Assert.IsTrue(GetHeapStatus.TotalAllocated < Before + 10000,
+    'a rejected chained comparison must free the tree parsed so far');
+  {$WARN SYMBOL_DEPRECATED ON}{$WARN SYMBOL_PLATFORM ON}
 end;
 
 procedure TPhase4B2BModernEvaluatorTests.Test_Modern_DiagnosticCodes;

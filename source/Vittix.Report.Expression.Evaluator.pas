@@ -451,7 +451,7 @@ begin
     begin
       Error(NonAssociativeComparison, Current,
         'Comparisons are non-associative; use AND to combine comparisons');
-      Result := nil;
+      FreeAndNil(Result);
     end;
   finally
     Dec(FDepth);
