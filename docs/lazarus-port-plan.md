@@ -396,3 +396,9 @@ What changed for Delphi:
 - `Vittix.Report.Aggregates` uses `Vittix.Report.Expressions` only in its implementation.
   With the circular reference in its interface, Free Pascal stored an outdated checksum
   and could not reuse the package's compiled units.
+
+**After merging GitHub `main` (PRs 40 and 41, 2026-12-26):** all 1,767 Delphi Win32 tests
+pass, including the Firebird tests, which only needed a test database. All 1,180 FPC tests
+pass, with 68 skipped; the comparisons and package checks above still pass. The new
+decimal tests showed that Free Pascal prints `-0.00` for an amount such as -0.001, so
+`Vittix.Compat` now has a `FormatFloat` that follows Delphi.
