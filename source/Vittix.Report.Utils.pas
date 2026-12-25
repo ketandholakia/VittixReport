@@ -14,10 +14,10 @@
 interface
 
 uses
-  Data.DB,
-  System.SysUtils,
-  System.Variants,
-  Vcl.Graphics;
+  DB,
+  SysUtils,
+  Variants,
+  Graphics;
 
 // ---------------------------------------------------------------------------
 // Dataset helpers
@@ -165,15 +165,25 @@ const
 /// </summary>
 procedure NormalizeFontToReferenceDPI(AFont: TFont);
 
+/// <summary>
+///   Use instead of RestoreDC on the DC of a TCanvas.  RestoreDC puts the
+///   older font, pen and brush back into the DC, but the canvas believes its
+///   own are still selected, and draws the next text or line with the older
+///   ones unless a property changes in between.
+/// </summary>
+procedure RestoreCanvasDC(ACanvas: TCanvas; ASavedDC: Integer = -1);
+
 implementation
 
 uses
-  System.Classes,
+  Classes,
   System.IOUtils,
-  System.StrUtils,
-  System.TypInfo,
+  StrUtils,
+  TypInfo,
   Vittix.Report.UserDataSet
-{$IFDEF DEBUG}
+{$IFDEF FPC}
+  , Windows, Vittix.Compat.Windows
+{$ELSE}
   , Winapi.Windows
 {$ENDIF};
 
@@ -304,7 +314,7 @@ begin
 
   try
     Result := F.Value;
-    if VarIsNull(Result) or System.Variants.VarIsEmpty(Result) then
+    if VarIsNull(Result) or Variants.VarIsEmpty(Result) then
       Result := Null;
   except
     Result := Null;
@@ -317,7 +327,7 @@ var
 begin
   Result := '';
   V := SafeFieldValue(ADataSet, AFieldName);
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit;
 
   try
@@ -346,7 +356,7 @@ begin
   begin
     try
       Result := TVittixUserDataSet(AUserDataSet).GetValue(AFieldName);
-      if VarIsNull(Result) or System.Variants.VarIsEmpty(Result) then
+      if VarIsNull(Result) or Variants.VarIsEmpty(Result) then
         Result := Null;
     except
       Result := Null;
@@ -364,7 +374,7 @@ var
 begin
   Result := '';
   V := SafeSourceFieldValue(ADataSet, AUserDataSet, AFieldName);
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit;
 
   try
@@ -384,7 +394,7 @@ var
 begin
   VT := VarType(V);
   Result := VarIsNull(V)
-         or System.Variants.VarIsEmpty(V)
+         or Variants.VarIsEmpty(V)
          or ((VT = varString) or (VT = varUString)) and (V = '');
 end;
 
@@ -395,7 +405,7 @@ var
   D: Double;
 begin
 
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit(False);
 
   try
@@ -474,6 +484,12 @@ begin
   PointSize := AFont.Size;
   AFont.PixelsPerInch := VITTIX_REFERENCE_DPI;
   AFont.Size := PointSize;
+end;
+
+procedure RestoreCanvasDC(ACanvas: TCanvas; ASavedDC: Integer);
+begin
+  RestoreDC(ACanvas.Handle, ASavedDC);
+  ACanvas.Refresh; // selects its font, pen and brush again on next use
 end;
 
 {$IFDEF DEBUG}

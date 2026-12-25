@@ -3,12 +3,16 @@ unit Vittix.Report.Export.XLSX;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  System.Generics.Defaults,
-  System.Zip,
-  Vcl.Graphics,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Generics.Defaults,
+{$IFDEF FPC}
+  Vittix.Compat.Zip,
+{$ELSE}
+  Zip,
+{$ENDIF}
+  Graphics,
   Vittix.Report.Export.Commands;
 
 const
@@ -34,11 +38,18 @@ type
 implementation
 
 uses
-  System.Character,
-  System.Math,
-  System.StrUtils,
-  System.Types,
+  Character,
+  Math,
+  StrUtils,
+  Types,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Export.Grid;
 
 type
@@ -66,16 +77,39 @@ type
     Color: TColor;
   end;
 
+  { The write step for WriteAtomic. }
+  TXLSXFileWrite = class
+    Pages: TObjectList<TReportExportPage>;
+    procedure Save(AStream: TStream);
+  end;
+
+procedure TXLSXFileWrite.Save(AStream: TStream);
+begin
+  TReportXLSXExporter.ExportToStream(Pages, AStream);
+end;
+
+function CompareXLSXCells(const Left, Right: TXLSXCell): Integer;
+begin
+  Result := Left.PageIndex - Right.PageIndex;
+  if Result = 0 then
+    Result := CompareColumnPosition(Left.Section, Left.Column, Left.X,
+      Left.Y, Right.Section, Right.Column, Right.X, Right.Y);
+end;
+
 class procedure TReportXLSXExporter.ExportToFile(APages: TObjectList<TReportExportPage>;
   const AFileName: string);
+var
+  Writer: TXLSXFileWrite;
 begin
   // R-14: temp file + swap, so a failed export never truncates/leaves a
   // partial target.
-  TReportExportFileWriter.WriteAtomic(AFileName,
-    procedure(AStream: TStream)
-    begin
-      ExportToStream(APages, AStream);
-    end);
+  Writer := TXLSXFileWrite.Create;
+  try
+    Writer.Pages := APages;
+    TReportExportFileWriter.WriteAtomic(AFileName, Writer.Save);
+  finally
+    Writer.Free;
+  end;
 end;
 
 // ---------------------------------------------------------------------------
@@ -115,7 +149,8 @@ function ColorToARGB(AColor: TColor): string;
 begin
   // TColor is $00BBGGRR; OOXML wants FFRRGGBB.
   Result := Format('FF%.2X%.2X%.2X',
-    [GetRValue(AColor), GetGValue(AColor), GetBValue(AColor)]);
+    [GetRValue(COLORREF(AColor)), GetGValue(COLORREF(AColor)),
+     GetBValue(COLORREF(AColor))]);
 end;
 
 // XML 1.0 permits #x9 (tab), #xA (LF), #xD (CR) and #x20..#xD7FF plus
@@ -164,7 +199,7 @@ begin
          (S[I] >= #$D800) and (S[I] <= #$DBFF) and
          (S[I + 1] >= #$DC00) and (S[I + 1] <= #$DFFF) then
       begin
-        SB.Append(S, I, 2);
+        SB.Append(S, I - 1, 2); // this overload counts from 0
         Inc(I, 2);
         Continue;
       end;
@@ -424,6 +459,17 @@ var
   XfOrder: TList<string>;
   DecoratedFonts: TArray<string>; // underlined / struck-out fonts, ids 3..
   DecoratedFont, DecoratedXml: string;
+  Tops: TDictionary<Integer, Integer>;
+  Top: Integer;
+  Item: TXLSXCell;
+  ColPair: TPair<Integer, Integer>;
+  CN: Integer;
+  Parts: TArray<string>;
+  Run: TReportExportTextRun;
+  RunFontName: string;
+  RunFontSize: Integer;
+  RunColor: TColor;
+  RunText: string;
 begin
   AllCells := TList<TXLSXCell>.Create;
   ColWidths := TDictionary<Integer, Integer>.Create;
@@ -492,10 +538,9 @@ begin
     end;
 
     // Where each page's columns start, to order what spans the page.
-    var Tops := TDictionary<Integer, Integer>.Create;
+    Tops := TDictionary<Integer, Integer>.Create;
     try
-      var Top: Integer;
-      for var Item in AllCells do
+      for Item in AllCells do
         if (Item.Column > 0) and
            (not Tops.TryGetValue(Item.PageIndex, Top) or (Item.Y < Top)) then
           Tops.AddOrSetValue(Item.PageIndex, Item.Y);
@@ -512,14 +557,7 @@ begin
     end;
 
     // Sort by page, then by Y and X, a column at a time
-    AllCells.Sort(TComparer<TXLSXCell>.Construct(
-      function(const Left, Right: TXLSXCell): Integer
-      begin
-        Result := Left.PageIndex - Right.PageIndex;
-        if Result = 0 then
-          Result := CompareColumnPosition(Left.Section, Left.Column, Left.X,
-            Left.Y, Right.Section, Right.Column, Right.X, Right.Y);
-      end));
+    AllCells.Sort(TComparer<TXLSXCell>.Construct(CompareXLSXCells));
 
     // R-04: establish one geometry-derived column map for the whole
     // workbook. Per-row ordinal numbering shifted later cells left whenever
@@ -600,10 +638,10 @@ begin
 
     // Build <cols> element for column widths
     ColsElement := '<cols>';
-    for var ColPair in ColWidths do
+    for ColPair in ColWidths do
     begin
       ColLetter := '';
-      var CN := ColPair.Key;
+      CN := ColPair.Key;
       while CN > 0 do
       begin
         ColLetter := Char(64 + ((CN - 1) mod 26) + 1) + ColLetter;
@@ -723,7 +761,7 @@ begin
       '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0"/>';            // xf 2: bold+italic
     for Key := 0 to XfOrder.Count - 1 do
     begin
-      var Parts := XfOrder[Key].Split([':']);
+      Parts := XfOrder[Key].Split([':']);
       CellXfsXml := CellXfsXml + Format(
         '<xf numFmtId="0" fontId="%s" fillId="%s" borderId="%s" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>',
         [Parts[0], Parts[1], Parts[2]]);
@@ -822,7 +860,7 @@ begin
 
         // Build cell reference (supports A-ZZ columns)
         ColLetter := '';
-        var CN := Cell.Col;
+        CN := Cell.Col;
         while CN > 0 do
         begin
           ColLetter := Char(64 + ((CN - 1) mod 26) + 1) + ColLetter;
@@ -839,14 +877,14 @@ begin
           MergedRuns := [];
           MergeLineBreaks(Cell.Runs, MergedRuns);
           SheetXml := SheetXml + Format('<c r="%s%d" s="%d" t="inlineStr"><is>', [ColLetter, Cell.Row, StyleId]);
-          for var Run in MergedRuns do
+          for Run in MergedRuns do
           begin
-            var RunFontName := Run.FontName;
+            RunFontName := Run.FontName;
             if RunFontName = '' then RunFontName := 'Calibri';
-            var RunFontSize := Run.FontSize;
+            RunFontSize := Run.FontSize;
             if RunFontSize <= 0 then RunFontSize := 11;
 
-            var RunColor := Run.FontColor;
+            RunColor := Run.FontColor;
             if RunColor = clNone then RunColor := clBlack;
 
             SheetXml := SheetXml + '<r><rPr>';
@@ -868,7 +906,7 @@ begin
             // Shared escape (also strips XML-invalid control characters).
             // NeedsPreserveWhitespace below must test the *unsanitized* run
             // text so run-level whitespace intent is unchanged.
-            var RunText := EscapeXMLAttr(Run.Text);
+            RunText := EscapeXMLAttr(Run.Text);
 
             if NeedsPreserveWhitespace(Run.Text) then
               SheetXml := SheetXml + Format('<t xml:space="preserve">%s</t></r>', [RunText])

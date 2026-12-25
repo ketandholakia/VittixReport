@@ -63,6 +63,7 @@ type
     [Test] procedure Test_SparseRow_PreservesColumnByX;
     [Test] procedure Test_ColumnsRemainStableAcrossPages;
     [Test] procedure Test_ControlCharacters_Sanitized;
+    [Test] procedure Test_ControlCharacters_KeepEmoji;
     [Test] procedure Test_ControlCharacters_RichRun_Sanitized;
     [Test] procedure Test_WhitespaceControls_Preserved;
     [Test] procedure Test_ControlCharacters_InFontName_Sanitized;
@@ -967,6 +968,25 @@ begin
     Assert.DoesNotContain(Sheet, Chr(11));
     Assert.DoesNotContain(Sheet, Chr(12));
     Assert.DoesNotContain(Sheet, Chr(31));
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TExportXLSXTests.Test_ControlCharacters_KeepEmoji;
+var
+  Doc: TReportExportDocument;
+  Sheet: string;
+begin
+  // Removing a control character must not disturb surrogate pairs elsewhere
+  // in the text, including one at its very end.
+  Doc := TReportExportDocument.Create;
+  try
+    Doc.AddPage(793, 1122).Commands.Add(TextCmd(
+      'a'#1 + #$D83D#$DE00 + 'bc' + #$D83D#$DE01, Rect(10, 10, 300, 40)));
+    Sheet := ReadZipEntry(ExportToBytes(Doc), 'xl/worksheets/sheet1.xml');
+    Assert.IsTrue(
+      Pos('>a' + #$D83D#$DE00 + 'bc' + #$D83D#$DE01 + '<', Sheet) > 0, Sheet);
   finally
     Doc.Free;
   end;

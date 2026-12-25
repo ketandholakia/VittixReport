@@ -3,7 +3,7 @@ unit Vittix.Report.ObjectRegistry;
 interface
 
 uses
-  System.SysUtils,
+  SysUtils,
   Vittix.Report.Objects;
 
 procedure RegisterObject(AClass: TReportObjectClass);

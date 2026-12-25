@@ -137,6 +137,8 @@ end;
 
 procedure TTestExpressionEngine.TearDown;
 begin
+  FContext.Parameters.Free;
+  FContext.Variables.Free;
   FDataSet.Free;
 end;
 

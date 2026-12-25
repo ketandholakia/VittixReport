@@ -46,12 +46,16 @@
 interface
 
 uses
-  System.UITypes, System.SysUtils,
-  System.Classes,
+  System.UITypes, SysUtils,
+  Classes,
+{$IFDEF FPC}
+  Vittix.Compat.JSON,
+{$ELSE}
   System.JSON,
-  System.Types,
+{$ENDIF}
+  Types,
   System.IOUtils,
-  System.Generics.Collections,
+  Generics.Collections,
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
@@ -139,19 +143,24 @@ type
 { Exposed so units like the designer can reuse serialisation of single objects }
 function ObjectToJSON(Obj: TReportObject): TJSONObject;
 function JSONToObject(O: TJSONObject): TReportObject;
-function JSONToObjectEx(O: TJSONObject; AVersion: Integer): TReportObject; forward;
+function JSONToObjectEx(O: TJSONObject; AVersion: Integer): TReportObject;
 
 implementation
 
 uses
   System.NetEncoding,
-  System.Math,
+  Math,
   Vittix.Report.Context,
-  Vcl.Graphics,
-  Vcl.Controls,
+  Graphics,
+  Controls,
+{$IFDEF FPC}
+  Vittix.Compat,
+  Vittix.Compat.Graphics,
+{$ELSE}
   Vcl.Imaging.pngimage,
   Vcl.Imaging.Jpeg,
   Vcl.Imaging.gifimg,
+{$ENDIF}
   Vittix.Report.Objects.Table,
   Vittix.Report.Objects.CrossTab,
   Vittix.Report.Objects.Chart,
@@ -228,11 +237,13 @@ begin
 end;
 
 procedure JSONToFont(O: TJSONObject; F: TFont);
+var
+  Style: TFontStyles;
 begin
   F.Name := O.GetValue<string>('Name', 'Tahoma');
   F.Size := Trunc(O.GetValue<Double>('Size', 10));
   F.Color := Trunc(O.GetValue<Double>('Color', clBlack));
-  var Style: TFontStyles := [];
+  Style := [];
   if O.GetValue<Boolean>('Bold', False) then Include(Style, fsBold);
   if O.GetValue<Boolean>('Italic', False) then Include(Style, fsItalic);
   F.Style := Style;
@@ -621,7 +632,11 @@ begin
       SetLength(PicBytes, PicStream.Size);
       Move(PicStream.Memory^, PicBytes[0], PicStream.Size);
       JSON.AddPair('PictureData',  TNetEncoding.Base64.EncodeBytesToString(PicBytes));
+{$IFDEF FPC}
+      JSON.AddPair('PictureClass', DelphiGraphicClassName(Img.Picture.Graphic));
+{$ELSE}
       JSON.AddPair('PictureClass', Img.Picture.Graphic.ClassName);
+{$ENDIF}
     finally
       PicStream.Free;
     end;
@@ -658,7 +673,11 @@ begin
       try
         PicStream.WriteBuffer(PicBytes[0], Length(PicBytes));
         PicStream.Position := 0;
+{$IFDEF FPC}
+        PicClassRef := FindGraphicClass(PicClass);
+{$ELSE}
         PicClassRef := GetClass(PicClass);
+{$ENDIF}
         if Assigned(PicClassRef) and PicClassRef.InheritsFrom(TGraphic) then
         begin
           PicGraphic := TGraphicClass(PicClassRef);
@@ -1899,6 +1918,7 @@ end;
 class function TReportSerializer.LoadFromFileEx(const FN: string): TReportLoadResult;
 var
   LoadResult: TReportLoadResult;
+  Diag: TReportLoadDiagnostic;
 begin
   Result := TReportLoadResult.Create;
   try
@@ -1918,7 +1938,7 @@ begin
       // Copy diagnostics
       while LoadResult.Diagnostics.Count > 0 do
       begin
-        var Diag := LoadResult.Diagnostics.Extract(LoadResult.Diagnostics[0]);
+        Diag := LoadResult.Diagnostics.Extract(LoadResult.Diagnostics[0]);
         Result.Diagnostics.Add(Diag);
       end;
     finally
@@ -1983,6 +2003,7 @@ begin
 end;
 
 initialization
+{$IFNDEF FPC} // FPC builds use FindGraphicClass instead
   // The embedded-image load path resolves PictureClass through the Classes
   // streaming registry (GetClass).  Runtime VCL does not register graphic
   // classes there (that is IDE/designer-package behavior), so without this
@@ -1990,8 +2011,9 @@ initialization
   // Register exactly the graphic classes TPicture supports for the formats
   // this project serializes; unknown stored classes keep the existing
   // forward-compatible skip behavior in LoadProperties.
-  RegisterClasses([Vcl.Graphics.TBitmap, TIcon, TMetafile,
+  RegisterClasses([Graphics.TBitmap, TIcon, TMetafile,
     TPngImage, TJPEGImage, TGIFImage]);
+{$ENDIF}
 finalization
   if Assigned(GSerializers) then
     GSerializers.Free;

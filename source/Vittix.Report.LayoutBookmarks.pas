@@ -3,8 +3,8 @@ unit Vittix.Report.LayoutBookmarks;
 interface
 
 uses
-  Data.DB,
-  System.SysUtils,
+  DB,
+  SysUtils,
   Vittix.Report.Utils;
 
 function CaptureDataSetBookmark(ADataSet: TDataSet; out ABookmark: TBookmark): Boolean;

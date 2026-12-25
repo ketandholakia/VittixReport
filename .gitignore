@@ -190,3 +190,11 @@ Thumbs.db
 
 # Export output written into the regression fixture folder by manual runs
 /reports/*.pdf
+
+# Lazarus / Free Pascal
+*.ppu
+*.compiled
+*.lps
+*.rsj
+*.or
+backup/

@@ -31,7 +31,7 @@ unit Vittix.Report.Export.VectorPDF.Subset;
 interface
 
 uses
-  System.SysUtils;
+  SysUtils;
 
 { Returns a subset of AFontBytes containing only AGlyphIds (plus any
   composite-component glyphs they reference).  Returns AFontBytes unchanged
@@ -488,10 +488,10 @@ begin
   // head.checkSumAdjustment = 0xB1B0AFBA - total file checksum.
   TotalChecksum := 0;
   for I := 0 to NumOut - 1 do
-    TotalChecksum := Cardinal(Int64(TotalChecksum) + Int64(TableChecksums[I]));
-  TotalChecksum := Cardinal(Int64(TotalChecksum) +
-    Int64(TableChecksum(Out, 0, HeaderSize)));
-  Adjustment := Cardinal($B1B0AFBA) - TotalChecksum;
+    TotalChecksum := (Int64(TotalChecksum) + TableChecksums[I]) and $FFFFFFFF;
+  TotalChecksum := (Int64(TotalChecksum) +
+    TableChecksum(Out, 0, HeaderSize)) and $FFFFFFFF;
+  Adjustment := (Int64($B1B0AFBA) - TotalChecksum) and $FFFFFFFF;
 
   for I := 0 to NumOut - 1 do
     if TableTags[TableOutIdx[I]] = TAG_head then
@@ -673,7 +673,7 @@ begin
         Continue;
       Result := '';
       for Ch := 0 to (RecLen div 2) - 1 do
-        Result := Result + Chr((Cardinal(B[StrStart + Ch * 2]) shl 8) or
+        Result := Result + Char((Cardinal(B[StrStart + Ch * 2]) shl 8) or
           Cardinal(B[StrStart + Ch * 2 + 1]));
       Exit;
     end;
@@ -684,7 +684,7 @@ begin
         Continue;
       Result := '';
       for Ch := 0 to RecLen - 1 do
-        Result := Result + Chr(B[StrStart + Ch]);
+        Result := Result + Char(B[StrStart + Ch]);
       Exit;
     end;
   end;

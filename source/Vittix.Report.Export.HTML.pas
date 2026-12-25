@@ -3,10 +3,10 @@
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.Graphics,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Graphics,
   Vittix.Report.Export.Commands;
 
 type
@@ -19,13 +19,22 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
   System.NetEncoding,
   System.IOUtils,
-  System.StrUtils,
-  System.Math,
-  Vcl.Imaging.jpeg,
-  Vcl.Imaging.pngimage;
+  StrUtils,
+  Math,
+{$IFDEF FPC}
+  Vittix.Compat,
+  Vittix.Compat.Graphics;
+{$ELSE}
+  jpeg,
+  pngimage;
+{$ENDIF}
 
 function ColorToHTML(AColor: TColor): string;
 var
@@ -54,7 +63,7 @@ begin
   try
     Fs := TFileStream.Create(ASource, fmOpenRead or fmShareDenyNone);
     try
-      Ss := TStringStream.Create('');
+      Ss := TStringStream.Create('', TEncoding.ASCII);
       try
         TNetEncoding.Base64.Encode(Fs, Ss);
         ABase64Data := 'data:' + MimeType + ';base64,' + Ss.DataString;
@@ -194,15 +203,31 @@ begin
   Result := StringReplace(Result, '''', '&#39;', [rfReplaceAll]);
 end;
 
+type
+  { The write step for WriteAtomic. }
+  THTMLFileWrite = class
+    Document: TReportExportDocument;
+    procedure Save(AStream: TStream);
+  end;
+
+procedure THTMLFileWrite.Save(AStream: TStream);
+begin
+  TReportHTMLExporter.ExportDocument(Document, AStream);
+end;
+
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; const AFileName: string);
+var
+  Writer: THTMLFileWrite;
 begin
   // R-14: temp file + swap, so a failed export never truncates/leaves a
   // partial target.
-  TReportExportFileWriter.WriteAtomic(AFileName,
-    procedure(AStream: TStream)
-    begin
-      ExportDocument(ADocument, AStream);
-    end);
+  Writer := THTMLFileWrite.Create;
+  try
+    Writer.Document := ADocument;
+    TReportExportFileWriter.WriteAtomic(AFileName, Writer.Save);
+  finally
+    Writer.Free;
+  end;
 end;
 
 class procedure TReportHTMLExporter.ExportDocument(ADocument: TReportExportDocument; AStream: TStream);
@@ -226,6 +251,28 @@ var
   FontDecorationStr: string;
   Base64Img: string;
   PageCountStr: string;
+  Run: TReportExportTextRun;
+  RunFontName: string;
+  RunFontSize: Integer;
+  RunFontStyle: TFontStyles;
+  RunFontColor: TColor;
+  SpanStyle: string;
+  FSI: string;
+  FSW: string;
+  EncodedText: string;
+  MinX: Integer;
+  MinY: Integer;
+  W: Integer;
+  H: Integer;
+  Pad: Integer;
+  Ex: Integer;
+  Ey: Integer;
+  Ew: Integer;
+  Eh: Integer;
+  EPad: Integer;
+  EStroke: string;
+  EFill: string;
+  ImgSrc: string;
 begin
   PageCountStr := '';
   if Assigned(ADocument) then
@@ -311,7 +358,7 @@ begin
 
                 if Length(TextCmd.Runs) > 0 then
                 begin
-                  for var Run in TextCmd.Runs do
+                  for Run in TextCmd.Runs do
                   begin
                     if Run.IsBreak then
                     begin
@@ -319,23 +366,23 @@ begin
                       Continue;
                     end;
 
-                    var RunFontName := Run.FontName;
+                    RunFontName := Run.FontName;
                     if RunFontName = '' then RunFontName := TextCmd.FontName;
-                    var RunFontSize := Run.FontSize;
+                    RunFontSize := Run.FontSize;
                     if RunFontSize <= 0 then RunFontSize := TextCmd.FontSize;
-                    var RunFontStyle := Run.FontStyle;
-                    var RunFontColor := Run.FontColor;
+                    RunFontStyle := Run.FontStyle;
+                    RunFontColor := Run.FontColor;
                     if RunFontColor = clNone then RunFontColor := TextCmd.FontColor;
 
-                    var SpanStyle := 'font-family:''' + EscapeHTMLAttr(CssStringEscape(RunFontName)) + ''',sans-serif; ';
+                    SpanStyle := 'font-family:''' + EscapeHTMLAttr(CssStringEscape(RunFontName)) + ''',sans-serif; ';
                     SpanStyle := SpanStyle + 'font-size:' + IntToStr(RunFontSize) + 'pt; ';
                     SpanStyle := SpanStyle + 'color:' + ColorToHTML(RunFontColor) + '; ';
 
-                    var FSI := 'normal';
+                    FSI := 'normal';
                     if fsItalic in RunFontStyle then FSI := 'italic';
                     SpanStyle := SpanStyle + 'font-style:' + FSI + '; ';
 
-                    var FSW := 'normal';
+                    FSW := 'normal';
                     if fsBold in RunFontStyle then FSW := 'bold';
                     SpanStyle := SpanStyle + 'font-weight:' + FSW + '; ';
 
@@ -349,7 +396,7 @@ begin
                 end
                 else
                 begin
-                  var EncodedText := EscapeHTMLText(TextCmd.Text);
+                  EncodedText := EscapeHTMLText(TextCmd.Text);
 
                   if TextCmd.WordWrap or (Pos(#13, EncodedText) > 0) or (Pos(#10, EncodedText) > 0) then
                   begin
@@ -383,12 +430,12 @@ begin
             eckLine:
               begin
                 LineCmd := TReportExportLineCommand(Command);
-                var MinX := Min(LineCmd.X1, LineCmd.X2);
-                var MinY := Min(LineCmd.Y1, LineCmd.Y2);
-                var W := Abs(LineCmd.X2 - LineCmd.X1);
-                var H := Abs(LineCmd.Y2 - LineCmd.Y1);
+                MinX := Min(LineCmd.X1, LineCmd.X2);
+                MinY := Min(LineCmd.Y1, LineCmd.Y2);
+                W := Abs(LineCmd.X2 - LineCmd.X1);
+                H := Abs(LineCmd.Y2 - LineCmd.Y1);
                 // padding for stroke width
-                var Pad := LineCmd.Width;
+                Pad := LineCmd.Width;
                 Writer.WriteLine(Format('<svg class="vrt-line" style="left:%dpx; top:%dpx;" width="%d" height="%d">',
                   [MinX - Pad, MinY - Pad, W + Pad*2, H + Pad*2]));
                 Writer.WriteLine(Format('  <line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="%d" />',
@@ -401,16 +448,16 @@ begin
             eckEllipse:
               begin
                 EllipseCmd := TReportExportEllipseCommand(Command);
-                var Ex := EllipseCmd.Bounds.Left;
-                var Ey := EllipseCmd.Bounds.Top;
-                var Ew := EllipseCmd.Bounds.Width;
-                var Eh := EllipseCmd.Bounds.Height;
+                Ex := EllipseCmd.Bounds.Left;
+                Ey := EllipseCmd.Bounds.Top;
+                Ew := EllipseCmd.Bounds.Width;
+                Eh := EllipseCmd.Bounds.Height;
                 // padding so the stroke is not clipped by the svg viewport
-                var EPad := EllipseCmd.BorderWidth;
-                var EStroke := 'none';
+                EPad := EllipseCmd.BorderWidth;
+                EStroke := 'none';
                 if EllipseCmd.HasBorder then
                   EStroke := ColorToHTML(EllipseCmd.BorderColor);
-                var EFill := 'none';
+                EFill := 'none';
                 if EllipseCmd.HasFill then
                   EFill := ColorToHTML(EllipseCmd.FillColor);
                 Writer.WriteLine(Format('<svg class="vrt-ellipse" style="left:%dpx; top:%dpx;" width="%d" height="%d">',
@@ -442,7 +489,7 @@ begin
                 else
                 begin
                   // Fallback to absolute local file path if base64 fails
-                  var ImgSrc := EscapeHTMLAttr(PathToFileURI(ImageCmd.Source));
+                  ImgSrc := EscapeHTMLAttr(PathToFileURI(ImageCmd.Source));
                   Writer.WriteLine(Format('<img class="vrt-img" style="left:%dpx; top:%dpx; width:%dpx; height:%dpx; object-fit:%s;" src="%s" />',
                     [ImageCmd.Bounds.Left, ImageCmd.Bounds.Top, ImageCmd.Bounds.Width, ImageCmd.Bounds.Height,
                      IfThen(ImageCmd.Stretch, 'fill', IfThen(ImageCmd.Proportional, 'contain', 'none')),

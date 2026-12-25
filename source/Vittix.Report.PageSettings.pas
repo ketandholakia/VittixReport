@@ -24,7 +24,7 @@
 interface
 
 uses
-  System.Classes;   // TPersistent
+  Classes;   // TPersistent
 
 type
   TReportPaperSize = (
@@ -84,8 +84,14 @@ type
     property Orientation: TReportOrientation
       read FOrientation write SetOrientation default orPortrait;
 
+{$IFDEF FPC}
+  public // FPC cannot publish a record property
+{$ENDIF}
     property Margins: TReportMargins
       read FMargins write FMargins;
+{$IFDEF FPC}
+  published
+{$ENDIF}
 
     { Only meaningful when PaperSize = psCustom }
     property CustomWidth:  Integer read FCustomWidth  write FCustomWidth  default 793;

@@ -290,6 +290,7 @@ procedure TStyleFontOptionTests.Test_Memo_HtmlRunsCarrySizeAndUnderline;
 var
   M: TReportMemoObject;
   C: TArray<TReportExportTextCommand>;
+  I: Integer;
 begin
   M := TReportMemoObject.Create;
   Setup(M);
@@ -298,7 +299,7 @@ begin
   M.StyleName := 'Big';
   C := Exported(M, [Style('Big', 14, rsfOn)]);
   Assert.IsTrue(Length(C[0].Runs) > 1);
-  for var I := 0 to High(C[0].Runs) do
+  for I := 0 to High(C[0].Runs) do
   begin
     Assert.AreEqual(14, C[0].Runs[I].FontSize);
     Assert.IsTrue(fsUnderline in C[0].Runs[I].FontStyle);
@@ -374,6 +375,7 @@ var
   M: TReportModel;
   Rows: TStyleRows;
   Msg: string;
+  Bad: string;
 begin
   M := TReportModel.Create;
   try
@@ -390,7 +392,7 @@ begin
     Assert.AreEqual(9, M.Styles[0].FontSize);
     Assert.IsTrue(M.Styles[0].Underline = rsfUnchanged);
     Assert.IsTrue(M.Styles[0].StrikeOut = rsfOn);
-    for var Bad in CBad do
+    for Bad in CBad do
     begin
       Rows[0].FontSize := Bad;
       Assert.IsFalse(ValidateStyleRows(Rows, Msg), Bad);

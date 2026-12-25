@@ -225,7 +225,7 @@ begin
       Stream := TStringStream.Create('', TEncoding.UTF8);
       try
         TReportCSVExporter.ExportToStream(Doc.Pages, Stream);
-        Exit(Stream.DataString.Replace(#13#10, '|'));
+        Exit(Stream.DataString.Replace(#$FEFF, '').Replace(#13#10, '|'));
       finally
         Stream.Free;
       end;

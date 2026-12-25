@@ -76,6 +76,8 @@ To use VittixReport in your own Delphi VCL application:
 4. Attach your dataset.
 5. Prepare and preview, print, or export the report.
 
+For Lazarus on 64-bit Windows, see [Using VittixReport with Lazarus](docs/lazarus.md).
+
 ### Example: Export a Report to PDF
 
 The default PDF export is the native **Vector PDF** writer (no printer driver

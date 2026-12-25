@@ -143,6 +143,9 @@ function TTestPaginationStreaming.BuildSubModel(ARowHeight: Integer;
 var
   SubBand: TReportBand;
   Marker: TReportTextObject;
+  InnerBand: TReportBand;
+  InnerMarker: TReportTextObject;
+  InnerSub: TReportSubReportObject;
 begin
   Result := TReportModel.Create;
   ANestedModel := nil;
@@ -163,17 +166,17 @@ begin
       context has RowStream = nil, so it must keep the legacy clipped loop
       (Phase C isolation). }
     ANestedModel := TReportModel.Create;
-    var InnerBand := TReportBand.Create;
+    InnerBand := TReportBand.Create;
     InnerBand.BandType := btMasterData;
     InnerBand.Height := 24;
-    var InnerMarker := TReportTextObject.Create;
+    InnerMarker := TReportTextObject.Create;
     InnerMarker.Text := '[Marker]';
     InnerMarker.DataField := 'Marker';
     InnerMarker.Bounds := Rect(160, 2, 330, 24);
     InnerBand.Children.Add(InnerMarker);
     ANestedModel.Objects.Add(InnerBand);
 
-    var InnerSub := TReportSubReportObject.Create;
+    InnerSub := TReportSubReportObject.Create;
     InnerSub.ReportJSON := TReportSerializer.SaveToJSON(ANestedModel);
     InnerSub.DataSetName := 'InnerRows';
     InnerSub.Bounds := Rect(150, 2, 340, ARowHeight);

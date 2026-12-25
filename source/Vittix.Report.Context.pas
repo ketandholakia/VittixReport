@@ -37,9 +37,9 @@
 interface
 
 uses
-  Data.DB,
-  System.Classes,
-  System.SysUtils,
+  DB,
+  Classes,
+  SysUtils,
   System.UITypes,
   Vittix.Report.Expression.Mode;
 

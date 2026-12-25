@@ -133,13 +133,14 @@ var
   FileName: string;
   Zip: TZipFile;
   Buffer: TBytes;
+  Second: TReportExportTextCommand;
 begin
   FileName := TPath.Combine(TPath.GetTempPath,
     'vittix_deco_' + TGUID.NewGuid.ToString + '.xlsx');
   Doc := Document(AStyle, 'Total', AName = 'xl/worksheets/sheet1.xml');
   if ATwoCells then
   begin
-    var Second := TReportExportTextCommand.Create;
+    Second := TReportExportTextCommand.Create;
     Second.Bounds := Rect(20, 200, 400, 300);
     Second.Text := 'Again';
     Second.FontName := 'Arial';

@@ -221,6 +221,7 @@ var
   FoundRedRun: Boolean;
   Page: TReportExportPage;
   Cmd: TReportExportCommand;
+  Run: TReportExportTextRun;
 begin
   // Phase 4I-12: AddMemoRun now assigns Color, FontName, and Size.
   // When a memo contains <font color="red">text</font>, the color is preserved
@@ -252,7 +253,7 @@ begin
           if Cmd is TReportExportTextCommand then
           begin
             TextCmd := TReportExportTextCommand(Cmd);
-            for var Run in TextCmd.Runs do
+            for Run in TextCmd.Runs do
             begin
               if ContainsText(Run.Text, 'Red Text') then
               begin
@@ -286,6 +287,7 @@ var
   Page: TReportExportPage;
   Cmd: TReportExportCommand;
   FoundText: Boolean;
+  Run: TReportExportTextRun;
 begin
   // Phase 4I-12: AddMemoRun now assigns Size. The <font size="18"> tag sets
   // Size=18 in TMemoRun, and the export command carries it through runs.
@@ -314,7 +316,7 @@ begin
           if Cmd is TReportExportTextCommand then
           begin
             TextCmd := TReportExportTextCommand(Cmd);
-            for var Run in TextCmd.Runs do
+            for Run in TextCmd.Runs do
             begin
               if ContainsText(Run.Text, 'Big Text') then
               begin

@@ -3,18 +3,30 @@ unit Vittix.Report.Export.VectorPDF;
 interface
 
 uses
-  System.Classes,
+  Classes,
   System.IOUtils,
-  System.Math,
-  System.StrUtils,
-  System.SysUtils,
-  System.Types,
-  System.ZLib,
+  Math,
+  StrUtils,
+  SysUtils,
+  Types,
+{$IFDEF FPC}
+  ZStream,
+{$ELSE}
+  ZLib,
+{$ENDIF}
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Graphics,
-  Vcl.Imaging.jpeg,
-  Vcl.Imaging.pngimage,
-  Vcl.Imaging.GIFImg,
+{$ENDIF}
+  Graphics,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ELSE}
+  jpeg,
+  pngimage,
+  GIFImg,
+{$ENDIF}
   Vittix.Report.Export.VectorPDF.SVG,
   Vittix.Report.Export.VectorPDF.EMF,
   Vittix.Report.Export.VectorPDF.Subset,
@@ -118,8 +130,12 @@ procedure SetReportVectorPdfTestHooks(AWriteHook: TReportPdfWriteHook;
 implementation
 
 uses
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ELSE}
   Winapi.AclAPI,
   Winapi.AccCtrl,
+{$ENDIF}
   Vittix.Report.Utils;
 
 {$IFDEF VITTIX_REPORT_TESTS}
@@ -192,7 +208,7 @@ begin
   if AFileName = '' then
     raise EArgumentException.Create('AFileName is required');
 
-  Stream := TFileStream.Create(AFileName, fmCreate);
+  Stream := TFileStream.Create(AFileName, Classes.fmCreate);
   try
     ExportDocument(ADocument, Stream);
   finally
@@ -858,13 +874,13 @@ var
     if (Metrics.otmfsType and $0002) <> 0 then
       Exit;
 
-    FontDataSize := GetFontData(MeasureBmp.Canvas.Handle, 0, 0, nil, 0);
+    FontDataSize := {$IFDEF FPC}GetFontDataTable{$ELSE}GetFontData{$ENDIF}(MeasureBmp.Canvas.Handle, 0, 0, nil, 0);
     if FontDataSize = GDI_ERROR then
       Exit;
 
     SetLength(AFontBytes, FontDataSize);
     if (FontDataSize > 0) and
-       (GetFontData(MeasureBmp.Canvas.Handle, 0, 0, @AFontBytes[0], FontDataSize) = GDI_ERROR) then
+       ({$IFDEF FPC}GetFontDataTable{$ELSE}GetFontData{$ENDIF}(MeasureBmp.Canvas.Handle, 0, 0, @AFontBytes[0], FontDataSize) = GDI_ERROR) then
       Exit;
 
     AOutlineMetrics := Metrics^;
@@ -1240,7 +1256,7 @@ var
       Input.Position := 0;
       Output := TMemoryStream.Create;
       try
-        Compressor := TCompressionStream.Create(System.ZLib.clDefault, Output);
+        Compressor := TCompressionStream.Create({$IFDEF FPC}ZStream{$ELSE}ZLib{$ENDIF}.clDefault, Output);
         try
           Compressor.CopyFrom(Input, 0);
         finally
@@ -1687,7 +1703,7 @@ var
     if AWidthPx <= 0 then
       Exit;
     if TextHeightPx <= 0 then
-      TextHeightPx := System.Math.Max(AText.FontSize + 2, 1);
+      TextHeightPx := Math.Max(AText.FontSize + 2, 1);
     AHeightPx := TextHeightPx;
 
     Bitmap := TBitmap.Create;
@@ -1805,6 +1821,19 @@ var
     RichGlyphX: Double;
     RichGlyphHex: AnsiString;
     RichTempCmd: TReportExportTextCommand;
+    Kappa: Double;
+    ECx: Extended;
+    ECy: Double;
+    ERx: Extended;
+    ERy: Extended;
+    Kx: Extended;
+    Ky: Extended;
+    EE: AnsiString;
+    EN: AnsiString;
+    EW: AnsiString;
+    ES: AnsiString;
+    SVGPdfCommands: AnsiString;
+    EMFPdfCommands: AnsiString;
   begin
     Result := '';
     for Command in APage.Commands do
@@ -2220,18 +2249,18 @@ var
           R := EllipseCmd.Bounds;
           // Approximate the ellipse with four cubic Bezier arcs (kappa =
           // 0.55228475) so the output stays vector content.
-          var Kappa: Double := 0.5522847498;
-          var ECx := R.Left + R.Width / 2;
-          var ECy := PdfY(APage, R.Top + R.Height div 2);
-          var ERx := R.Width / 2;
-          var ERy := R.Height / 2;
-          var Kx := ERx * Kappa;
-          var Ky := ERy * Kappa;
+          Kappa := 0.5522847498;
+          ECx := R.Left + R.Width / 2;
+          ECy := PdfY(APage, R.Top + R.Height div 2);
+          ERx := R.Width / 2;
+          ERy := R.Height / 2;
+          Kx := ERx * Kappa;
+          Ky := ERy * Kappa;
           // Ellipse anchor points in PDF coordinates (Y grows upward).
-          var EE := PdfNumber(ECx + ERx) + ' ' + PdfNumber(ECy);          // right
-          var EN := PdfNumber(ECx) + ' ' + PdfNumber(ECy + ERy);          // top
-          var EW := PdfNumber(ECx - ERx) + ' ' + PdfNumber(ECy);          // left
-          var ES := PdfNumber(ECx) + ' ' + PdfNumber(ECy - ERy);          // bottom
+          EE := PdfNumber(ECx + ERx) + ' ' + PdfNumber(ECy);          // right
+          EN := PdfNumber(ECx) + ' ' + PdfNumber(ECy + ERy);          // top
+          EW := PdfNumber(ECx - ERx) + ' ' + PdfNumber(ECy);          // left
+          ES := PdfNumber(ECx) + ' ' + PdfNumber(ECy - ERy);          // bottom
           Result := Result + 'q' + #10;
           if EllipseCmd.HasBorder then
             Result := Result +
@@ -2278,13 +2307,11 @@ var
           end
           else if LowerCase(ExtractFileExt(ImageCmd.Source)) = '.svg' then
           begin
-            var SVGPdfCommands: AnsiString;
             if TryDrawSVGToPDFCommands(ImageCmd, APage.Height, SVGPdfCommands) then
               Result := Result + SVGPdfCommands;
           end
           else if (LowerCase(ExtractFileExt(ImageCmd.Source)) = '.emf') or (LowerCase(ExtractFileExt(ImageCmd.Source)) = '.wmf') then
           begin
-            var EMFPdfCommands: AnsiString;
             if TryDrawEMFToPDFCommands(ImageCmd, APage.Height, EMFPdfCommands) then
               Result := Result + EMFPdfCommands;
           end;

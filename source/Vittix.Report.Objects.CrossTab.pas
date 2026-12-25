@@ -3,13 +3,13 @@ unit Vittix.Report.Objects.CrossTab;
 interface
 
 uses
-  System.Classes,
-  System.Types,
-  System.SysUtils,
-  System.Variants,
-  System.Generics.Collections,
-  Vcl.Graphics,
-  Data.DB,
+  Classes,
+  Types,
+  SysUtils,
+  Variants,
+  Generics.Collections,
+  Graphics,
+  DB,
   Vittix.Report.Objects,
   Vittix.Report.Context;
 
@@ -88,9 +88,16 @@ type
 implementation
 
 uses
+{$IFDEF FPC}
+  Windows,
+{$ELSE}
   Winapi.Windows,
-  System.Math,
-  System.Generics.Defaults,
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat.Windows,
+{$ENDIF}
+  Math,
+  Generics.Defaults,
   Vittix.Report.Expressions,
   Vittix.Report.Utils;   // DP-14 reference-DPI + DebugLogDataFieldIssue (DEBUG)
 
@@ -586,7 +593,7 @@ begin
       Inc(Y, RowHeight);
     end;
   finally
-    RestoreDC(C.Handle, -1);
+    RestoreCanvasDC(C);
   end;
   
   if Selected then

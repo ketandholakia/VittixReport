@@ -25,11 +25,15 @@ unit Vittix.Report.Objects.Unknown;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Types,
+  SysUtils,
+  Classes,
+  Types,
+{$IFDEF FPC}
+  Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Graphics,
+{$ENDIF}
+  Graphics,
   Vittix.Report.Objects,
   Vittix.Report.Context;
 
@@ -52,8 +56,9 @@ type
 implementation
 
 uses
-  System.JSON,
-  Vittix.Report.Serializer,
+{$IFDEF FPC}
+  Vittix.Compat.Windows,
+{$ENDIF}
   Vittix.Report.Utils;
 
 { TReportUnknownObject }
@@ -70,6 +75,7 @@ procedure TReportUnknownObject.Draw(C: TCanvas; const Context: TExpressionContex
 var
   R: TRect;
   S: string;
+  TextR: TRect;
 begin
   // DP-19 / M-10: honour Visible/PrintWhen like every other object class.
   // The engine path already guards via DrawReportObjectWithHooks; direct
@@ -105,7 +111,7 @@ begin
   else
     S := '[Unknown Object]';
 
-  var TextR := Rect(R.Left + 4, R.Top + 4, R.Right - 4, R.Bottom - 4);
+  TextR := Rect(R.Left + 4, R.Top + 4, R.Right - 4, R.Bottom - 4);
   DrawText(C.Handle, PChar(S), Length(S), TextR,
     DT_LEFT or DT_TOP or DT_WORDBREAK or DT_END_ELLIPSIS or DT_NOPREFIX);
 

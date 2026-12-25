@@ -9,7 +9,7 @@ unit Vittix.Report.Export.Grid;
 interface
 
 uses
-  System.Generics.Collections;
+  Generics.Collections;
 
 const
   EXPORT_GRID_TOLERANCE = 5;

@@ -19,10 +19,13 @@
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  Data.DB,
-  Vcl.Graphics;
+  Classes,
+  Generics.Collections,
+  DB,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
+  Graphics;
 
 // ---------------------------------------------------------------------------
 // IReportExporter

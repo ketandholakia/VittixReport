@@ -3,8 +3,8 @@ unit Vittix.Report.Objects.Table;
 interface
 
 uses
-  System.Types,
-  Vcl.Graphics,
+  Types,
+  Graphics,
   Vittix.Report.Objects,
   Vittix.Report.Context;
 
@@ -33,9 +33,9 @@ type
 implementation
 
 uses
-  System.Math,
-  System.SysUtils,
-  System.Variants,
+  Math,
+  SysUtils,
+  Variants,
   Vittix.Report.Expressions,
   Vittix.Report.Utils,
   Vittix.Report.Export.Commands;

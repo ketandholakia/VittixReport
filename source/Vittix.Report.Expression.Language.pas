@@ -10,10 +10,10 @@ unit Vittix.Report.Expression.Language;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Variants,
-  Data.DB,
+  SysUtils,
+  Classes,
+  Variants,
+  DB,
   Vittix.Report.Context,
   Vittix.Report.Expression.Mode,
   Vittix.Report.Expression.Diagnostics;

@@ -290,6 +290,8 @@ var
   DS: TClientDataSet;
   Cmd: TReportExportCommand;
   Seen: Boolean;
+  Runs: TArray<TReportExportTextRun>;
+  I: Integer;
 begin
   Model := TReportModel.Create;
   DS := TClientDataSet.Create(nil);
@@ -320,9 +322,9 @@ begin
     for Cmd in Sink.Pages[0].Commands do
       if Cmd is TReportExportTextCommand then
       begin
-        var Runs := TReportExportTextCommand(Cmd).Runs;
+        Runs := TReportExportTextCommand(Cmd).Runs;
         Assert.IsTrue(Length(Runs) > 1);
-        for var I := 0 to High(Runs) do
+        for I := 0 to High(Runs) do
           Assert.IsTrue(fsItalic in Runs[I].FontStyle, 'every run is italic');
         Seen := True;
       end;

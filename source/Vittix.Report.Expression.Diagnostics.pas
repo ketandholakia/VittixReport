@@ -10,8 +10,8 @@ unit Vittix.Report.Expression.Diagnostics;
 interface
 
 uses
-  System.SysUtils,
-  System.Generics.Collections;
+  SysUtils,
+  Generics.Collections;
 
 type
   TExpressionDiagnosticCode = (

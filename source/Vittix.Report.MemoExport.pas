@@ -3,11 +3,15 @@ unit Vittix.Report.MemoExport;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Types,
-  Vcl.Graphics,
+  Classes,
+  SysUtils,
+  Types,
+  Graphics,
+{$IFDEF FPC}
+  Windows;
+{$ELSE}
   Winapi.Windows;
+{$ENDIF}
 
 type
   TMemoRun = record

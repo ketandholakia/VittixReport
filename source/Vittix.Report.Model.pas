@@ -27,9 +27,9 @@ unit Vittix.Report.Model;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
+  Classes,
+  SysUtils,
+  Generics.Collections,
   Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.PageSettings;

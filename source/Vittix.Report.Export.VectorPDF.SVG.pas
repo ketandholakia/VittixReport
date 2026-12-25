@@ -3,9 +3,13 @@ unit Vittix.Report.Export.VectorPDF.SVG;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types, System.Math, System.StrUtils,
-  System.Variants,
-  Xml.XMLDoc, Xml.XMLIntf,
+  SysUtils, Classes, Types, Math, StrUtils,
+  Variants,
+{$IFDEF FPC}
+  Vittix.Compat.XML,
+{$ELSE}
+  XMLDoc, XMLIntf,
+{$ENDIF}
   Vittix.Report.Export.Commands;
 
 function TryDrawSVGToPDFCommands(ACommand: TReportExportImageCommand;
@@ -14,13 +18,13 @@ function TryDrawSVGToPDFCommands(ACommand: TReportExportImageCommand;
 implementation
 
 uses
-  Vcl.Graphics;
+  Graphics;
 
 function PdfNumber(const V: Double): AnsiString;
 var
   FS: TFormatSettings;
 begin
-  FS := TFormatSettings.Create('en-US');
+  FS := TFormatSettings.Invariant;
   Result := AnsiString(FloatToStr(RoundTo(V, -3), FS));
 end;
 
@@ -41,6 +45,20 @@ var
   ViewBoxW, ViewBoxH: Double;
   R: TRect;
   Arr: TArray<string>;
+  X: Extended;
+  Y: Extended;
+  W: Extended;
+  H: Extended;
+  CX: Extended;
+  CY: Extended;
+  Rad: Extended;
+  Magic: Extended;
+  PdfCY: Double;
+  PdfCX: Extended;
+  X1: Extended;
+  Y1: Extended;
+  X2: Extended;
+  Y2: Extended;
 begin
   Result := False;
   APdfCommands := '';
@@ -84,10 +102,10 @@ begin
       Node := Root.ChildNodes[I];
       if SameText(Node.NodeName, 'rect') then
       begin
-        var X := StrToFloatDef(VarToStr(Node.Attributes['x']), 0) * Scale;
-        var Y := StrToFloatDef(VarToStr(Node.Attributes['y']), 0) * Scale;
-        var W := StrToFloatDef(VarToStr(Node.Attributes['width']), 0) * Scale;
-        var H := StrToFloatDef(VarToStr(Node.Attributes['height']), 0) * Scale;
+        X := StrToFloatDef(VarToStr(Node.Attributes['x']), 0) * Scale;
+        Y := StrToFloatDef(VarToStr(Node.Attributes['y']), 0) * Scale;
+        W := StrToFloatDef(VarToStr(Node.Attributes['width']), 0) * Scale;
+        H := StrToFloatDef(VarToStr(Node.Attributes['height']), 0) * Scale;
 
         Cmd := Cmd +
           PdfNumber(R.Left + X) + ' ' + PdfNumber(PdfY(APageHeight, R.Top + Y + H)) + ' ' +
@@ -96,14 +114,14 @@ begin
       end
       else if SameText(Node.NodeName, 'circle') then
       begin
-        var CX := StrToFloatDef(VarToStr(Node.Attributes['cx']), 0) * Scale;
-        var CY := StrToFloatDef(VarToStr(Node.Attributes['cy']), 0) * Scale;
-        var Rad := StrToFloatDef(VarToStr(Node.Attributes['r']), 0) * Scale;
+        CX := StrToFloatDef(VarToStr(Node.Attributes['cx']), 0) * Scale;
+        CY := StrToFloatDef(VarToStr(Node.Attributes['cy']), 0) * Scale;
+        Rad := StrToFloatDef(VarToStr(Node.Attributes['r']), 0) * Scale;
 
         // Bezier approximation of a circle
-        var Magic := Rad * 0.552284749831;
-        var PdfCY := PdfY(APageHeight, R.Top + CY);
-        var PdfCX := R.Left + CX;
+        Magic := Rad * 0.552284749831;
+        PdfCY := PdfY(APageHeight, R.Top + CY);
+        PdfCX := R.Left + CX;
 
         Cmd := Cmd +
           PdfNumber(PdfCX + Rad) + ' ' + PdfNumber(PdfCY) + ' m' + #10 +
@@ -123,10 +141,10 @@ begin
       end
       else if SameText(Node.NodeName, 'line') then
       begin
-        var X1 := StrToFloatDef(VarToStr(Node.Attributes['x1']), 0) * Scale;
-        var Y1 := StrToFloatDef(VarToStr(Node.Attributes['y1']), 0) * Scale;
-        var X2 := StrToFloatDef(VarToStr(Node.Attributes['x2']), 0) * Scale;
-        var Y2 := StrToFloatDef(VarToStr(Node.Attributes['y2']), 0) * Scale;
+        X1 := StrToFloatDef(VarToStr(Node.Attributes['x1']), 0) * Scale;
+        Y1 := StrToFloatDef(VarToStr(Node.Attributes['y1']), 0) * Scale;
+        X2 := StrToFloatDef(VarToStr(Node.Attributes['x2']), 0) * Scale;
+        Y2 := StrToFloatDef(VarToStr(Node.Attributes['y2']), 0) * Scale;
 
         Cmd := Cmd +
           PdfNumber(R.Left + X1) + ' ' + PdfNumber(PdfY(APageHeight, R.Top + Y1)) + ' m' + #10 +

@@ -969,6 +969,7 @@ begin
           'between-pass render restores detail position');
       finally
         Engine.Free;
+        Doc.Free;
       end;
     finally
       NamedDataSets.Free;

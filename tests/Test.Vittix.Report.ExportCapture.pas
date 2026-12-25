@@ -372,6 +372,7 @@ var
   Doc: TReportExportDocument;
   Engine: TReportEngine;
   Commands: TArray<TReportExportImageCommand>;
+  Bmp: TBitmap;
 begin
   // Embedded design-time picture: DataField empty, graphic set via the
   // public Picture property (as the designer does through PictureData).
@@ -387,7 +388,7 @@ begin
     Img.Stretch := True;
     Img.Center := False;
     Img.Proportional := False;
-    var Bmp := TBitmap.Create;
+    Bmp := TBitmap.Create;
     try
       Bmp.SetSize(24, 16);
       Bmp.Canvas.Brush.Color := clRed;
@@ -431,6 +432,7 @@ var
   Commands: TArray<TReportExportImageCommand>;
   TempDir: string;
   FilesBefore, FilesAfter: TArray<string>;
+  Bmp: TBitmap;
 begin
   // Since the bytes-on-command change the embedded picture never touches
   // %TEMP%: no vittix_export_* file may be created by the capture at all.
@@ -452,7 +454,7 @@ begin
   Img := TReportImageObject.Create;
   Img.Bounds := Rect(20, 150, 220, 190);
   Img.DataField := '';
-  var Bmp := TBitmap.Create;
+  Bmp := TBitmap.Create;
   try
     Bmp.SetSize(16, 16);
     Bmp.Canvas.Brush.Color := clBlue;
@@ -493,6 +495,7 @@ var
   Doc: TReportExportDocument;
   Engine: TReportEngine;
   Commands: TArray<TReportExportImageCommand>;
+  Bmp: TBitmap;
 begin
   Engine := BuildEngine(True, True, Chart, CrossTab, Doc, Model, DS);
   try
@@ -501,7 +504,7 @@ begin
     Img.Bounds := Rect(20, 150, 220, 190);
     Img.DataField := '';
     Img.Visible := False;
-    var Bmp := TBitmap.Create;
+    Bmp := TBitmap.Create;
     try
       Bmp.SetSize(16, 16);
       Bmp.Canvas.Brush.Color := clBlue;
@@ -534,6 +537,7 @@ var
   Engine: TReportEngine;
   Ms: TStringStream;
   HTML: string;
+  Bmp: TBitmap;
 begin
   // Real-pipeline check: embedded picture -> engine capture -> actual HTML
   // exporter output contains the image.
@@ -544,7 +548,7 @@ begin
     Img.Bounds := Rect(20, 150, 220, 190);
     Img.DataField := '';
     Img.Stretch := True;
-    var Bmp := TBitmap.Create;
+    Bmp := TBitmap.Create;
     try
       Bmp.SetSize(24, 16);
       Bmp.Canvas.Brush.Color := clRed;
@@ -591,6 +595,7 @@ var
   Engine: TReportEngine;
   Commands: TArray<TReportExportImageCommand>;
   Json, Pdf: string;
+  Bmp: TBitmap;
 begin
   Model := TReportModel.Create;
   try
@@ -602,7 +607,7 @@ begin
     Img.Bounds := Rect(20, 150, 220, 190);
     Img.DataField := '';
     Img.Stretch := True;
-    var Bmp := TBitmap.Create;
+    Bmp := TBitmap.Create;
     try
       Bmp.SetSize(24, 16);
       Bmp.Canvas.Brush.Color := clRed;
@@ -1031,6 +1036,7 @@ var
   Commands: TArray<TReportExportImageCommand>;
   Model: TReportModel;
   DS: TClientDataSet;
+  Ms: TStringStream;
 begin
   Engine := BuildBase64Engine(RealPngBase64(True), Doc, Model, DS);
   try
@@ -1044,7 +1050,7 @@ begin
     Assert.IsTrue((Commands[0].Bytes[0] = $89) and (Commands[0].Bytes[1] = Ord('P')),
       'captured bytes are not a PNG');
     // The rendered image must reach the real HTML exporter as base64 output.
-    var Ms := TStringStream.Create('', TEncoding.UTF8);
+    Ms := TStringStream.Create('', TEncoding.UTF8);
     try
       TReportHTMLExporter.ExportDocument(Doc, Ms);
       Assert.Contains(Ms.DataString, 'data:image/png;base64,');
@@ -1054,6 +1060,8 @@ begin
   finally
     Doc.Free;
     Engine.Free;
+    Model.Free;
+    DS.Free;
   end;
 end;
 
@@ -1074,6 +1082,8 @@ begin
   finally
     Doc.Free;
     Engine.Free;
+    Model.Free;
+    DS.Free;
   end;
 end;
 
@@ -2088,6 +2098,7 @@ var
   DS: TClientDataSet;
   TextCmds: TArray<TReportExportTextCommand>;
   FoundRuns: Boolean;
+  Run: TReportExportTextRun;
 begin
   Engine := BuildMemoEngine('<b>Bold</b>', True, Doc, Model, DS);
   try
@@ -2095,7 +2106,7 @@ begin
     TextCmds := CollectTextCommands(Doc);
     Assert.IsTrue(Length(TextCmds) = 1, Format('text commands=%d', [Length(TextCmds)]));
     FoundRuns := False;
-    for var Run in TextCmds[0].Runs do
+    for Run in TextCmds[0].Runs do
     begin
       if ContainsText(Run.Text, 'Bold') then
       begin
