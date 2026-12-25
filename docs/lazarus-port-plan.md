@@ -1,0 +1,200 @@
+# Lazarus / Free Pascal port plan
+
+**Status:** Phase 0 done 2026-12-25, see [results](lazarus-port-phase0-results.md).
+Later phases are not approved; each needs owner approval (see `AGENTS.md`).
+**Basis:** source survey of `main` at `bd4e02a`. Effort sizes are estimates
+made before any code was compiled with Free Pascal (FPC).
+
+## 1. Goal and scope
+
+Run existing VittixReport reports from Lazarus applications on Windows, from the
+same source tree as the Delphi library.
+
+**In scope:** the runtime library (load, prepare, preview, print, export), a
+Lazarus package, and later the designer.
+
+**Out of scope for now:**
+
+- Linux and macOS (optional Phase 6).
+- New report features.
+- Any change to the `.vrt` format.
+- Any change to the Delphi public API.
+
+## 2. Decisions proposed
+
+| # | Decision | Reason |
+|---|---|---|
+| D1 | One shared source tree, no fork | Fixes reach both compilers |
+| D2 | Windows first (`win32` widget set, Win64) | Metafiles, GDI font data and Uniscribe stay usable |
+| D3 | Put compiler differences in a few `Vittix.Compat.*` units, not `{$IFDEF FPC}` throughout | Keeps the main units readable |
+| D4 | Compile FPC in Delphi mode with `UnicodeString` as `string` where possible | Existing code assumes UTF-16 indexing; conversion then happens only at LCL boundaries |
+| D5 | Replace inline variables with normal `var` blocks in the shared source | No FPC release is confirmed to support them, and Delphi accepts both forms |
+| D6 | Keep `TMetafile` in the public API; supply a compatible Windows class for Lazarus | Changing `IReportExporter` would break Delphi users |
+| D7 | Delphi remains the reference: when output differs, the Lazarus side changes | Protects existing reports |
+
+D4 is the riskiest decision. Generic string lists, streaming of published
+`string` properties, and LCL calls can all behave differently, so Phase 0 tests
+it before anything depends on it.
+
+## 3. What the survey found
+
+The library has 66 units and about 38,800 lines, excluding the bundled QR code.
+
+### 3.1 Units with no Windows or VCL dependency
+
+31 units name no Windows or VCL unit themselves, but most of those reach one
+through other units. Only **13 units (about 6,000 lines)** are free of them all
+the way down:
+
+`Context`, `DataSources`, `Export.Grid`, `Export.VectorPDF.Subset`,
+`Expression.Diagnostics`, `Expression.Evaluator`, `Expression.Language`,
+`Expression.Mode`, `Expression.Tokenizer`, `LayoutPagination`, `PageSettings`,
+`TraversalDiagnostics`, `UserDataSet`.
+
+### 3.2 The main cluster
+
+`Model`, `Objects`, `Bands`, `Serializer`, the barcode, table, chart and cross-tab
+objects, and `Undo` all lead to the same group of 13 Windows/VCL-dependent units.
+They cannot be ported one at a time: once `Model` is needed, the whole group must
+compile. This is the main step in Phase 2.
+
+### 3.3 Dependencies to replace
+
+| Delphi dependency | Where | Lazarus approach |
+|---|---|---|
+| `System.*`, `Vcl.*`, `Data.*` unit names | Everywhere | Short names (`SysUtils`), resolved by Delphi unit scope names |
+| Inline variables (100+) | 14 units; most in `Engine`, `Export.HTML` | Move to `var` blocks (D5) |
+| Anonymous methods (about 25) | 10 units; most in `Component` | Named methods; FPC 3.2.4 does not support them |
+| `System.JSON` (300+ references) | `Serializer`, `Objects.Unknown` | Small `Vittix.Compat.JSON` unit with the same class names over `fpjson` |
+| `TMetafile` | `Engine`, `Renderer`, `Preview`, `Objects`, `DesignerControl`, `Interfaces`, PDF, email and EMF exporters, `Serializer` | `Vittix.Compat.Metafile`, a Windows EMF wrapper |
+| `System.Rtti` | `PropertyBridge`, `Undo` | `TypInfo` property access |
+| PNG, JPEG, GIF classes | `Objects`, `Serializer`, exporters | LCL image classes; check alpha handling |
+| Printers, `WinSpool` | `PrintMapping`, `Preview`, `Renderer`, `Export.PDF` | LCL `Printers` (`Printer4Lazarus`); check paper size and margins |
+| `usp10.dll`, `GetFontData` | `Export.VectorPDF` | Same Windows calls |
+| `System.Zip`, `Xml.XMLDoc` | `Export.XLSX`, `Export.VectorPDF.SVG` | FPC `zipper`, `DOM`/`XMLRead` |
+| `DesignIntf`, `DesignEditors` | `ComponentEditor`, `Reg` | `LazarusPackageIntf`, `ComponentEditors` |
+| FireDAC, ADO, madExcept | Designer application only | SQLdb; no madExcept |
+| DUnitX | Tests | FPCUnit, see section 6 |
+
+The bundled QR code library already contains Free Pascal support.
+
+## 4. Phases
+
+Each phase ends at a gate. Do not start the next phase until its gate passes and
+the owner approves. Sizes are relative: S, M, L, XL.
+
+### Phase 0: feasibility spike (S)
+
+Throwaway code on a branch, not merged.
+
+1. Install and record exact Lazarus and FPC versions.
+2. Find out what that FPC supports: anonymous methods, `reference to`, generic
+   `TComparer<T>.Construct`, `TArray<T>`, dotted unit names, unit aliases.
+3. Test D4: published `string` properties, `TStringList`, `TField.AsString` and
+   canvas text output with Unicode data.
+4. Compile the 13 independent units and evaluate a few expressions.
+5. Record text, a line and an image into an EMF from a Lazarus canvas, save it,
+   and compare it with the Delphi result. Evaluate the existing Lazarus
+   `TMetafile` component, including its licence, before writing a new one.
+6. Measure the same strings in Delphi and Lazarus at 96 DPI and compare widths.
+
+**Gate:** a short results note confirms or changes D1 to D7. **Stop the port** if
+canvas text measurement cannot be made to match, because page breaks would differ.
+
+### Phase 1: portable core (M)
+
+1. Convert inline variables, as separate behaviour-neutral commits.
+2. Add the `Vittix.Compat.*` units that Phase 0 showed are needed.
+3. Port the 13 units and their tests.
+4. Add an FPC build script.
+
+**Gate:** ported expression tests pass under FPC; the full Delphi suite still passes.
+
+### Phase 2: model and files (L)
+
+1. Add the JSON and image compatibility units.
+2. Compile the main cluster (section 3.2), including `Model`, `Objects`, `Bands`
+   and `Serializer`.
+3. Load and save every `.vrt` file in `reports/` and `demo/vrt/`.
+
+**Gate:** each file, loaded and saved by both compilers, gives equivalent JSON;
+unknown objects and Unicode text survive.
+
+### Phase 3: engine and output on Windows (XL)
+
+1. Port the engine and renderer using the metafile wrapper.
+2. Port exporters in this order: CSV, text, HTML, XLSX, vector PDF.
+3. Port the preview control and printing.
+4. Port email last, or leave it out: its MAPI exporter is already deprecated.
+
+**Gate:** for the regression reports, page counts, page breaks and export commands
+match Delphi. PDFs are compared visually, including Indic text. Preview and
+physical printing are checked by hand at 100%, 125% and 150% scaling.
+
+### Phase 4: component and package (M)
+
+1. Port `TVittixReport` and its events.
+2. Create runtime and design-time `.lpk` packages with component registration.
+3. Add a small Lazarus demo using SQLdb and SQLite.
+4. Document installation and known differences.
+
+**Gate:** the package installs in a clean Lazarus, and a new project can preview,
+print and export a report. **This is the first releasable version**, with reports
+still designed in the Delphi designer.
+
+### Phase 5: designer (XL)
+
+1. Port `DesignerControl`, selection, interaction and undo.
+2. Convert the forms to `.lfm` and replace the few controls with no LCL equivalent.
+3. Replace FireDAC and ADO connections with SQLdb.
+
+**Gate:** open, edit, undo, save and preview work, and saved files reopen
+unchanged in the Delphi designer.
+
+### Phase 6: Linux and macOS (optional, XL)
+
+Needs a page format that is not EMF, a new font and text-shaping layer such as
+HarfBuzz with FreeType, and new file-permission and printing code. The existing
+`TReportExportDocument` command list is a good starting point, but it does not yet
+cover everything the metafile records. This needs its own plan.
+
+## 5. Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| Text measures differently in LCL and VCL | Different page breaks | Phase 0 test; call GDI directly for measurement |
+| UTF-8/UTF-16 mix-ups | Corrupt text, barcodes or PDF glyphs | D4; Unicode cases in every phase |
+| Shared-source edits break Delphi | Regression for current users | Small commits; full Delphi gate on every one |
+| JSON number and escape formatting differs | Changed `.vrt` files | Phase 2 comparison of both compilers |
+| Number, date and currency formats differ | Wrong printed values | Tests with fixed `TFormatSettings` |
+| Overflow and range behaviour differs | Different aggregate results | Port the aggregate tests early |
+| Metafile or GDI handle leaks | Instability on large reports | `heaptrc` and handle counts on the large-dataset report |
+| Two compilers to maintain | Slower fixes | FPC build in CI from Phase 1 |
+
+## 6. Testing
+
+- The existing DUnitX suite stays the reference and is not rewritten.
+- 64 of the test units name no Windows or VCL unit directly. They are the first
+  candidates to port, though many still reach the main cluster.
+- Port tests alongside the units they cover. Prefer a thin assertion adapter so
+  test bodies can be shared; decide between that and FPCUnit copies in Phase 1.
+- Generate reference data (JSON, page counts, export commands) from Delphi and
+  compare it with the FPC output.
+- Cover empty datasets, null fields, large datasets, long wrapped text and images
+  in Phase 3.
+
+## 7. Working rules
+
+- Keep each phase on its own branch and merge only when its gate passes.
+- Do not mix a compiler-compatibility change with a behaviour change.
+- If the port exposes a Delphi bug, fix it separately as `[fix]` with a failing
+  test first.
+- List any known Lazarus difference in the package documentation.
+
+## 8. Owner decisions needed
+
+1. Approve Phase 0 only. Later phases are approved from its results.
+2. Confirm Windows first (D2).
+3. Confirm the minimum Lazarus and FPC versions after Phase 0.
+4. Decide whether the designer (Phase 5) is wanted, or whether the runtime package
+   is enough.
