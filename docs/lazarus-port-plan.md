@@ -1,7 +1,8 @@
 # Lazarus / Free Pascal port plan
 
-**Status:** Phases 0 ([results](lazarus-port-phase0-results.md)), 1 (section 9) and 2
-(section 10) done 2026-12-25.
+**Status:** Phases 0 ([results](lazarus-port-phase0-results.md)), 1 (section 9), 2
+(section 10) and 3 (section 11) done 2026-12-25. For Phase 3, preview and printing still
+need the owner's hand checks.
 Later phases are not approved; each needs owner approval (see `AGENTS.md`).
 **Basis:** source survey of `main` at `bd4e02a`. Effort sizes are estimates
 made before any code was compiled with Free Pascal (FPC).
@@ -294,3 +295,69 @@ Known limits and points for later phases:
   above can occur when they are first saved. Fix this in Phase 5.
 - Lazarus reports 72 DPI until `Application` is initialised. This affects font sizes in
   console programs (Phase 3).
+
+## 11. Phase 3 results (2026-12-25)
+
+Branch `port/lazarus-phase3`. Run the tests with `tools\fpc\build.ps1` (about 80 s), then
+compare rendered reports across compilers (about 55 s) with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\fpc\compare_render.ps1
+```
+
+| Check | Result |
+|---|---|
+| FPC 3.2.4 Win64: 51 units, now with the engine, renderer, exporters, printing and preview | Build from the shared source |
+| 71 tracked reports rendered by Delphi Win64 and FPC | Same page counts and export commands |
+| Their CSV, text, HTML, XLSX and vector PDF files (69 of each) | Equal, see the note below |
+| 268 recorded pages, drawn at 192 DPI | Pixel-identical |
+| Preview window at 100%, 150% and 200% zoom | Pixel-identical |
+| 5,000-row report prepared four times | GDI handles return to the same count; 1.4 s against 1.1 s with Delphi |
+| FPC: shared tests | 1,133 of 1,133 pass, no leaks; 70 skipped |
+| Report files loaded and saved by both compilers | All 83 byte-identical |
+| Delphi Win32 suite | 1,733 of 1,758 pass, no leaks. The other 25 are the same Firebird tests as on `main` |
+| Delphi `VittixRunner --strict` | 44 of 44 page-count baselines match |
+| Delphi packages, designer and demo | Build, with no new warnings |
+
+"Equal" allows for three differences that do not change the result: PDF streams are
+compared after decompression, HTML pictures by pixels, and the order of XLSX column
+definitions is ignored. The reports get made-up data, with long text, empty values,
+pictures and Indic text. Two reports stop with the same error in both compilers, because
+that data lacks a field they need, so they have no exported files.
+
+**Still to be checked by hand:** preview and printing on a real printer at 100%, 125% and
+150% display scaling. No printer output was made.
+
+What changed:
+
+- `Vittix.Compat.Messages`, `Printers`, `XML` and `Zip` are new and FPC only.
+  `Vittix.Compat.Graphics` now records metafiles through the Windows API.
+- A Lazarus project needs the `Printer4Lazarus` package.
+- Email is left out: it uses the deprecated MAPI interface.
+- Seven slow tests run in a second build without leak tracing, which makes them up to 15
+  times slower. Five tests, and those that need data without bookmarks, cannot apply to
+  FPC; `tools/fpc/port_tests.py` lists the reasons. The other skipped tests need units
+  that are not ported yet.
+
+Free Pascal 3.2.4 and Lazarus problems worked around:
+
+- `string.IndexOf` returns wrong positions. Use `Pos` in shared code.
+- `TNetEncoding.Base64.Encode` for streams writes wrong bytes.
+- `TStringList.SaveToStream` writes no byte order mark unless `WriteBOM` is set.
+- `TStringStream` needs an explicit encoding.
+- One-pixel pens do not scale when a recorded page is enlarged.
+
+Two bugs found on the way are fixed for Delphi too: XLSX export dropped emoji, and an
+expression such as `1 < 2 < 3` leaked memory each time it was evaluated.
+
+Found in the Delphi code, not fixed:
+
+- **Text in the wrong font (preview and print).** `RestoreDC` after a band resets the
+  selected Windows font, but the canvas still treats its own font as selected. If the next
+  text uses the same font, it is drawn with the canvas's default font. 43 of the 71 tracked
+  reports are affected, for example `simple_list.vrt`. The vector PDF, HTML, XLSX, CSV
+  and text exports are not. FPC draws
+  the same, so the comparison above cannot show it. Fixing it changes how these reports
+  look, so it needs the owner's approval.
+- `Export.PDF` looks up "Microsoft Print to PDF" without checking that it exists. If it
+  is missing, the default printer would probably be used. Not tested.

@@ -17,6 +17,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci_gate.ps1 -IncludePa
 
 `tools\fpc\build.ps1` builds the units ported to Free Pascal and runs the tests they
 share with this suite (needs Lazarus and Python; see `docs/lazarus-port-plan.md`).
+`tools\fpc\compare_render.ps1` renders the tracked reports with Delphi and Free Pascal and
+compares the results (also needs Pillow).
 
 `-IncludePackages` additionally builds the runtime package, the design package
 and the standalone designer. Logs land in `build\gate\`; informational
