@@ -291,7 +291,13 @@ var
 begin
   Saved := FormatSettings;
   try
+{$IFDEF FPC}
+    // FPC cannot load a locale by name; German names test the same thing.
+    FormatSettings.LongDayNames[7] := 'Samstag';
+    FormatSettings.LongMonthNames[1] := 'Januar';
+{$ELSE}
     FormatSettings := TFormatSettings.Create('de-DE');
+{$ENDIF}
     Assert.AreEqual('Saturday, January 31',
       string(Ev('FORMATDATE([ReportDate], ''dddd, mmmm d'')')),
       'month and day names must not follow the machine locale');
