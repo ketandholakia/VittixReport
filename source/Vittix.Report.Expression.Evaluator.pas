@@ -33,11 +33,11 @@ unit Vittix.Report.Expression.Evaluator;
 interface
 
 uses
-  System.SysUtils,
-  System.Math,
-  System.StrUtils,
-  System.Variants,
-  Data.DB,
+  SysUtils,
+  Math,
+  StrUtils,
+  Variants,
+  DB,
   Vittix.Report.Context,
   Vittix.Report.Expression.Language,
   Vittix.Report.Expression.Diagnostics;
@@ -73,8 +73,11 @@ type
 implementation
 
 uses
-  System.Generics.Collections,
-  Vittix.Report.Expression.Tokenizer;
+  Generics.Collections,
+  Vittix.Report.Expression.Tokenizer
+{$IFDEF FPC}
+  , Vittix.Compat // last, so its versions win
+{$ENDIF};
 
 const
   { Mode marker for the Phase 3 aggregate cache. Legacy entries use the
@@ -189,7 +192,7 @@ class function TModernExpressionParser.LookupFunction(const AName: string; out A
 var
   Upper: string;
 begin
-  Upper := System.SysUtils.UpperCase(AName);
+  Upper := SysUtils.UpperCase(AName);
   Result := True;
   if Upper = 'IF' then AFunc := fnIf
   else if Upper = 'COALESCE' then AFunc := fnCoalesce
@@ -781,13 +784,13 @@ begin
           DotPos := Pos('.', Content);
           if DotPos > 0 then
           begin
-            Qual := System.SysUtils.Trim(Copy(Content, 1, DotPos - 1));
-            NamePart := System.SysUtils.Trim(Copy(Content, DotPos + 1, MaxInt));
+            Qual := SysUtils.Trim(Copy(Content, 1, DotPos - 1));
+            NamePart := SysUtils.Trim(Copy(Content, DotPos + 1, MaxInt));
           end
           else
           begin
             Qual := '';
-            NamePart := System.SysUtils.Trim(Content);
+            NamePart := SysUtils.Trim(Content);
           end;
           // Strip quote decorations from parts
           NamePart := StringReplace(NamePart, '"', '', [rfReplaceAll]);
@@ -953,7 +956,7 @@ var
   U: string;
 begin
   AFound := True;
-  U := System.SysUtils.UpperCase(AName);
+  U := SysUtils.UpperCase(AName);
   if (U = 'PAGENO') or (U = 'PAGE') or (U = 'PAGE#') then
     Result := TExpressionValue.MakeNumber(FContext.PageNumber)
   else if (U = 'TOTALPAGES') or (U = 'TOTALPAGES#') then
@@ -998,7 +1001,7 @@ begin
     Exit;
   end;
 
-  QualU := System.SysUtils.UpperCase(ANode.Qualifier);
+  QualU := SysUtils.UpperCase(ANode.Qualifier);
 
   if (QualU = 'PARAM') or (QualU = 'PARAMS') or (QualU = 'PARAMETER') or
      (QualU = 'PARAMETERS') then
@@ -1354,7 +1357,7 @@ var
         end;
     else
       // Case-insensitive, like the = operator (CompareText).
-      Result := 'S' + System.SysUtils.UpperCase(AValue.AsString);
+      Result := 'S' + SysUtils.UpperCase(AValue.AsString);
     end;
   end;
 
@@ -1511,7 +1514,11 @@ begin
       else
       begin
         SetLength(Values, Count);
+{$IFDEF FPC}
+        TArrayHelper<Double>.Sort(Values);
+{$ELSE}
         TArray.Sort<Double>(Values);
+{$ENDIF}
         if Odd(Count) then
           Result := TExpressionValue.MakeNumber(Values[Count div 2])
         else
@@ -1653,7 +1660,7 @@ function DateUnitCode(const AText: string): Char;
 var
   U: string;
 begin
-  U := System.SysUtils.LowerCase(System.SysUtils.Trim(AText));
+  U := SysUtils.LowerCase(SysUtils.Trim(AText));
   if (U = 'd') or (U = 'm') or (U = 'y') then
     Result := U[1]
   else
@@ -1774,7 +1781,7 @@ begin
           Result := TExpressionValue.MakeString(S)
         else
           Result := TExpressionValue.MakeString(
-            System.SysUtils.StringReplace(S, S2, S3, [rfReplaceAll]));
+            SysUtils.StringReplace(S, S2, S3, [rfReplaceAll]));
       end;
     fnLeft, fnRight:
       begin
@@ -1891,9 +1898,9 @@ begin
         if FFailed or V.IsNull then Exit;
         S := DisplayValue(V).AsString;
         case Func of
-          fnUpper: Result := TExpressionValue.MakeString(System.SysUtils.UpperCase(S));
-          fnLower: Result := TExpressionValue.MakeString(System.SysUtils.LowerCase(S));
-          fnTrim:  Result := TExpressionValue.MakeString(System.SysUtils.Trim(S));
+          fnUpper: Result := TExpressionValue.MakeString(SysUtils.UpperCase(S));
+          fnLower: Result := TExpressionValue.MakeString(SysUtils.LowerCase(S));
+          fnTrim:  Result := TExpressionValue.MakeString(SysUtils.Trim(S));
         end;
       end;
     fnLen:
@@ -1961,7 +1968,7 @@ begin
             Format('%s expects a date value', [FnName])));
         end;
         Y := 0; M := 0; D := 0;
-        System.SysUtils.DecodeDate(V.AsDateTime, Y, M, D);
+        SysUtils.DecodeDate(V.AsDateTime, Y, M, D);
         case Func of
           fnYear:  Result := TExpressionValue.MakeNumber(Y);
           fnMonth: Result := TExpressionValue.MakeNumber(M);

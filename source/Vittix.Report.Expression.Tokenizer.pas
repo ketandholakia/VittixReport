@@ -10,10 +10,10 @@ unit Vittix.Report.Expression.Tokenizer;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Variants,
-  System.Generics.Collections,
+  SysUtils,
+  Classes,
+  Variants,
+  Generics.Collections,
   Vittix.Report.Expression.Language,
   Vittix.Report.Expression.Diagnostics;
 

@@ -31,7 +31,7 @@ unit Vittix.Report.Export.VectorPDF.Subset;
 interface
 
 uses
-  System.SysUtils;
+  SysUtils;
 
 { Returns a subset of AFontBytes containing only AGlyphIds (plus any
   composite-component glyphs they reference).  Returns AFontBytes unchanged
