@@ -25,7 +25,6 @@ uses
   FmtBcd,
   DB,
   Vittix.Report.Context,
-  Vittix.Report.Expressions,
   Vittix.Report.TraversalDiagnostics;
 
 type
@@ -57,6 +56,7 @@ uses
 {$IFDEF FPC}
   Vittix.Compat.Windows,
 {$ENDIF}
+  Vittix.Report.Expressions,
   Vittix.Report.Utils;   // OutputDebugString for the DEBUG-only failure log
 
 type

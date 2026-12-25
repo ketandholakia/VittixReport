@@ -39,11 +39,11 @@
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  System.Generics.Defaults,
-  Data.DB,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Generics.Defaults,
+  DB,
   Vittix.Report.Model,
   Vittix.Report.Serializer,
   Vittix.Report.Engine,
@@ -57,7 +57,10 @@ uses
   Vittix.Report.Export.XLSX,
   Vittix.Report.Export.CSV,
   Vittix.Report.Interfaces,
-  Vittix.Report.UserDataSet;
+  Vittix.Report.UserDataSet
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 type
   TReportLargeReportEvent = procedure(Sender: TObject; APageCount: Integer; var AContinue: Boolean) of object;
@@ -65,8 +68,8 @@ type
   { Callbacks for the private prepare-and-run export helpers below. The
     helpers own the model/engine (and export-document) lifetime so every
     built-in export entry point shares one guard order and teardown path. }
-  TPreparedEngineProc = reference to procedure(const AEngine: TReportEngine);
-  TPreparedExportDocProc = reference to procedure(const ADoc: TReportExportDocument);
+  TPreparedEngineProc = procedure(const AEngine: TReportEngine) of object;
+  TPreparedExportDocProc = procedure(const ADoc: TReportExportDocument) of object;
 
   TVittixReport = class(TComponent)
   private
@@ -315,12 +318,12 @@ type
 implementation
 
 uses
-  Vcl.Forms,
-  Vcl.Controls,
-  Vcl.ExtCtrls,
-  Vcl.StdCtrls,
-  Vcl.Dialogs,
-  Vcl.Graphics,
+  Forms,
+  Controls,
+  ExtCtrls,
+  StdCtrls,
+  Dialogs,
+  Graphics,
   Vittix.Report.Preview;
 
 // ---------------------------------------------------------------------------
@@ -933,71 +936,159 @@ begin
   end;
 end;
 
+type
+  { What one export writes and where to. Its methods are the callbacks of the
+    helpers above; Free Pascal 3.2 has no anonymous methods. }
+  TExportJob = class
+  public
+    FileName: string;
+    Stream: TStream;
+    CSVOptions: TReportCSVOptions;
+    Exporter: IReportExporter;
+    constructor Create(const AFileName: string; AStream: TStream = nil);
+    procedure PrinterPDF(const AEngine: TReportEngine);
+    procedure Custom(const AEngine: TReportEngine);
+    procedure VectorPDF(const ADoc: TReportExportDocument);
+    procedure HTML(const ADoc: TReportExportDocument);
+    procedure XLSX(const ADoc: TReportExportDocument);
+    procedure CSV(const ADoc: TReportExportDocument);
+  end;
+
+constructor TExportJob.Create(const AFileName: string; AStream: TStream);
+begin
+  inherited Create;
+  FileName := AFileName;
+  Stream := AStream;
+end;
+
+procedure TExportJob.PrinterPDF(const AEngine: TReportEngine);
+begin
+  TReportPDFExporter.ExportToFile(AEngine.Pages, FileName);
+end;
+
+procedure TExportJob.Custom(const AEngine: TReportEngine);
+begin
+  Exporter.ExportPages(AEngine.Pages, FileName);
+end;
+
+procedure TExportJob.VectorPDF(const ADoc: TReportExportDocument);
+begin
+  if Assigned(Stream) then
+    TReportVectorPDFExporter.ExportDocument(ADoc, Stream)
+  else
+    TReportVectorPDFExporter.ExportDocument(ADoc, FileName);
+end;
+
+procedure TExportJob.HTML(const ADoc: TReportExportDocument);
+begin
+  if Assigned(Stream) then
+    TReportHTMLExporter.ExportDocument(ADoc, Stream)
+  else
+    TReportHTMLExporter.ExportDocument(ADoc, FileName);
+end;
+
+procedure TExportJob.XLSX(const ADoc: TReportExportDocument);
+begin
+  if Assigned(Stream) then
+    TReportXLSXExporter.ExportToStream(ADoc.Pages, Stream)
+  else
+    TReportXLSXExporter.ExportToFile(ADoc.Pages, FileName);
+end;
+
+procedure TExportJob.CSV(const ADoc: TReportExportDocument);
+begin
+  if Assigned(Stream) then
+    TReportCSVExporter.ExportToStream(ADoc.Pages, Stream, CSVOptions)
+  else
+    TReportCSVExporter.ExportToFile(ADoc.Pages, FileName, CSVOptions);
+end;
+
 // ---------------------------------------------------------------------------
 //  ExportToPrinterPDF  (legacy / compatibility: Windows printer driver)
 // ---------------------------------------------------------------------------
 
 procedure TVittixReport.ExportToPrinterPDF(const AFileName: string);
+var
+  Job: TExportJob;
 begin
-  RunPreparedEngine(
-    procedure(const AEngine: TReportEngine)
-    begin
-      TReportPDFExporter.ExportToFile(AEngine.Pages, AFileName);
-    end);
+  Job := TExportJob.Create(AFileName);
+  try
+    RunPreparedEngine(Job.PrinterPDF);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToVectorPDF(const AFileName: string);
+var
+  Job: TExportJob;
 begin
-  RunPreparedExportDoc(
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportVectorPDFExporter.ExportDocument(ADoc, AFileName);
-    end);
+  Job := TExportJob.Create(AFileName);
+  try
+    RunPreparedExportDoc(Job.VectorPDF);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToVectorPDF(AStream: TStream);
+var
+  Job: TExportJob;
 begin
-  RunPreparedExportDoc(AStream,
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportVectorPDFExporter.ExportDocument(ADoc, AStream);
-    end);
+  Job := TExportJob.Create('', AStream);
+  try
+    RunPreparedExportDoc(AStream, Job.VectorPDF);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToHTML(const AFileName: string);
+var
+  Job: TExportJob;
 begin
-  RunPreparedExportDoc(
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportHTMLExporter.ExportDocument(ADoc, AFileName);
-    end);
+  Job := TExportJob.Create(AFileName);
+  try
+    RunPreparedExportDoc(Job.HTML);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToHTML(AStream: TStream);
+var
+  Job: TExportJob;
 begin
-  RunPreparedExportDoc(AStream,
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportHTMLExporter.ExportDocument(ADoc, AStream);
-    end);
+  Job := TExportJob.Create('', AStream);
+  try
+    RunPreparedExportDoc(AStream, Job.HTML);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToXLSX(const AFileName: string);
+var
+  Job: TExportJob;
 begin
-  RunPreparedExportDoc(
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportXLSXExporter.ExportToFile(ADoc.Pages, AFileName);
-    end);
+  Job := TExportJob.Create(AFileName);
+  try
+    RunPreparedExportDoc(Job.XLSX);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToXLSX(AStream: TStream);
+var
+  Job: TExportJob;
 begin
-  RunPreparedExportDoc(AStream,
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportXLSXExporter.ExportToStream(ADoc.Pages, AStream);
-    end);
+  Job := TExportJob.Create('', AStream);
+  try
+    RunPreparedExportDoc(AStream, Job.XLSX);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToCSV(const AFileName: string);
@@ -1013,27 +1104,29 @@ end;
 procedure TVittixReport.ExportToCSV(const AFileName: string;
   const AOptions: TReportCSVOptions);
 var
-  Options: TReportCSVOptions;
+  Job: TExportJob;
 begin
-  Options := AOptions; // an anonymous method cannot capture a const record
-  RunPreparedExportDoc(
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportCSVExporter.ExportToFile(ADoc.Pages, AFileName, Options);
-    end);
+  Job := TExportJob.Create(AFileName);
+  try
+    Job.CSVOptions := AOptions;
+    RunPreparedExportDoc(Job.CSV);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToCSV(AStream: TStream;
   const AOptions: TReportCSVOptions);
 var
-  Options: TReportCSVOptions;
+  Job: TExportJob;
 begin
-  Options := AOptions;
-  RunPreparedExportDoc(AStream,
-    procedure(const ADoc: TReportExportDocument)
-    begin
-      TReportCSVExporter.ExportToStream(ADoc.Pages, AStream, Options);
-    end);
+  Job := TExportJob.Create('', AStream);
+  try
+    Job.CSVOptions := AOptions;
+    RunPreparedExportDoc(AStream, Job.CSV);
+  finally
+    Job.Free;
+  end;
 end;
 
 procedure TVittixReport.ExportToText(const AFileName: string);
@@ -1073,15 +1166,19 @@ end;
 
 procedure TVittixReport.ExportWith(const AExporter: IReportExporter;
   const AFileName: string);
+var
+  Job: TExportJob;
 begin
   if not Assigned(AExporter) then
     raise Exception.Create('Report exporter is not assigned.');
 
-  RunPreparedEngine(
-    procedure(const AEngine: TReportEngine)
-    begin
-      AExporter.ExportPages(AEngine.Pages, AFileName);
-    end);
+  Job := TExportJob.Create(AFileName);
+  try
+    Job.Exporter := AExporter;
+    RunPreparedEngine(Job.Custom);
+  finally
+    Job.Free;
+  end;
 end;
 
 // ---------------------------------------------------------------------------
