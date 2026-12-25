@@ -195,6 +195,26 @@ def convert_uses(match, used):
     return "uses\n  " + ",\n  ".join(kept) + ";"
 
 
+def test_cases(owner, method, decl):
+    """Turns [TestCase('Name', 'a,b')] into methods without parameters."""
+    types = []
+    for names, kind in re.findall(r"(?:const\s+)?([\w, ]+?)\s*:\s*(\w+)",
+                                  re.search(r"\bprocedure\s+\w+\s*\((.*?)\)\s*;", decl, re.S).group(1)):
+        types += [kind.lower()] * len(names.split(","))
+    declarations, bodies, methods = "", "", []
+    for name, values in re.findall(r"\[TestCase\('(\w+)',\s*'([^']*)'\)\]", decl):
+        values = values.split(",")
+        if len(values) != len(types):
+            raise SystemExit(f"{owner}.{method}: unsupported test case {name}")
+        arguments = ", ".join(f"'{v}'" if t == "string" else v
+                              for t, v in zip(types, values))
+        methods.append(f"{method}_{name}")
+        declarations += f"\n    procedure {method}_{name};"
+        bodies += (f"procedure {owner}.{method}_{name};\nbegin\n"
+                   f"  {method}({arguments});\nend;\n\n")
+    return declarations, bodies, methods
+
+
 def split_statements(body):
     """Splits a class body at semicolons outside parentheses and comments."""
     parts, start, depth, i = [], 0, 0, 0
@@ -248,7 +268,7 @@ def convert(name):
             break
         dropped |= more
 
-    tests, setups, teardowns = [], {}, {}
+    tests, setups, teardowns, case_bodies = [], {}, {}, []
 
     def convert_class(match):
         owner = match.group(1)
@@ -256,7 +276,12 @@ def convert(name):
         for part in split_statements(match.group(3)):
             decl = re.search(r"\b(?:procedure|function|constructor|destructor)\s+(\w+)", part)
             method = decl.group(1) if decl else None
-            if "[Test]" in part:
+            cases = ""
+            if "[TestCase(" in part and (owner, method) not in dropped:
+                cases, bodies, methods = test_cases(owner, method, part)
+                case_bodies.append(bodies)
+                tests.extend((owner, m) for m in methods)
+            elif "[Test]" in part:
                 tests.append((owner, method))
             if re.search(r"\[Setup(Fixture)?\]", part):
                 setups[owner] = method
@@ -267,7 +292,8 @@ def convert(name):
                 keep = re.findall(r"^\s*(?:private|protected|public)\b", part, re.M)
                 out.append("\n".join(keep))
             else:
-                out.append(re.sub(r"\[(Test|(Setup|TearDown)(Fixture)?)\]\s*", "", part))
+                part = re.sub(r"\[TestCase\([^\]]*\)\]\s*", "", part)
+                out.append(re.sub(r"\[(Test|(Setup|TearDown)(Fixture)?)\]\s*", "", part) + cases)
         return f"  {owner} = class{match.group(2)}{''.join(out)}\n  end;"
 
     head = re.sub(r"^\s*\[TestFixture\]\s*\n", "", head, flags=re.M)
@@ -275,6 +301,7 @@ def convert(name):
                   lambda m: convert_class(_Class(m)), head, flags=re.M | re.S)
 
     code = preamble + "".join(b for o, m, b in routines if (o, m) not in dropped)
+    code += "".join(case_bodies)
     # FPC cannot parse a constructor on a nested generic; give the type a name.
     nested = "TArray<TObjectList<TReportObject>>"
     if nested + ".Create(" in code:
