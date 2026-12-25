@@ -509,6 +509,7 @@ var
   Pdf: string;
   TempDir: string;
   FilesBefore, FilesAfter: TArray<string>;
+  Bmp: TBitmap;
 begin
   // Task contract: exporting a report with an embedded picture AND a BLOB
   // picture to PDF must produce the image XObjects while writing NO
@@ -525,7 +526,7 @@ begin
     Img.Name := 'imgEmbedded';
     Img.Bounds := Rect(300, 5, 340, 45);
     Img.DataField := '';
-    var Bmp := TBitmap.Create;
+    Bmp := TBitmap.Create;
     try
       Bmp.SetSize(24, 16);
       Bmp.Canvas.Brush.Color := clRed;

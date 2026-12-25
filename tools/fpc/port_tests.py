@@ -15,23 +15,46 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 TESTS = [
+    "Test.Gap005.LazyRaster",
+    "Test.Gap005.OutputGuard",
+    "Test.Gap005.PrintPath",
     "Test.Vittix.Expression.DateFunctions",
     "Test.Vittix.Expression.DistinctAggregates",
     "Test.Vittix.Expression.PageTotals",
     "Test.Vittix.Expression.RunningTotals",
     "Test.Vittix.Expression.StatAggregates",
     "Test.Vittix.Expression.StringNumberFunctions",
+    "Test.Vittix.PrintJobDuplexPrinter",
+    "Test.Vittix.PrintJobOptions",
     "Test.Vittix.Report.AggregatesCurrency",
     "Test.Vittix.Report.AggregatesMixedTypes",
     "Test.Vittix.Report.BarcodeAddOns",
+    "Test.Vittix.Report.BlobImages",
+    "Test.Vittix.Report.CapabilityGuard",
+    "Test.Vittix.Report.Characterization",
+    "Test.Vittix.Report.Columns",
     "Test.Vittix.Report.DataSources",
+    "Test.Vittix.Report.Diagnostics",
     "Test.Vittix.Report.DpiReference",
+    "Test.Vittix.Report.DrawSuppression",
+    "Test.Vittix.Report.Engine",
+    "Test.Vittix.Report.Export.CSV",
     "Test.Vittix.Report.Export.Commands",
+    "Test.Vittix.Report.Export.HTML",
+    "Test.Vittix.Report.Export.PDFSave",
+    "Test.Vittix.Report.Export.XLSX",
+    "Test.Vittix.Report.ExportCapture",
     "Test.Vittix.Report.ExpressionAudit",
     "Test.Vittix.Report.Expressions",
     "Test.Vittix.Report.FileCompatibility",
+    "Test.Vittix.Report.FileSave",
+    "Test.Vittix.Report.FontDecorations",
+    "Test.Vittix.Report.GroupPageBreaks",
+    "Test.Vittix.Report.ImagePathPolicy",
+    "Test.Vittix.Report.IndicVectorPDF",
     "Test.Vittix.Report.LoadFromFileDiagnostics",
     "Test.Vittix.Report.NamedStyles",
+    "Test.Vittix.Report.NoDataBand",
     "Test.Vittix.Report.Objects",
     "Test.Vittix.Report.Objects.Barcode",
     "Test.Vittix.Report.Objects.Chart",
@@ -39,18 +62,42 @@ TESTS = [
     "Test.Vittix.Report.Objects.Memo",
     "Test.Vittix.Report.Objects.QR",
     "Test.Vittix.Report.Objects.Text",
+    "Test.Vittix.Report.PageVariants",
+    "Test.Vittix.Report.Pagination.Nested",
+    "Test.Vittix.Report.Pagination.Planner",
+    "Test.Vittix.Report.Pagination.Streaming",
+    "Test.Vittix.Report.ParameterChoices",
     "Test.Vittix.Report.ParameterDeclarations",
+    "Test.Vittix.Report.PdfBookmarkProducer",
+    "Test.Vittix.Report.PdfHyperlinks",
+    "Test.Vittix.Report.PdfOutline",
+    "Test.Vittix.Report.PdfStreamCompression",
+    "Test.Vittix.Report.PdfXref",
+    "Test.Vittix.Report.Phase1",
+    "Test.Vittix.Report.Phase2",
+    "Test.Vittix.Report.Phase3",
     "Test.Vittix.Report.Phase4A",
+    "Test.Vittix.Report.Phase4B",
+    "Test.Vittix.Report.Phase4B2B",
+    "Test.Vittix.Report.Phase5.Benchmark",
+    "Test.Vittix.Report.Phase6.DetailTraversal",
+    "Test.Vittix.Report.Phase6.OutputCoverage",
     "Test.Vittix.Report.PortableCore",
+    "Test.Vittix.Report.PreviewRetention",
     "Test.Vittix.Report.Serializer",
     "Test.Vittix.Report.Serializer.Registry",
+    "Test.Vittix.Report.SilentFailures",
+    "Test.Vittix.Report.StyleFontOptions",
+    "Test.Vittix.Report.StyleFonts",
     "Test.Vittix.Report.StyleRules",
     "Test.Vittix.Report.UDSAggregates",
     "Test.Vittix.Report.UndoCommands",
+    "Test.Vittix.Report.VectorPDF.JPEG",
 ]
 
 # Test units without tests of their own that the ones above use.
-HELPERS = ["Test.Vittix.Report.ExpressionLegacyReference"]
+HELPERS = ["Test.Vittix.Report.ExpressionLegacyReference",
+           "Test.Vittix.Report.PdfHelpers"]
 
 # The library units Free Pascal builds. The test program uses all of them.
 PORTED_UNITS = set((ROOT / "tools/fpc/units.txt").read_text().split())
@@ -58,11 +105,26 @@ PORTED_UNITS = set((ROOT / "tools/fpc/units.txt").read_text().split())
 REPLACED_UNITS = {
     "datasnap.dbclient": ["Fpc.TestSupport"],
     "system.json": ["Vittix.Compat.JSON"],
-    "system.ioutils": ["System.IOUtils", "Vittix.Compat"],
+    "system.ioutils": ["System.IOUtils", "Vittix.Compat", "Fpc.TestSupport"],
+    "system.hash": ["Fpc.TestSupport"],
+    "system.diagnostics": ["Fpc.TestSupport"],
+    "system.regularexpressions": ["Fpc.TestSupport"],
+    "system.strutils": ["StrUtils", "Fpc.TestSupport"],
+    "system.zip": ["Fpc.TestSupport"],
+    "system.zlib": ["ZStream", "Fpc.TestSupport"],
+    "xml.xmlintf": ["Vittix.Compat.XML"],
+    "xml.xmldoc": ["Vittix.Compat.XML"],
+    "winapi.accctrl": [],
+    "winapi.activex": ["Fpc.TestSupport"],
+    "winapi.aclapi": ["Fpc.TestSupport"],
+    "vcl.imaging.gifimg": ["Vittix.Compat.Graphics"],
+    "vcl.printers": ["Printers", "Vittix.Compat.Printers"],
     "system.netencoding": ["System.NetEncoding", "Vittix.Compat"],
     "vcl.imaging.pngimage": ["Vittix.Compat.Graphics"],
     "vcl.imaging.jpeg": ["Vittix.Compat.Graphics"],
     "vcl.graphics": ["Graphics", "Vittix.Compat.Graphics"],
+    "firedac.comp.client": ["Fpc.TestSupport"],
+    "data.fmtbcd": ["FmtBcd", "Fpc.TestSupport"],
     "data.sqltimst": [],  # FPC datasets return TDateTime instead
     "winapi.windows": ["Windows", "Vittix.Compat.Windows"],
 }
@@ -70,27 +132,54 @@ REPLACED_UNITS = {
 # Names that only units not ported yet declare, and Delphi-only mechanisms:
 # SQL timestamp variants, and GetClass for graphics (see FindGraphicClass).
 NEEDS_MISSING = re.compile(
-    r"\b(TReportEngine|TVittixReport|TReport\w*Exporter|TReportDesigner\w*"
+    r"\b(TVittixReport|TReportEmail\w*|TReportDesigner\w*"
     r"|TVittixReportDesigner|TPropertyBatchChangeCommand|TTextFontChangeCommand"
     r"|TImagePictureChangeCommand|TPageSettingsChangeCommand"
+    r"|TParameterRows?|ParameterRowsFromModel|SplitChoices|JoinChoices"
+    r"|TStyleRows|StyleRowsFromModel|TRuleRows|RuleRowsFromRules|NextStyleFlagText|TPromptRows|BuildPromptRows|MasterFields|MasterSource|COLOR_RGBALPHA|ComponentEditorSave\w*"
     r"|TReportSnapshotCommand|TDesigner\w*|vittixdesigner|VarSQLTimeStamp\w*|GetClass)\b")
+
+# Tests that cannot pass with Free Pascal, for reasons outside the library.
+SKIPPED_TESTS = {
+    "Test_SheetAndStyles_ByteIdentical_Characterization_R12":
+        "worksheet columns are in dictionary order, which differs",
+    "Test_TransparentPng_PreviewAndVectorPDF_TransparencyDiscrepancy_Characterization":
+        "pins that Delphi's preview paints transparent pixels black; here they are clear",
+    "Test_FilePathGIF_VectorPDF_ContainsImage": "the LCL cannot write the GIF it needs",
+    "Test_Detail_MidPassDeletedBookmark_FallsBackWithCorrectOutput":
+        "TBufDataset accepts bookmarks of deleted rows",
+    "Test_GroupBands_On_BookmarklessData_StillPrepares":
+        "TBufDataset cannot work without bookmarks",
+}
+
+# Leak tracing makes these 15 times slower; they run in a build without it.
+STRESS_TESTS = [
+    "Test_Bearer_OtherSymbologies_Ignore",
+    "Test_BlobJPEG_DrawPath_RendersAndNullStaysEmpty",
+    "Test_BlobPNG_DrawPath_RendersPerRow_NoCrossRowReuse",
+    "Test_DP29_AggregateCache_CapEnforced_FIFO",
+    "Test_DP29_RowScopedAggregates_DoNotGrowCache",
+    "Test_LargeSheet_ExportScalesRoughlyLinearly_R12",
+    "Test_NestedRecursionDepth_Guarded",
+]
 
 ROUTINE = re.compile(
     r"^(?:class )?(?:procedure|function|constructor|destructor) (?:(T\w+)\.)?(\w+)", re.M)
 RAISES = re.compile(
-    r"Assert\.WillRaise\(\s*procedure\s*begin(.*?)\bend\s*,\s*(\w+)\s*\);", re.S)
+    r"Assert\.WillRaise\(\s*procedure\s*begin(.*?)\bend\s*,\s*(\w+)\s*(?:,.*?)?\);", re.S)
 NOT_RAISES = re.compile(
     r"Assert\.WillNotRaise\(\s*procedure\s*begin(.*?)\bend"
     r"(?:\s*,\s*nil\s*,(.*?))?\);", re.S)
 
 
-def convert_uses(match):
+def convert_uses(match, used):
+    """used: the units of an earlier uses clause; a unit may be listed once."""
     text = re.sub(r"\{[^$].*?\}|//[^\n]*", "", match.group(1), flags=re.S)
     kept = []
     for name in (n.strip() for n in text.split(",")):
         if name.startswith("Vittix.Report.") and name not in PORTED_UNITS:
             continue
-        if name.startswith("Frm."):
+        if name.startswith(("Frm.", "Vittix.Designer.")):
             continue
         for unit in REPLACED_UNITS.get(name.lower(), [name]):
             if unit not in ("System.UITypes", "System.IOUtils", "System.NetEncoding"):
@@ -99,6 +188,8 @@ def convert_uses(match):
             if unit in kept:
                 kept.remove(unit)
             kept.append(unit)
+    kept = [unit for unit in kept if unit.lower() not in used]
+    used.update(unit.lower() for unit in kept)
     return "uses\n  " + ",\n  ".join(kept) + ";"
 
 
@@ -124,7 +215,11 @@ def split_statements(body):
 def convert(name):
     text = (ROOT / "tests" / f"{name}.pas").read_text(encoding="utf-8-sig")
     head, tail = re.split(r"^implementation\b", text, maxsplit=1, flags=re.M)
-    code = re.split(r"^initialization\b", tail, maxsplit=1, flags=re.M)[0]
+    parts = re.split(r"^initialization\b", tail, maxsplit=1, flags=re.M)
+    if len(parts) == 1:
+        parts = [re.sub(r"^end\.\s*\Z", "", tail, flags=re.M), "end.\n"]
+    code, start = parts
+    start = re.sub(r"^\s*TDUnitX\.RegisterTestFixture\([^;]*;\s*?\n", "", start, flags=re.M)
 
     starts = [m.start() for m in ROUTINE.finditer(code)]
     preamble = code[:starts[0]]
@@ -133,7 +228,9 @@ def convert(name):
         owner, method = ROUTINE.match(code, begin).groups()
         routines.append((owner, method, code[begin:end]))
 
-    dropped = {(o, m) for o, m, body in routines if NEEDS_MISSING.search(body)}
+    dropped = {(o, m) for o, m, body in routines
+               if NEEDS_MISSING.search(body) or m in SKIPPED_TESTS
+               or m.startswith("Test_NonBookmark")}
     while True:
         more = {(o, m) for o, m, body in routines if (o, m) not in dropped and any(
             do in (None, o) and re.search(rf"\b{dm}\b", body.split(";", 1)[1])
@@ -152,16 +249,16 @@ def convert(name):
             method = decl.group(1) if decl else None
             if "[Test]" in part:
                 tests.append((owner, method))
-            if "[Setup]" in part:
+            if re.search(r"\[Setup(Fixture)?\]", part):
                 setups[owner] = method
-            if "[TearDown]" in part:
+            if re.search(r"\[TearDown(Fixture)?\]", part):
                 teardowns[owner] = method
             if (owner, method) in dropped:
                 # Keep a visibility keyword that precedes the dropped line.
                 keep = re.findall(r"^\s*(?:private|protected|public)\b", part, re.M)
                 out.append("\n".join(keep))
             else:
-                out.append(re.sub(r"\[(Test|Setup|TearDown)\]\s*", "", part))
+                out.append(re.sub(r"\[(Test|(Setup|TearDown)(Fixture)?)\]\s*", "", part))
         return f"  {owner} = class{match.group(2)}{''.join(out)}\n  end;"
 
     head = re.sub(r"^\s*\[TestFixture\]\s*\n", "", head, flags=re.M)
@@ -176,6 +273,8 @@ def convert(name):
         first = ROUTINE.search(code).start()
         code = (code[:first] + f"type\n  TNestedArray = {nested};\n\n"
                 + code[first:])
+    # Printers and Zipper declare an fmCreate of their own.
+    code = re.sub(r"(?<!\.)\bfmCreate\b", "Classes.fmCreate", code)
     code = re.sub(r"\bChr\(", "Char(", code)  # FPC's Chr is an 8-bit character
     code = re.sub(r"(\w+\.Picture\.Graphic)\.ClassName",
                   r"DelphiGraphicClassName(\1)", code)
@@ -186,7 +285,19 @@ def convert(name):
         f"Assert.Fail(X.Message + {m.group(2) or repr('')}); end;", code)
 
     text = head + "implementation" + code
-    text = re.sub(r"^uses\b(.*?);", convert_uses, text, flags=re.M | re.S)
+    # FPC's TStringDynArray holds 8-bit strings.
+    text = re.sub(r"\bTStringDynArray\b", "TArray<string>", text)
+    text = re.sub(r"\bstring\.Join\(('[^']*'), (\w+)\.ToStringArray\)", r"JoinStrings(\1, \2)", text)
+    text = text.replace("TDirectory.GetFiles(", "FindFiles(")
+    text = re.sub(r"NewXMLDocument;\s*Doc\.XML\.Text := (\w+);\s*Doc\.Active := True;",
+                  r"ParseXMLText(\1);", text)
+    text = text.replace("TFile.GetSize(", "FileByteCount(")
+    text = re.sub(r"\bVarType\(", "DelphiVarType(", text)
+    text = text.replace("Vcl.Graphics.", "Graphics.")
+    text = text.replace("TFDMemTable", "TClientDataSet")
+    used = set()
+    text = re.sub(r"^uses\b(.*?);", lambda m: convert_uses(m, used), text,
+                  flags=re.M | re.S)
 
     def address(owner, methods):
         return f"@{owner}.{methods[owner]}" if owner in methods else "nil"
@@ -195,7 +306,7 @@ def convert(name):
     text += "initialization\n" + "".join(
         "  RegisterTest({0}, '{1}', @{0}.{1}, {2}, {3});\n".format(
             o, m, address(o, setups), address(o, teardowns)) for o, m in kept)
-    return text + "\nend.\n", kept, [t for t in tests if t in dropped]
+    return text + start, kept, [t for t in tests if t in dropped]
 
 
 class _Class:
@@ -219,7 +330,8 @@ def main():
         text, kept, dropped = convert(name)
         print(f"{name}: {len(kept)} shared, {len(dropped)} skipped")
         for _, method in dropped:
-            print(f"    skipped {method}")
+            reason = SKIPPED_TESTS.get(method)
+            print(f"    skipped {method}" + (f": {reason}" if reason else ""))
         skipped += len(dropped)
         if kept:
             (out / f"{name}.pas").write_text(text, encoding="utf-8")
@@ -227,6 +339,7 @@ def main():
     (out / "FpcTests.lpr").write_text(
         "program FpcTests;\n\n{$APPTYPE CONSOLE}\n\nuses\n  Interfaces, SysUtils, "
         "DUnitX.TestFramework,\n  " + ",\n  ".join(sorted(PORTED_UNITS) + units) + ";\n\nbegin\n"
+        f"  StressTests := '{','.join(STRESS_TESTS)}';\n"
         "  if RunRegisteredTests > 0 then\n    Halt(1);\nend.\n", encoding="utf-8")
     print(f"skipped in total: {skipped}")
 

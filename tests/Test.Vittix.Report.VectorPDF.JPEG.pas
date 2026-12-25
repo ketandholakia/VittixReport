@@ -135,7 +135,7 @@ begin
     WSeg($DB, Payload);
 
     // SOF0: precision 8, 1x1, 4 components, all sampling 1x1, table 0
-    SetLength(Payload, 15);
+    SetLength(Payload, 18);
     Payload[0] := $08;                       // precision
     Payload[1] := $00; Payload[2] := $01;    // height
     Payload[3] := $00; Payload[4] := $01;    // width

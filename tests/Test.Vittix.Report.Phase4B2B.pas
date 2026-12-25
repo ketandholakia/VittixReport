@@ -844,6 +844,8 @@ end;
 { === K. Compatibility default legacy === }
 
 procedure TPhase4B2BModernExpressionTests.Test_Compatibility_LegacyIsDefault;
+var
+  Expr: string;
 begin
   // The two-argument Evaluate(Expr, Context) is permanently legacy.
   // There is no mode parameter, no TExpressionContext.ExpressionsMode field,
@@ -857,7 +859,6 @@ begin
   // Legacy aggregate truncation: SUM+1 = SUM (NOT SUM+1).
   Assert.AreEqual(35.5, Double(Eval('SUM([Amount]) + 1')), 0.0001);
   // Differential corpus: legacy and compat agree on all ~180 expressions.
-  var Expr: string;
   for Expr in DifferentialCorpus do
     AssertDifferential(Expr);
 end;
@@ -906,6 +907,7 @@ begin
       Assert.AreEqual(2, DataSet.FieldByName('ID').AsInteger,
         'A cache hit preserves the same caller cursor behavior as a miss.');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally
@@ -1311,28 +1313,28 @@ var
 begin
   // Objective 4: granular diagnostic codes are reported precisely.
   Assert.IsTrue(EvalModernCode('1 < 2 < 3', Code));
-  Assert.AreEqual(NonAssociativeComparison, Code, '1 < 2 < 3 code');
+  Assert.AreEqual(Ord(NonAssociativeComparison), Ord(Code), '1 < 2 < 3 code');
 
   Assert.IsTrue(EvalModernCode('FOO(1)', Code));
-  Assert.AreEqual(UnknownFunction, Code, 'FOO(1) code');
+  Assert.AreEqual(Ord(UnknownFunction), Ord(Code), 'FOO(1) code');
 
   Assert.IsTrue(EvalModernCode('1 +', Code));
-  Assert.AreEqual(UnexpectedEndOfExpression, Code, 'trailing + code');
+  Assert.AreEqual(Ord(UnexpectedEndOfExpression), Ord(Code), 'trailing + code');
 
   Assert.IsTrue(EvalModernCode('1 2', Code));
-  Assert.AreEqual(UnexpectedToken, Code, 'trailing token code');
+  Assert.AreEqual(Ord(UnexpectedToken), Ord(Code), 'trailing token code');
 
   Assert.IsTrue(EvalModernCode('''abc', Code));
-  Assert.AreEqual(InvalidString, Code, 'unterminated string code');
+  Assert.AreEqual(Ord(InvalidString), Ord(Code), 'unterminated string code');
 
   Assert.IsTrue(EvalModernCode('1.', Code));
-  Assert.AreEqual(InvalidNumber, Code, 'trailing decimal point code');
+  Assert.AreEqual(Ord(InvalidNumber), Ord(Code), 'trailing decimal point code');
 
   Assert.IsTrue(EvalModernCode('1 = ''abc''', Code));
-  Assert.AreEqual(InvalidComparison, Code, 'number vs text comparison code');
+  Assert.AreEqual(Ord(InvalidComparison), Ord(Code), 'number vs text comparison code');
 
   Assert.IsTrue(EvalModernCode('1' + StringOfChar(' ', 5000) + '+ 1', Code));
-  Assert.AreEqual(ExpressionTooLong, Code, 'length limit code');
+  Assert.AreEqual(Ord(ExpressionTooLong), Ord(Code), 'length limit code');
 
   // 60 nested parentheses exceed MaxParserDepth (256: ~8 grammar levels
   // per paren, so legal nesting runs to ~32 levels; 60 is pathological).
@@ -1340,7 +1342,7 @@ begin
   // is covered by Test_Modern_DeepNesting_Evaluates.
   DeepExpr := StringOfChar('(', 60) + '1' + StringOfChar(')', 60);
   Assert.IsTrue(EvalModernCode(DeepExpr, Code));
-  Assert.AreEqual(ExpressionTooDeep, Code, 'parser depth code');
+  Assert.AreEqual(Ord(ExpressionTooDeep), Ord(Code), 'parser depth code');
 
   // 300 literals + 299 binaries = 599 AST nodes > MaxAstNodes (512),
   // while the token count (600) stays under the tokenizer guard.
@@ -1348,7 +1350,7 @@ begin
   for I := 1 to 299 do
     ManyNodesExpr := ManyNodesExpr + ' + 1';
   Assert.IsTrue(EvalModernCode(ManyNodesExpr, Code));
-  Assert.AreEqual(TooManyNodes, Code, 'AST node limit code');
+  Assert.AreEqual(Ord(TooManyNodes), Ord(Code), 'AST node limit code');
 end;
 
 procedure TPhase4B2BModernEvaluatorTests.Test_Modern_Validate;
@@ -1420,6 +1422,7 @@ begin
       Assert.AreEqual(11.0, Double(Value1), 0.0001, 'Original param value failed');
       Assert.AreEqual(101.0, Double(Value2), 0.0001, 'Mutated param should return new value');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally
@@ -1457,6 +1460,7 @@ begin
       Assert.AreEqual(6.0, Double(Value1), 0.0001, 'Original variable value failed');
       Assert.AreEqual(51.0, Double(Value2), 0.0001, 'Mutated variable should return new value');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally
@@ -1493,6 +1497,7 @@ begin
       Assert.AreEqual(7.0, Double(ModernValue), 0.0001, 'Modern should use precedence');
       Assert.AreEqual(9.0, Double(LegacyValue), 0.0001, 'Legacy should be flat left-to-right');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally
@@ -1544,6 +1549,7 @@ begin
       FDataSet.Filtered := False;
       FDataSet.Filter := '';
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally
@@ -1618,6 +1624,9 @@ var
   Texts: TArray<string>;
   FoundPrecedence: Boolean;
   I: Integer;
+  ListHelper: TList<string>;
+  Page: TReportExportPage;
+  Cmd: TReportExportCommand;
 begin
   // Objective 3: Prove modern evaluator is selected through report pipeline.
   // Legacy: 1 + 2 * 3 = 9 (flat left-to-right)
@@ -1634,11 +1643,11 @@ begin
 
         // Collect rendered text
         Texts := [];
-        for var Page in Doc.Pages do
-          for var Cmd in Page.Commands do
+        for Page in Doc.Pages do
+          for Cmd in Page.Commands do
             if Cmd is TReportExportTextCommand then
             begin
-              var ListHelper := TList<string>.Create;
+              ListHelper := TList<string>.Create;
               try
                 ListHelper.AddRange(Texts);
                 ListHelper.Add(TReportExportTextCommand(Cmd).Text);
@@ -1678,6 +1687,9 @@ var
   Texts: TArray<string>;
   I: Integer;
   FoundNullResult: Boolean;
+  ListHelper: TList<string>;
+  Page: TReportExportPage;
+  Cmd: TReportExportCommand;
 begin
   // Objective 3: Prove NULL semantics through report pipeline.
   Model := LoadModernReport('modern_null.vrt');
@@ -1692,11 +1704,11 @@ begin
 
         // Collect rendered text
         Texts := [];
-        for var Page in Doc.Pages do
-          for var Cmd in Page.Commands do
+        for Page in Doc.Pages do
+          for Cmd in Page.Commands do
             if Cmd is TReportExportTextCommand then
             begin
-              var ListHelper := TList<string>.Create;
+              ListHelper := TList<string>.Create;
               try
                 ListHelper.AddRange(Texts);
                 ListHelper.Add(TReportExportTextCommand(Cmd).Text);
@@ -1736,6 +1748,9 @@ var
   Texts: TArray<string>;
   I: Integer;
   FoundComposition: Boolean;
+  ListHelper: TList<string>;
+  Page: TReportExportPage;
+  Cmd: TReportExportCommand;
 begin
   // Objective 3: Prove aggregate composition through report pipeline.
   // SUM([Amount]) + 1 = 35.5 + 1 = 36.5 (modern)
@@ -1751,11 +1766,11 @@ begin
 
         // Collect rendered text
         Texts := [];
-        for var Page in Doc.Pages do
-          for var Cmd in Page.Commands do
+        for Page in Doc.Pages do
+          for Cmd in Page.Commands do
             if Cmd is TReportExportTextCommand then
             begin
-              var ListHelper := TList<string>.Create;
+              ListHelper := TList<string>.Create;
               try
                 ListHelper.AddRange(Texts);
                 ListHelper.Add(TReportExportTextCommand(Cmd).Text);
@@ -1796,6 +1811,9 @@ var
   I: Integer;
   FoundMulti: Boolean;
   FoundCollision: Boolean;
+  ListHelper: TList<string>;
+  Page: TReportExportPage;
+  Cmd: TReportExportCommand;
 begin
   // DP-09 / H-1: two aggregates in one expression must keep distinct cache
   // identities. SUM([Amount]) + COUNT([ID]) over 10.5/20.0/5.0 = 35.5 + 3
@@ -1814,11 +1832,11 @@ begin
         Engine.Prepare;
 
         Texts := [];
-        for var Page in Doc.Pages do
-          for var Cmd in Page.Commands do
+        for Page in Doc.Pages do
+          for Cmd in Page.Commands do
             if Cmd is TReportExportTextCommand then
             begin
-              var ListHelper := TList<string>.Create;
+              ListHelper := TList<string>.Create;
               try
                 ListHelper.AddRange(Texts);
                 ListHelper.Add(TReportExportTextCommand(Cmd).Text);
@@ -1856,9 +1874,11 @@ begin
 end;
 
 procedure TPhase4B2BEndToEndTests.Test_EndToEnd_FixtureLoadsWithModernVersion;
+var
+  Model: TReportModel;
 begin
   // Objective 2: Prove modern fixtures load with ExpressionLanguageVersion = 1.
-  var Model := LoadModernReport('modern_precedence.vrt');
+  Model := LoadModernReport('modern_precedence.vrt');
   try
     Assert.AreEqual(1, Model.ExpressionLanguageVersion,
       'Modern fixture must load with ExpressionLanguageVersion = 1');
@@ -1985,7 +2005,7 @@ begin
   Analysis := TExpressionMigrationAnalyzer.Analyze('1 + 2', FContext);
   Assert.IsTrue(Analysis.LegacySucceeded, 'legacy must succeed');
   Assert.IsTrue(Analysis.ModernSucceeded, 'modern must succeed');
-  Assert.AreEqual(mdSameResult, Analysis.Difference, '1 + 2 category');
+  Assert.AreEqual(Ord(mdSameResult), Ord(Analysis.Difference), '1 + 2 category');
   Assert.AreEqual(3.0, Double(Analysis.LegacyValue), 0.0001);
   Assert.AreEqual(3.0, Double(Analysis.ModernValue), 0.0001);
 end;
@@ -1998,7 +2018,7 @@ begin
   Analysis := TExpressionMigrationAnalyzer.Analyze('1 + 2 * 3', FContext);
   Assert.IsTrue(Analysis.LegacySucceeded);
   Assert.IsTrue(Analysis.ModernSucceeded);
-  Assert.AreEqual(mdDifferentResult, Analysis.Difference, '1 + 2 * 3 category');
+  Assert.AreEqual(Ord(mdDifferentResult), Ord(Analysis.Difference), '1 + 2 * 3 category');
   Assert.AreEqual(9.0, Double(Analysis.LegacyValue), 0.0001);
   Assert.AreEqual(7.0, Double(Analysis.ModernValue), 0.0001);
 end;
@@ -2011,13 +2031,13 @@ begin
   Analysis := TExpressionMigrationAnalyzer.Analyze('NULL', FContext);
   Assert.IsTrue(Analysis.LegacySucceeded);
   Assert.IsTrue(Analysis.ModernSucceeded);
-  Assert.AreEqual(mdTypeDifference, Analysis.Difference, 'NULL category');
+  Assert.AreEqual(Ord(mdTypeDifference), Ord(Analysis.Difference), 'NULL category');
   Assert.AreEqual('NULL', VarToStr(Analysis.LegacyValue));
   Assert.IsTrue(VarIsNull(Analysis.ModernValue));
 
   // '[NullText]': legacy returns '' (field AsString); modern returns NULL.
   Analysis := TExpressionMigrationAnalyzer.Analyze('[NullText]', FContext);
-  Assert.AreEqual(mdTypeDifference, Analysis.Difference, '[NullText] category');
+  Assert.AreEqual(Ord(mdTypeDifference), Ord(Analysis.Difference), '[NullText] category');
   Assert.AreEqual('', VarToStr(Analysis.LegacyValue));
   Assert.IsTrue(VarIsNull(Analysis.ModernValue));
 end;
@@ -2030,13 +2050,13 @@ begin
   Analysis := TExpressionMigrationAnalyzer.Analyze('abc', FContext);
   Assert.IsTrue(Analysis.LegacySucceeded);
   Assert.IsFalse(Analysis.ModernSucceeded, 'modern must reject bare identifier');
-  Assert.AreEqual(mdLegacyOnly, Analysis.Difference, 'abc category');
+  Assert.AreEqual(Ord(mdLegacyOnly), Ord(Analysis.Difference), 'abc category');
   Assert.AreEqual('abc', VarToStr(Analysis.LegacyValue));
   Assert.Contains(Analysis.ModernError, 'data reference');
 
   // 'SUM()': legacy degrades to text; modern raises InvalidArgumentCount.
   Analysis := TExpressionMigrationAnalyzer.Analyze('SUM()', FContext);
-  Assert.AreEqual(mdLegacyOnly, Analysis.Difference, 'SUM() category');
+  Assert.AreEqual(Ord(mdLegacyOnly), Ord(Analysis.Difference), 'SUM() category');
 end;
 
 procedure TPhase4B2BMigrationAnalyzerTests.Test_Migration_ModernErrorCode;
@@ -2045,12 +2065,12 @@ var
 begin
   // The analyzer preserves the structured modern diagnostic code.
   Analysis := TExpressionMigrationAnalyzer.Analyze('FOO(1)', FContext);
-  Assert.AreEqual(mdLegacyOnly, Analysis.Difference);
-  Assert.AreEqual(UnknownFunction, Analysis.ModernErrorCode, 'unknown function code');
+  Assert.AreEqual(Ord(mdLegacyOnly), Ord(Analysis.Difference));
+  Assert.AreEqual(Ord(UnknownFunction), Ord(Analysis.ModernErrorCode), 'unknown function code');
 
   Analysis := TExpressionMigrationAnalyzer.Analyze('1 < 2 < 3', FContext);
-  Assert.AreEqual(mdLegacyOnly, Analysis.Difference);
-  Assert.AreEqual(NonAssociativeComparison, Analysis.ModernErrorCode,
+  Assert.AreEqual(Ord(mdLegacyOnly), Ord(Analysis.Difference));
+  Assert.AreEqual(Ord(NonAssociativeComparison), Ord(Analysis.ModernErrorCode),
     'non-associative comparison code');
 end;
 
@@ -2065,9 +2085,9 @@ begin
   FContext.Hooks := nil;
   FContext.ExpressionMode := emLegacy;
   Analysis := TExpressionMigrationAnalyzer.Analyze('1 + 2 * 3', FContext);
-  Assert.AreEqual(mdDifferentResult, Analysis.Difference);
+  Assert.AreEqual(Ord(mdDifferentResult), Ord(Analysis.Difference));
   Assert.IsFalse(Assigned(FContext.Hooks), 'Hooks must be untouched');
-  Assert.AreEqual(emLegacy, FContext.ExpressionMode, 'mode must be untouched');
+  Assert.AreEqual(Ord(emLegacy), Ord(FContext.ExpressionMode), 'mode must be untouched');
   FContext.Hooks := SavedHooks;
 end;
 
@@ -2090,7 +2110,7 @@ begin
       TReportTraversalDiagnostics.Reset;
       Analysis := TExpressionMigrationAnalyzer.Analyze('SUM([Amount])', FContext);
       Snapshot := TReportTraversalDiagnostics.Snapshot;
-      Assert.AreEqual(mdSameResult, Analysis.Difference,
+      Assert.AreEqual(Ord(mdSameResult), Ord(Analysis.Difference),
         'plain SUM agrees between modes');
       Assert.AreEqual(35.5, Double(Analysis.LegacyValue), 0.0001);
       Assert.AreEqual(35.5, Double(Analysis.ModernValue), 0.0001);
@@ -2110,11 +2130,11 @@ begin
       Assert.AreEqual(1, Snapshot.AggregateCacheHits,
         'second post-analysis evaluation must hit the cache');
     finally
+      FContext.Hooks := nil;
       Engine.Free;
     end;
   finally
     Model.Free;
-    FContext.Hooks := nil;
   end;
 end;
 

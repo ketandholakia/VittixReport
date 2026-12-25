@@ -367,6 +367,7 @@ var
   S:        string;
   AggValue: Variant;
   DblValue: Double;
+  BoolValue: Boolean;
 begin
   Result := '';
 
@@ -400,7 +401,6 @@ begin
   // Step 4 — comparison operators (must be checked before quoted-string
   // literal so that expressions such as 'hello' = 'hello' are evaluated as
   // comparisons)
-  var BoolValue: Boolean;
   if TryEvalComparison(S, BoolValue) then
   begin
     Result := BoolValue;

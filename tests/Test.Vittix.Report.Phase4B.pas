@@ -766,6 +766,7 @@ begin
       Assert.AreEqual(2, DataSet.FieldByName('ID').AsInteger,
         'A cache hit preserves the same caller cursor behavior as a miss.');
     finally
+      Context.Hooks := nil;
       Engine.Free;
     end;
   finally

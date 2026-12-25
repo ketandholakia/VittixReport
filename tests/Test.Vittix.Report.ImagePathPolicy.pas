@@ -33,6 +33,8 @@ uses
   Vittix.Report.Component;
 
 type
+  TEngineSetup = procedure(AEngine: TReportEngine) of object;
+
   [TestFixture]
   TImagePathPolicyTests = class
   private
@@ -46,8 +48,11 @@ type
     FEventCalls: Integer;
     procedure OnResolve(Sender: TObject; var APath: string; var AAllow: Boolean);
     procedure WriteBmp(const AFileName: string);
+    procedure UseRoot(AEngine: TReportEngine);
+    procedure UseEvent(AEngine: TReportEngine);
+    procedure UseRootAndEvent(AEngine: TReportEngine);
     function RunEngine(const AFieldValue: string;
-      const AConfigure: TProc<TReportEngine>): TArray<string>;
+      AConfigure: TEngineSetup): TArray<string>;
   public
     [Setup] procedure Setup;
     [TearDown] procedure TearDown;
@@ -149,8 +154,24 @@ begin
     TDirectory.Delete(FBase, True);
 end;
 
+procedure TImagePathPolicyTests.UseRoot(AEngine: TReportEngine);
+begin
+  AEngine.ImageRootPath := FRoot;
+end;
+
+procedure TImagePathPolicyTests.UseEvent(AEngine: TReportEngine);
+begin
+  AEngine.OnResolveImagePath := OnResolve;
+end;
+
+procedure TImagePathPolicyTests.UseRootAndEvent(AEngine: TReportEngine);
+begin
+  UseRoot(AEngine);
+  UseEvent(AEngine);
+end;
+
 function TImagePathPolicyTests.RunEngine(const AFieldValue: string;
-  const AConfigure: TProc<TReportEngine>): TArray<string>;
+  AConfigure: TEngineSetup): TArray<string>;
 var
   Model: TReportModel;
   Band: TReportBand;
@@ -305,34 +326,28 @@ end;
 procedure TImagePathPolicyTests.Test_Engine_Root_RasterInside_Loads;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   Srcs := RunEngine(TPath.Combine(FRoot, 'ok.bmp'),
-    procedure(E: TReportEngine) begin E.ImageRootPath := Root; end);
+    UseRoot);
   Assert.AreEqual(1, Length(Srcs));
 end;
 
 procedure TImagePathPolicyTests.Test_Engine_Root_RasterOutside_Blank;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   // The file exists and is a valid BMP; the policy must still refuse it.
   Srcs := RunEngine(TPath.Combine(FOutside, 'out.bmp'),
-    procedure(E: TReportEngine) begin E.ImageRootPath := Root; end);
+    UseRoot);
   Assert.AreEqual(0, Length(Srcs), 'a path outside ImageRootPath must render blank');
 end;
 
 procedure TImagePathPolicyTests.Test_Engine_Root_RelativeValue_ResolvesUnderRoot;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   Srcs := RunEngine('ok.bmp',
-    procedure(E: TReportEngine) begin E.ImageRootPath := Root; end);
+    UseRoot);
   Assert.AreEqual(1, Length(Srcs), 'relative value resolves against the root, not the CWD');
   Assert.AreEqual(TPath.Combine(FRoot, 'ok.bmp'), Srcs[0]);
 end;
@@ -340,24 +355,20 @@ end;
 procedure TImagePathPolicyTests.Test_Engine_Root_VectorOutside_NotCaptured;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   // Vector files are captured by FileExists alone (no Draw-loaded picture),
   // so this is the capture-side check.
   Srcs := RunEngine(TPath.Combine(FOutside, 'out.svg'),
-    procedure(E: TReportEngine) begin E.ImageRootPath := Root; end);
+    UseRoot);
   Assert.AreEqual(0, Length(Srcs));
 end;
 
 procedure TImagePathPolicyTests.Test_Engine_Root_VectorInside_Captured;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   Srcs := RunEngine(TPath.Combine(FRoot, 'ok.svg'),
-    procedure(E: TReportEngine) begin E.ImageRootPath := Root; end);
+    UseRoot);
   Assert.AreEqual(1, Length(Srcs));
 end;
 
@@ -369,7 +380,7 @@ begin
   Path := TPath.Combine(FRoot, 'ok.bmp');
   FVeto := True;
   Srcs := RunEngine(Path,
-    procedure(E: TReportEngine) begin E.OnResolveImagePath := OnResolve; end);
+    UseEvent);
   Assert.AreEqual(0, Length(Srcs), 'a vetoed path must render blank');
   Assert.IsTrue(FEventCalls > 0, 'handler must be consulted');
   Assert.AreEqual(Path, FSeenPath, 'handler receives the raw data value');
@@ -381,7 +392,7 @@ var
 begin
   FRewriteTo := TPath.Combine(FRoot, 'ok.bmp');
   Srcs := RunEngine('placeholder-that-does-not-exist.bmp',
-    procedure(E: TReportEngine) begin E.OnResolveImagePath := OnResolve; end);
+    UseEvent);
   Assert.AreEqual(1, Length(Srcs), 'a rewritten path is the one that loads');
   Assert.AreEqual(FRewriteTo, Srcs[0]);
 end;
@@ -395,7 +406,7 @@ begin
     procedure
     begin
       Srcs := RunEngine(TPath.Combine(FRoot, 'ok.bmp'),
-        procedure(E: TReportEngine) begin E.OnResolveImagePath := OnResolve; end);
+        UseEvent);
     end);
   Assert.AreEqual(0, Length(Srcs), 'a failing handler must deny, not allow');
 end;
@@ -403,18 +414,12 @@ end;
 procedure TImagePathPolicyTests.Test_Engine_Event_StillSubjectToRoot;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   // The handler redirects to a file outside the root: the built-in policy
   // still applies to the rewritten path.
   FRewriteTo := TPath.Combine(FOutside, 'out.bmp');
   Srcs := RunEngine(TPath.Combine(FRoot, 'ok.bmp'),
-    procedure(E: TReportEngine)
-    begin
-      E.ImageRootPath := Root;
-      E.OnResolveImagePath := OnResolve;
-    end);
+    UseRootAndEvent);
   Assert.AreEqual(0, Length(Srcs));
 end;
 
@@ -446,14 +451,12 @@ end;
 procedure TImagePathPolicyTests.Test_Engine_Base64_NotAffectedByRoot;
 var
   Srcs: TArray<string>;
-  Root: string;
 begin
-  Root := FRoot;
   // Inline base64 never touches the file system, so the root does not apply.
   // A base64 image has no file Source; assert it still renders by checking
   // that the capture produced one command carrying bytes.
   Srcs := RunEngine('data:image/png;base64,' + TinyPngB64,
-    procedure(E: TReportEngine) begin E.ImageRootPath := Root; end);
+    UseRoot);
   Assert.AreEqual(1, Length(Srcs), 'inline base64 image must still render');
 end;
 

@@ -13,6 +13,7 @@ uses
 
 type
   ETestFailure = class(Exception);
+  ETestPass = class(Exception);
   TTestMethod = procedure of object;
 
   Assert = class
@@ -48,16 +49,28 @@ type
     class procedure Pass(const AMessage: string = '');
     class procedure Contains(const AText, ASubText: string;
       const AMessage: string = '');
+    class procedure DoesNotContain(const AText, ASubText: string;
+      const AMessage: string = '');
   end;
 
 { ASetup and ATearDown may be nil. A new fixture instance is created for every test. }
 procedure RegisterTest(AClass: TClass; const AName: string;
   AMethod, ASetup, ATearDown: Pointer);
 
-{ Runs everything; returns the number of failures. }
+var
+  { Names of stress tests that leak tracing makes too slow. The build with
+    TRACE_LEAKS leaves them out; the build without it runs only them. }
+  StressTests: string;
+
+{ Runs the tests and returns the number of failures. With the program parameters
+  FIRST STEP it runs only every STEPth test, so that several processes can
+  share the work; a third parameter limits it to the fixture or test with that name. }
 function RunRegisteredTests: Integer;
 
 implementation
+
+uses
+  Math;
 
 type
   TEntry = record
@@ -174,6 +187,12 @@ begin
   IsTrue(AText <> '', AMessage);
 end;
 
+class procedure Assert.DoesNotContain(const AText, ASubText, AMessage: string);
+begin
+  if Pos(ASubText, AText) > 0 then
+    Fail('did not expect "' + ASubText + '". ' + AMessage);
+end;
+
 class procedure Assert.InheritsFrom(ADescendant, AParent: TClass;
   const AMessage: string);
 begin
@@ -182,7 +201,7 @@ end;
 
 class procedure Assert.Pass(const AMessage: string);
 begin
-  // Reaching this line is the result; the tests that use it end here.
+  raise ETestPass.Create(AMessage); // ends the test, as in DUnitX
 end;
 
 procedure RegisterTest(AClass: TClass; const AName: string;
@@ -212,12 +231,25 @@ end;
 
 function RunRegisteredTests: Integer;
 var
-  I: Integer;
+  I, J, First, Step, Count: Integer;
   Fixture: TObject;
+  Started: QWord;
 begin
   Result := 0;
+  Count := 0;
+  First := StrToIntDef(ParamStr(1), 1) - 1;
+  Step := StrToIntDef(ParamStr(2), 1);
   for I := 0 to High(GEntries) do
   begin
+    if {$IFNDEF TRACE_LEAKS}not{$ENDIF}
+       (Pos(',' + GEntries[I].Name + ',', ',' + StressTests + ',') > 0) then
+      Continue;
+    if (I mod Step <> First) or ((ParamStr(3) <> '') and
+       not SameText(ParamStr(3), GEntries[I].TestClass.ClassName) and
+       not SameText(ParamStr(3), GEntries[I].Name)) then
+      Continue;
+    Inc(Count);
+    Started := GetTickCount64;
     Fixture := GEntries[I].TestClass.Create;
     try
       try
@@ -228,19 +260,31 @@ begin
           Call(Fixture, GEntries[I].TearDown);
         end;
       except
+        on E: ETestPass do
+          if E.Message <> '' then
+            WriteLn('NOTE ', GEntries[I].Name, ': ', E.Message);
         on E: Exception do
         begin
           Inc(Result);
           WriteLn('FAILED ', GEntries[I].TestClass.ClassName, '.',
             GEntries[I].Name, ': ', E.ClassName, ': ', E.Message);
+          if not (E is ETestFailure) then
+          begin
+            WriteLn(BackTraceStrFunc(ExceptAddr));
+            for J := 0 to Min(ExceptFrameCount, 3) - 1 do
+              WriteLn(BackTraceStrFunc(ExceptFrames[J]));
+          end;
         end;
       end;
     finally
       Fixture.Free;
     end;
+    if GetTickCount64 - Started > 5000 then
+      WriteLn('SLOW ', GEntries[I].TestClass.ClassName, '.', GEntries[I].Name, ': ',
+        (GetTickCount64 - Started) div 1000, ' s');
   end;
-  WriteLn('Tests run: ', Length(GEntries), ', passed: ',
-    Length(GEntries) - Result, ', failed: ', Result);
+  WriteLn('Tests run: ', Count, ', passed: ',
+    Count - Result, ', failed: ', Result);
 end;
 
 end.
