@@ -3,19 +3,23 @@
 interface
 
 uses
-  System.UITypes, System.Classes,
-  System.Types,
-  System.SysUtils,
+  System.UITypes, Classes,
+  Types,
+  SysUtils,
   System.NetEncoding,
-  System.StrUtils,
-  System.Generics.Collections,
-  System.MaskUtils,
-  Vcl.Graphics,
-  Vcl.Controls,
+  StrUtils,
+  Generics.Collections,
+  MaskUtils,
+  Graphics,
+  Controls,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ELSE}
   Vcl.Imaging.GIFImg,
   Vcl.Imaging.jpeg,
   Vcl.Imaging.pngimage,
-  Data.DB,
+{$ENDIF}
+  DB,
   System.IOUtils,
   Vittix.Report.Context,
   Vittix.Report.Export.Commands,
@@ -437,9 +441,17 @@ uses
   Vittix.Report.Bands,
   Vittix.Report.Utils,
   Vittix.Report.TraversalDiagnostics,
+{$IFDEF FPC}
+  Windows, // Keep here
+{$ELSE}
   Winapi.Windows, // Keep here
-  System.Variants, // Keep here
-  System.SyncObjs;
+{$ENDIF}
+{$IFDEF FPC}
+  Vittix.Compat,
+  Vittix.Compat.Windows,
+{$ENDIF}
+  Variants, // Keep here
+  SyncObjs;
 
 var
   GRegistry: TList<TReportObjectClass>;
@@ -778,7 +790,7 @@ var
   ImageCmd: TReportExportImageCommand;
   ImageSource: string;
   Png: TPngImage;
-  Bmp: Vcl.Graphics.TBitmap;
+  Bmp: Graphics.TBitmap;
   Ms: TMemoryStream;
   PW: Integer;
   PH: Integer;
@@ -919,7 +931,7 @@ begin
     // %TEMP% round trip.  The object's own graphic is not modified.
     if (Picture.Width > 0) and (Picture.Height > 0) then
     begin
-      Bmp := Vcl.Graphics.TBitmap.Create;
+      Bmp := Graphics.TBitmap.Create;
       Png := TPngImage.Create;
       Ms := TMemoryStream.Create;
       try
@@ -1402,7 +1414,7 @@ begin
       on Exception do
       begin
         try
-          Result := System.SysUtils.Format(ADisplayFormat, [VarToStr(AValue)]);
+          Result := SysUtils.Format(ADisplayFormat, [VarToStr(AValue)]);
         except
           Result := VarToStr(AValue);
         end;
@@ -1413,7 +1425,7 @@ begin
   if (AEditMask <> '') and (Result <> '') then
   begin
     try
-      Result := System.MaskUtils.FormatMaskText(AEditMask, Result);
+      Result := MaskUtils.FormatMaskText(AEditMask, Result);
     except
       // Keep unmasked text if mask format fails.
     end;
@@ -1910,7 +1922,7 @@ begin
           (ABytes[2] = Ord('F')) and (ABytes[3] = Ord('8')) then
     G := TGIFImage.Create
   else if (ABytes[0] = Ord('B')) and (ABytes[1] = Ord('M')) then
-    G := Vcl.Graphics.TBitmap.Create
+    G := Graphics.TBitmap.Create
   else
     Exit;
   try
@@ -1998,7 +2010,9 @@ function TryLoadPictureFromFile(APicture: TPicture; const AFileName: string): Bo
 var
   Ext: string;
   Meta: TMetafile;
+{$IFNDEF FPC}
   Wic: TWICImage;
+{$ENDIF}
 begin
   Result := False;
   if not Assigned(APicture) then
@@ -2035,6 +2049,16 @@ begin
     APicture.Assign(nil);
   end;
 
+{$IFDEF FPC}
+  // The LCL detects formats itself; it has no WIC.
+  try
+    LoadPictureByContent(APicture, AFileName);
+    Result := Assigned(APicture.Graphic) and (not APicture.Graphic.Empty);
+  except
+    APicture.Assign(nil);
+    Result := False;
+  end;
+{$ELSE}
   Wic := TWICImage.Create;
   try
     try
@@ -2051,6 +2075,7 @@ begin
   finally
     Wic.Free;
   end;
+{$ENDIF}
 end;
 
 procedure TReportImageObject.Draw(C: TCanvas; const Context: TExpressionContext);

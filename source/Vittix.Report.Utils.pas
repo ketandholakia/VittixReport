@@ -14,10 +14,10 @@
 interface
 
 uses
-  Data.DB,
-  System.SysUtils,
-  System.Variants,
-  Vcl.Graphics;
+  DB,
+  SysUtils,
+  Variants,
+  Graphics;
 
 // ---------------------------------------------------------------------------
 // Dataset helpers
@@ -168,13 +168,17 @@ procedure NormalizeFontToReferenceDPI(AFont: TFont);
 implementation
 
 uses
-  System.Classes,
+  Classes,
   System.IOUtils,
-  System.StrUtils,
-  System.TypInfo,
+  StrUtils,
+  TypInfo,
   Vittix.Report.UserDataSet
 {$IFDEF DEBUG}
+{$IFDEF FPC}
+  , Windows, Vittix.Compat.Windows
+{$ELSE}
   , Winapi.Windows
+{$ENDIF}
 {$ENDIF};
 
 {$IFDEF DEBUG}
@@ -304,7 +308,7 @@ begin
 
   try
     Result := F.Value;
-    if VarIsNull(Result) or System.Variants.VarIsEmpty(Result) then
+    if VarIsNull(Result) or Variants.VarIsEmpty(Result) then
       Result := Null;
   except
     Result := Null;
@@ -317,7 +321,7 @@ var
 begin
   Result := '';
   V := SafeFieldValue(ADataSet, AFieldName);
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit;
 
   try
@@ -346,7 +350,7 @@ begin
   begin
     try
       Result := TVittixUserDataSet(AUserDataSet).GetValue(AFieldName);
-      if VarIsNull(Result) or System.Variants.VarIsEmpty(Result) then
+      if VarIsNull(Result) or Variants.VarIsEmpty(Result) then
         Result := Null;
     except
       Result := Null;
@@ -364,7 +368,7 @@ var
 begin
   Result := '';
   V := SafeSourceFieldValue(ADataSet, AUserDataSet, AFieldName);
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit;
 
   try
@@ -384,7 +388,7 @@ var
 begin
   VT := VarType(V);
   Result := VarIsNull(V)
-         or System.Variants.VarIsEmpty(V)
+         or Variants.VarIsEmpty(V)
          or ((VT = varString) or (VT = varUString)) and (V = '');
 end;
 
@@ -395,7 +399,7 @@ var
   D: Double;
 begin
 
-  if VarIsNull(V) or System.Variants.VarIsEmpty(V) then
+  if VarIsNull(V) or Variants.VarIsEmpty(V) then
     Exit(False);
 
   try

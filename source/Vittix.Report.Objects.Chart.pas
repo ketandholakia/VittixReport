@@ -3,8 +3,8 @@ unit Vittix.Report.Objects.Chart;
 interface
 
 uses
-  System.Classes, System.SysUtils, System.Types, System.Math, Vcl.Graphics,
-  Data.DB, System.Generics.Collections,
+  Classes, SysUtils, Types, Math, Graphics,
+  DB, Generics.Collections,
   Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.Expressions;

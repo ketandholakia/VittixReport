@@ -25,11 +25,15 @@ unit Vittix.Report.Objects.Unknown;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Types,
+  SysUtils,
+  Classes,
+  Types,
+{$IFDEF FPC}
+  Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Graphics,
+{$ENDIF}
+  Graphics,
   Vittix.Report.Objects,
   Vittix.Report.Context;
 
@@ -52,8 +56,9 @@ type
 implementation
 
 uses
-  System.JSON,
-  Vittix.Report.Serializer,
+{$IFDEF FPC}
+  Vittix.Compat.Windows,
+{$ENDIF}
   Vittix.Report.Utils;
 
 { TReportUnknownObject }

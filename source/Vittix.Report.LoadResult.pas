@@ -32,9 +32,9 @@ unit Vittix.Report.LoadResult;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
+  Classes,
+  SysUtils,
+  Generics.Collections,
   Vittix.Report.Model;
 
 type
@@ -61,7 +61,7 @@ type
     property Path: string read FPath;
     property ObjectClass: string read FObjectClass;
 
-    function ToString: string; override;
+    function ToString: string; {$IFDEF FPC}reintroduce{$ELSE}override{$ENDIF};
   end;
 
   TReportLoadResult = class

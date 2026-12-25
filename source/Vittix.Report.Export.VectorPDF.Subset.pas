@@ -673,7 +673,7 @@ begin
         Continue;
       Result := '';
       for Ch := 0 to (RecLen div 2) - 1 do
-        Result := Result + Chr((Cardinal(B[StrStart + Ch * 2]) shl 8) or
+        Result := Result + Char((Cardinal(B[StrStart + Ch * 2]) shl 8) or
           Cardinal(B[StrStart + Ch * 2 + 1]));
       Exit;
     end;
@@ -684,7 +684,7 @@ begin
         Continue;
       Result := '';
       for Ch := 0 to RecLen - 1 do
-        Result := Result + Chr(B[StrStart + Ch]);
+        Result := Result + Char(B[StrStart + Ch]);
       Exit;
     end;
   end;

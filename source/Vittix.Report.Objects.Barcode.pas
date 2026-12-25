@@ -3,19 +3,22 @@
 interface
 
 uses
-  System.UITypes, System.Classes,
-  System.Math,
-  System.SysUtils,
-  System.Variants,
-  System.Types,
-  System.Generics.Collections,
-  Data.DB,
-  Vcl.Graphics,
+  System.UITypes, Classes,
+  Math,
+  SysUtils,
+  Variants,
+  Types,
+  Generics.Collections,
+  DB,
+  Graphics,
   QlpIQrCode,
   QlpQrCode,
   QlpIQrSegment,
   QlpQrSegment,
   QlpQRCodeGenLibTypes,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
   Vittix.Report.Objects,
   Vittix.Report.Context,
   Vittix.Report.Expressions,
