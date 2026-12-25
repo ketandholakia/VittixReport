@@ -1,7 +1,7 @@
 # Lazarus / Free Pascal port plan
 
-**Status:** Phases 0 ([results](lazarus-port-phase0-results.md)) and 1 (section 9) done
-2026-12-25.
+**Status:** Phases 0 ([results](lazarus-port-phase0-results.md)), 1 (section 9) and 2
+(section 10) done 2026-12-25.
 Later phases are not approved; each needs owner approval (see `AGENTS.md`).
 **Basis:** source survey of `main` at `bd4e02a`. Effort sizes are estimates
 made before any code was compiled with Free Pascal (FPC).
@@ -237,3 +237,60 @@ Findings for later phases:
   parameter. `TVittixReport.ExportWith` has such a parameter, so check it in Phase 4.
 - FPC cannot create format settings from a locale name.
 - No FPC build runs in CI yet: the workflow's self-hosted runner is not registered.
+
+## 10. Phase 2 results (2026-12-25)
+
+Branch `port/lazarus-phase2`. Build and test with `tools\fpc\build.ps1`, then compare
+report files across compilers with:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\fpc\compare_vrt.ps1
+```
+
+| Check | Result |
+|---|---|
+| FPC 3.2.4 Win64: 31 units, including `Model`, `Objects`, `Bands` and `Serializer` | Build from the shared source |
+| Report files in the repository, loaded and saved by Delphi Win64 and FPC | All 83 byte-identical |
+| 127 extra files (Unicode, unknown objects, malformed JSON, odd values, pictures) | 120 byte-identical; the other 7 are explained below |
+| FPC: shared tests | 412 of 412 pass, no leaks; 106 skipped (engine, exporters, designer or Delphi-only) |
+| Delphi Win32 suite | 1,731 of 1,756 pass, no leaks. The other 25 are the same Firebird tests as on `main` |
+| Delphi `VittixRunner --strict` | 44 of 44 page-count baselines match |
+| Delphi packages, designer and demo | Build |
+| New compiler warnings | None |
+
+The 7 files that differ:
+
+- Four PNG and two GIF pictures. Lazarus writes different compressed bytes; the PNG
+  pixels are the same.
+- One file with a badly typed value, where only the runtime's error text differs.
+
+What changed:
+
+- `Vittix.Compat.JSON`, `Vittix.Compat.Graphics` and `Vittix.Compat.Windows` are new and
+  FPC only. JSON is our own implementation, not a layer over `fpjson`, because number
+  text, escapes and rejected input must match Delphi exactly.
+- In Delphi builds, unit names and a few equivalent expressions changed, and unused
+  units were removed. No public API or file format change.
+- Projects now also need the `Vcl` unit scope name, besides `System` and `Data`. New VCL
+  projects have it. `Winapi` is not needed: the runner and test projects do not set it.
+
+Free Pascal 3.2.4 and Lazarus problems worked around:
+
+- `TFile.WriteAllText` fails, text reading ignores the byte order mark and accepts
+  invalid UTF-8, and Base64 decoding damages bytes above 127.
+- `TRttiProperty.SetValue` rejects `string` properties, which broke undo.
+- `Chr` returns an 8-bit character. Use `Char(...)` in shared code.
+- Constants such as `6.25 / 3` are calculated in single precision without `-CF64`. A
+  Lazarus package must set that option.
+- Lazarus damages icon masks and drops animation frames when it saves pictures, so
+  report files keep the original bytes.
+
+Known limits and points for later phases:
+
+- "Internal error 200510011" can appear when only some units are rebuilt. Use "Clean up
+  and build"; the script always does.
+- `TMetafile` for FPC stores and reloads pictures but cannot record yet. That is Phase 3.
+- Icons and GIFs newly loaded from disk still use the Lazarus classes, so the damage
+  above can occur when they are first saved. Fix this in Phase 5.
+- Lazarus reports 72 DPI until `Application` is initialised. This affects font sizes in
+  console programs (Phase 3).
