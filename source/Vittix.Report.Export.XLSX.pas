@@ -164,7 +164,7 @@ begin
          (S[I] >= #$D800) and (S[I] <= #$DBFF) and
          (S[I + 1] >= #$DC00) and (S[I + 1] <= #$DFFF) then
       begin
-        SB.Append(S, I, 2);
+        SB.Append(S, I - 1, 2); // this overload counts from 0
         Inc(I, 2);
         Continue;
       end;
