@@ -1,5 +1,5 @@
 <#
-  Builds the Lazarus packages and the Lazarus demo, then lets the demo export its
+  Builds the Lazarus packages, the designer and the Lazarus demo, then lets the demo export its
   reports. Uses its own Lazarus settings in build\lazarus, not yours, and does not
   install anything into the IDE.
 
@@ -33,6 +33,10 @@ $Listed = @(([xml](Get-Content -Raw $Package)).SelectNodes('//Files/Item/UnitNam
 $Missing = @(Get-Content "$PSScriptRoot\units.txt" | Where-Object { $_ -and $_ -notin $Listed })
 if ($Missing) { Stop-Failed "not in VittixReport.lpk: $($Missing -join ', ')" }
 
+# The designer's .lfm files are made from its .dfm files.
+$Stale = & python "$PSScriptRoot\dfm_to_lfm.py" --check
+if ($LASTEXITCODE -ne 0) { Stop-Failed "$Stale" }
+
 $Out = Join-Path $Root 'build\lazarus'
 if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
 New-Item -ItemType Directory -Force "$Out\config" | Out-Null
@@ -40,7 +44,8 @@ New-Item -ItemType Directory -Force "$Out\config" | Out-Null
 # The design package and the demo see only the compiled units of the runtime
 # package, so this also shows that those can be used without the source.
 foreach ($Item in 'packages\lazarus\VittixReport.lpk',
-    'packages\lazarus\VittixReportDesign.lpk', 'demo\lazarus\VittixLazDemo.lpi') {
+    'packages\lazarus\VittixReportDesign.lpk', 'demo\lazarus\VittixLazDemo.lpi',
+    'vittixdesigner\lazarus\VittixDesigner.lpi') {
   $Log = & $LazBuild "--pcp=$Out\config" "--lazarusdir=$Lazarus" -B "$Root\$Item" 2>&1
   if ($LASTEXITCODE -ne 0) {
     $Log | Select-String 'Error|Fatal' | Select-Object -First 20 | ForEach-Object { Write-Host $_ }

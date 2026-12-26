@@ -47,38 +47,38 @@ object frmPageSettings: TfrmPageSettings
     Caption = ' Paper '
 
     object lblPaper: TLabel
-      Left = 8  Top = 22  Caption = 'Size:'
+      Left = 6  Top = 4  Caption = 'Size:'
     end
     object cboPaper: TComboBox
-      Left = 8  Top = 38  Width = 178  Height = 23
+      Left = 6  Top = 20  Width = 178  Height = 23
       Style = csDropDownList  TabOrder = 0
       OnChange = cboPaperChange
     end
 
     object rdbPortrait: TRadioButton
-      Left = 8  Top = 70  Width = 90  Height = 22
+      Left = 6  Top = 52  Width = 90  Height = 22
       Caption = 'Portrait'  Checked = True  TabOrder = 1
       OnClick = rdbOrientationClick
     end
     object rdbLandscape: TRadioButton
-      Left = 8  Top = 94  Width = 100  Height = 22
+      Left = 6  Top = 76  Width = 100  Height = 22
       Caption = 'Landscape'  TabOrder = 2
       OnClick = rdbOrientationClick
     end
 
     object lblCustomW: TLabel
-      Left = 8  Top = 126  Caption = 'Width (px):'
+      Left = 6  Top = 108  Caption = 'Width (px):'
     end
     object edtCustomW: TEdit
-      Left = 8  Top = 142  Width = 80  Height = 23  Text = '793'
+      Left = 6  Top = 124  Width = 80  Height = 23  Text = '793'
       Enabled = False  TabOrder = 3  OnChange = edtChange
     end
 
     object lblCustomH: TLabel
-      Left = 96  Top = 126  Caption = 'Height (px):'
+      Left = 94  Top = 108  Caption = 'Height (px):'
     end
     object edtCustomH: TEdit
-      Left = 96  Top = 142  Width = 80  Height = 23  Text = '1122'
+      Left = 94  Top = 124  Width = 80  Height = 23  Text = '1122'
       Enabled = False  TabOrder = 4  OnChange = edtChange
     end
   end
@@ -88,50 +88,50 @@ object frmPageSettings: TfrmPageSettings
     Caption = ' Margins (pixels @ 96 DPI) '
 
     object lblLeft: TLabel
-      Left = 8   Top = 22  Caption = 'Left:'
+      Left = 6   Top = 4  Caption = 'Left:'
     end
     object edtLeft: TEdit
-      Left = 8   Top = 38  Width = 80  Height = 23  Text = '40'
+      Left = 6   Top = 20  Width = 80  Height = 23  Text = '40'
       TabOrder = 0  OnChange = edtChange
     end
 
     object lblTop: TLabel
-      Left = 100  Top = 22  Caption = 'Top:'
+      Left = 98  Top = 4  Caption = 'Top:'
     end
     object edtTop: TEdit
-      Left = 100  Top = 38  Width = 80  Height = 23  Text = '40'
+      Left = 98  Top = 20  Width = 80  Height = 23  Text = '40'
       TabOrder = 1  OnChange = edtChange
     end
 
     object lblRight: TLabel
-      Left = 8   Top = 72  Caption = 'Right:'
+      Left = 6   Top = 54  Caption = 'Right:'
     end
     object edtRight: TEdit
-      Left = 8   Top = 88  Width = 80  Height = 23  Text = '40'
+      Left = 6   Top = 70  Width = 80  Height = 23  Text = '40'
       TabOrder = 2  OnChange = edtChange
     end
 
     object lblBottom: TLabel
-      Left = 100  Top = 72  Caption = 'Bottom:'
+      Left = 98  Top = 54  Caption = 'Bottom:'
     end
     object edtBottom: TEdit
-      Left = 100  Top = 88  Width = 80  Height = 23  Text = '40'
+      Left = 98  Top = 70  Width = 80  Height = 23  Text = '40'
       TabOrder = 3  OnChange = edtChange
     end
 
     object lblColumns: TLabel
-      Left = 8   Top = 130  Caption = 'Columns:'
+      Left = 6   Top = 112  Caption = 'Columns:'
     end
     object edtColumns: TEdit
-      Left = 8   Top = 146  Width = 80  Height = 23  Text = '1'
+      Left = 6   Top = 128  Width = 80  Height = 23  Text = '1'
       TabOrder = 4  NumbersOnly = True  OnChange = edtChange
     end
 
     object lblColumnGap: TLabel
-      Left = 100  Top = 130  Caption = 'Column gap:'
+      Left = 98  Top = 112  Caption = 'Column gap:'
     end
     object edtColumnGap: TEdit
-      Left = 100  Top = 146  Width = 80  Height = 23  Text = '16'
+      Left = 98  Top = 128  Width = 80  Height = 23  Text = '16'
       TabOrder = 5  NumbersOnly = True  OnChange = edtChange
     end
   end

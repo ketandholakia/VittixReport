@@ -41,7 +41,7 @@ uses
   Dialogs,
   ExtDlgs
 {$IFDEF FPC}
-  , Vittix.Compat.Controls
+  , Vittix.Compat.Controls, Vittix.Compat.Graphics
 {$ENDIF};
 
 constructor TfrmImageEditor.CreateNew(AOwner: TComponent; Dummy: Integer);
@@ -117,7 +117,12 @@ begin
     if not Dlg.Execute then
       Exit;
     try
+{$IFDEF FPC}
+      // Keeps the file's own bytes for an icon or a GIF, as Delphi does.
+      LoadPictureByContent(FImage.Picture, Dlg.FileName);
+{$ELSE}
       FImage.Picture.LoadFromFile(Dlg.FileName);
+{$ENDIF}
       UpdateStatus;
     except
       on E: Exception do

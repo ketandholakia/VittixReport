@@ -50,6 +50,8 @@ type
   private
     procedure AssertBannerPainted(AForm: TCustomForm);
     procedure DummyClick(Sender: TObject);
+    function RegisteredObjects: TArray<TReportObjectClass>;
+    function BandNumber(AType: TReportBandType): string;
   public
     [Test] procedure Test_PageSetup_BannerIsPainted;
     [Test] procedure Test_BandManager_BannerIsPainted;
@@ -283,6 +285,16 @@ begin
   end;
 end;
 
+function TDesignerChromeTests.RegisteredObjects: TArray<TReportObjectClass>;
+begin
+  Result := GetRegisteredReportObjects;
+end;
+
+function TDesignerChromeTests.BandNumber(AType: TReportBandType): string;
+begin
+  Result := IntToStr(Ord(AType));
+end;
+
 procedure TDesignerChromeTests.Test_InsertMenu_HasNoUnknownObject;
 var
   Menu: TPopupMenu;
@@ -291,14 +303,7 @@ begin
   Menu := TPopupMenu.Create(nil);
   try
     BuildInsertMenu(Menu.Items, nil, nil, nil, nil, nil,
-      function: TArray<TReportObjectClass>
-      begin
-        Result := GetRegisteredReportObjects;
-      end,
-      function(AType: TReportBandType): string
-      begin
-        Result := IntToStr(Ord(AType));
-      end);
+      RegisteredObjects, BandNumber);
     Assert.IsTrue(Menu.Items.Count > 0);
     for I := 0 to Menu.Items.Count - 1 do
       Assert.AreNotEqual('Insert Unknown Object', Menu.Items[I].Caption);
@@ -587,10 +592,7 @@ begin
   try
     Insert := TMenuItem.Create(Owner);
     BuildInsertMenu(Insert, nil, nil, nil, nil, nil, nil,
-      function(BT: TReportBandType): string
-      begin
-        Result := IntToStr(Ord(BT));
-      end);
+      BandNumber);
     // The form's own menu holds the Detail Data band.
     for I := 0 to Insert.Count - 1 do
       Assert.AreNotEqual(Ord(btDetail), Integer(Insert.Items[I].Tag));

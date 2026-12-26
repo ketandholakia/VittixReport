@@ -52,6 +52,9 @@ begin
     Result := CleanAndExpandFilename(Folder + DesignerName);
     if FileExistsUTF8(Result) then
       Exit;
+    Result := CleanAndExpandFilename(Folder + 'lazarus\' + DesignerName);
+    if FileExistsUTF8(Result) then
+      Exit;
     Result := CleanAndExpandFilename(Folder + 'Win32\Release\' + DesignerName);
     if FileExistsUTF8(Result) then
       Exit;

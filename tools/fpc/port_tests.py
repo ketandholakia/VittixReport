@@ -95,6 +95,26 @@ TESTS = [
     "Test.Vittix.Report.UDSAggregates",
     "Test.Vittix.Report.UndoCommands",
     "Test.Vittix.Report.VectorPDF.JPEG",
+    "Test.Vittix.Designer.Chrome",
+    "Test.Vittix.Designer.Columns",
+    "Test.Vittix.Designer.DataConnection",
+    "Test.Vittix.Designer.ParameterDeclarations",
+    "Test.Vittix.Designer.ParameterPrompt",
+    "Test.Vittix.Designer.Preferences",
+    "Test.Vittix.Designer.PreviewCopyText",
+    "Test.Vittix.Designer.PreviewEmail",
+    "Test.Vittix.Designer.PreviewExport",
+    "Test.Vittix.Designer.PreviewFind",
+    "Test.Vittix.Designer.PreviewThumbnails",
+    "Test.Vittix.Designer.StyleCosmetics",
+    "Test.Vittix.Designer.StyleRename",
+    "Test.Vittix.Designer.StyleRows",
+    "Test.Vittix.Designer.StyleRuleRows",
+    "Test.Vittix.Report.DesignerContentCache",
+    "Test.Vittix.Report.DesignerLoad",
+    "Test.Vittix.Report.DesignerZoom",
+    "Test.Vittix.Report.PropertyBridge",
+    "Test.Vittix.Report.Undo",
 ]
 
 # Test units without tests of their own that the ones above use.
@@ -126,6 +146,11 @@ REPLACED_UNITS = {
     "vcl.imaging.jpeg": ["Vittix.Compat.Graphics"],
     "vcl.graphics": ["Graphics", "Vittix.Compat.Graphics"],
     "firedac.comp.client": ["Fpc.TestSupport"],
+    "firedac.stan.def": [],
+    "firedac.stan.async": [],
+    "firedac.dapt": [],
+    "firedac.phys.sqlite": [],
+    "firedac.phys.fb": [],
     "data.fmtbcd": ["FmtBcd", "Fpc.TestSupport"],
     "data.sqltimst": [],  # FPC datasets return TDateTime instead
     "winapi.windows": ["Windows", "Vittix.Compat.Windows"],
@@ -134,12 +159,8 @@ REPLACED_UNITS = {
 # Names that only units not ported yet declare, and Delphi-only mechanisms:
 # SQL timestamp variants, and GetClass for graphics (see FindGraphicClass).
 NEEDS_MISSING = re.compile(
-    r"\b(TReportEmail\w*|TReportDesigner\w*"
-    r"|TVittixReportDesigner|TPropertyBatchChangeCommand|TTextFontChangeCommand"
-    r"|TImagePictureChangeCommand|TPageSettingsChangeCommand"
-    r"|TParameterRows?|ParameterRowsFromModel|SplitChoices|JoinChoices"
-    r"|TStyleRows|StyleRowsFromModel|TRuleRows|RuleRowsFromRules|NextStyleFlagText|TPromptRows|BuildPromptRows|MasterFields|MasterSource|COLOR_RGBALPHA|ComponentEditorSave\w*"
-    r"|TReportSnapshotCommand|TDesigner\w*|vittixdesigner|VarSQLTimeStamp\w*|GetClass)\b")
+    r"\b(TReportEmail\w*|MasterFields|MasterSource|COLOR_RGBALPHA|ComponentEditorSave\w*"
+    r"|VarSQLTimeStamp\w*|GetClass)\b")
 
 # Tests that cannot pass with Free Pascal, for reasons outside the library.
 SKIPPED_TESTS = {
@@ -150,6 +171,8 @@ SKIPPED_TESTS = {
     "Test_FilePathGIF_VectorPDF_ContainsImage": "the LCL cannot write the GIF it needs",
     "Test_Detail_MidPassDeletedBookmark_FallsBackWithCorrectOutput":
         "TBufDataset accepts bookmarks of deleted rows",
+    "Test_Firebird_ReadsAndRefusesWrites":
+        "needs a 64-bit Firebird client; the Delphi suite covers the behaviour",
     "Test_GroupBands_On_BookmarklessData_StillPrepares":
         "TBufDataset cannot work without bookmarks",
 }
@@ -168,7 +191,8 @@ STRESS_TESTS = [
 ROUTINE = re.compile(
     r"^(?:class )?(?:procedure|function|constructor|destructor) (?:(T\w+)\.)?(\w+)", re.M)
 RAISES = re.compile(
-    r"Assert\.WillRaise\(\s*procedure\s*begin(.*?)\bend\s*,\s*(\w+)\s*(?:,.*?)?\);", re.S)
+    r"Assert\.WillRaise(?:Any)?\(\s*procedure\s*begin(.*?)\bend"
+    r"(?:\s*,\s*(\w+))?\s*(?:,.*?)?\);", re.S)
 NOT_RAISES = re.compile(
     r"Assert\.WillNotRaise\(\s*procedure\s*begin(.*?)\bend"
     r"(?:\s*,\s*nil\s*,(.*?))?\);", re.S)
@@ -180,8 +204,6 @@ def convert_uses(match, used):
     kept = []
     for name in (n.strip() for n in text.split(",")):
         if name.startswith("Vittix.Report.") and name not in PORTED_UNITS:
-            continue
-        if name.startswith(("Frm.", "Vittix.Designer.")):
             continue
         for unit in REPLACED_UNITS.get(name.lower(), [name]):
             if unit not in ("System.UITypes", "System.IOUtils", "System.NetEncoding"):
@@ -318,7 +340,8 @@ def convert(name):
     code = re.sub(r"(\w+\.Picture\.Graphic)\.ClassName",
                   r"DelphiGraphicClassName(\1)", code)
     code = RAISES.sub(
-        r"try\1 Assert.Fail('expected \2'); except on X: \2 do ; end;", code)
+        lambda m: f"try{m[1]} Assert.Fail('expected {m[2] or 'an exception'}'); "
+        f"except on X: ETestFailure do raise; on X: {m[2] or 'Exception'} do ; end;", code)
     code = NOT_RAISES.sub(
         lambda m: f"try{m.group(1)} except on X: Exception do "
         f"Assert.Fail(X.Message + {m.group(2) or repr('')}); end;", code)
@@ -331,6 +354,7 @@ def convert(name):
     text = re.sub(r"NewXMLDocument;\s*Doc\.XML\.Text := (\w+);\s*Doc\.Active := True;",
                   r"ParseXMLText(\1);", text)
     text = text.replace("TFile.GetSize(", "FileByteCount(")
+    text = text.replace("TDirectory.SetLastWriteTime(", "SetFolderTime(")
     text = re.sub(r"\bVarType\(", "DelphiVarType(", text)
     text = text.replace("Vcl.Graphics.", "Graphics.")
     text = text.replace("TFDMemTable", "TClientDataSet")

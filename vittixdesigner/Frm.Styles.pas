@@ -112,7 +112,11 @@ begin
   FGrid.ColWidths[COL_UNDERLINE] := 62;
   FGrid.ColWidths[COL_STRIKEOUT] := 62;
   FGrid.ColWidths[COL_SIZE] := 40;
+{$IFDEF FPC}
+  FGrid.ColWidths[COL_ORIG] := 0; // the LCL takes -1 as the default width
+{$ELSE}
   FGrid.ColWidths[COL_ORIG] := -1; // hidden bookkeeping column
+{$ENDIF}
   FGrid.Cells[COL_NAME, 0] := 'Name';
   FGrid.Cells[COL_FONT, 0] := 'Font colour';
   FGrid.Cells[COL_BACK, 0] := 'Background';

@@ -64,6 +64,24 @@ def own(lines, start, name):
     return None, None
 
 
+def move_into_group_boxes(lines):
+    """The LCL measures positions in a group box from below its caption."""
+    for start, line in enumerate(lines):
+        if not re.match(r"\s*object \w+: TGroupBox", line):
+            continue
+        for child in children(lines, start):
+            for number in range(child + 1, len(lines)):
+                if lines[number].strip() == "end":
+                    break
+                # One line can hold several properties.
+                for axis, offset in (("Left", 2), ("Top", 18)):
+                    lines[number] = re.sub(
+                        rf"(?<![\w.]){axis} = (\d+)",
+                        lambda m: f"{axis} = {int(m[1]) - offset}",
+                        lines[number])
+    return lines
+
+
 def keep_order(lines):
     """Controls that share a side are placed by position in the LCL. The VCL
     places tool buttons, and controls at the same position, as they are listed.
@@ -127,7 +145,7 @@ def convert(text):
         if prop and prop[1] in RENAMED:
             line = line.replace(prop[1], RENAMED[prop[1]], 1)
         out.append(line)
-    return "\n".join(keep_order(out)) + "\n"
+    return "\n".join(keep_order(move_into_group_boxes(out))) + "\n"
 
 
 def main():

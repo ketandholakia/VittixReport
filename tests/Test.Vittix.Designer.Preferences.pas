@@ -8,6 +8,9 @@ uses
 type
   [TestFixture]
   TDesignerPreferencesTests = class
+  private
+    FTitle: string;
+    procedure SetTitle(const ATitle: string);
   public
     [Test] procedure Test_BeginEndSession_BatchesIniWriteUntilEndSession;
     [Test] procedure Test_StandaloneSave_FlushesImmediately;
@@ -212,11 +215,11 @@ begin
     CollectReportProblems(Model, ['ID', 'Name'], Diag, Problems);
 
     Assert.AreEqual(3, Problems.Count);
-    Assert.AreEqual(dpsWarning, Problems[0].Severity);
+    Assert.AreEqual(Ord(dpsWarning), Ord(Problems[0].Severity));
     Assert.AreEqual('Unknown object ignored', Problems[0].Text);
-    Assert.AreEqual(dpsError, Problems[1].Severity);
+    Assert.AreEqual(Ord(dpsError), Ord(Problems[1].Severity));
     Assert.IsTrue(Pos('MasterBand1', Problems[1].Text) > 0);
-    Assert.AreEqual(dpsWarning, Problems[2].Severity);
+    Assert.AreEqual(Ord(dpsWarning), Ord(Problems[2].Severity));
     Assert.IsTrue(Pos('MissingCol', Problems[2].Text) > 0);
   finally
     Diag.Free;
@@ -246,7 +249,7 @@ begin
 
     Assert.AreEqual(900, F2.Width);
     Assert.AreEqual(650, F2.Height);
-    Assert.AreEqual(wsNormal, F2.WindowState);
+    Assert.AreEqual(Ord(wsNormal), Ord(F2.WindowState));
   finally
     F2.Free;
     F1.Free;
@@ -268,37 +271,28 @@ begin
     'Dark theme InputText must contrast with InputBackground');
 end;
 
+procedure TDesignerPreferencesTests.SetTitle(const ATitle: string);
+begin
+  FTitle := ATitle;
+end;
+
 { The title-bar separator was a literal em dash in a BOM-less UTF-8 source
   file; Delphi read it as ANSI and the caption showed "a-circumflex, euro,
   right quote".  Pin the real U+2014 (built from its code point so this test
   file's own encoding cannot reintroduce the problem). }
 procedure TDesignerPreferencesTests.Test_TitleBar_UsesRealEmDash_NotMojibake;
-var
-  Title: string;
 begin
-  Title := '';
-  UpdateTitleBarText('C:\reports\a.vrt', False, False,
-    procedure(const ATitle: string)
-    begin
-      Title := ATitle;
-    end);
-  Assert.AreEqual('Vittix Report Designer  ' + Char($2014) + '  a.vrt', Title);
+  FTitle := '';
+  UpdateTitleBarText('C:\reports\a.vrt', False, False, SetTitle);
+  Assert.AreEqual('Vittix Report Designer  ' + Char($2014) + '  a.vrt', FTitle);
 
-  Title := '';
-  UpdateTitleBarText('C:\reports\a.vrt', True, False,
-    procedure(const ATitle: string)
-    begin
-      Title := ATitle;
-    end);
-  Assert.AreEqual('Vittix Report Designer  ' + Char($2014) + '  a.vrt *', Title);
+  FTitle := '';
+  UpdateTitleBarText('C:\reports\a.vrt', True, False, SetTitle);
+  Assert.AreEqual('Vittix Report Designer  ' + Char($2014) + '  a.vrt *', FTitle);
 
-  Title := '';
-  UpdateTitleBarText('', False, False,
-    procedure(const ATitle: string)
-    begin
-      Title := ATitle;
-    end);
-  Assert.AreEqual('Vittix Report Designer', Title);
+  FTitle := '';
+  UpdateTitleBarText('', False, False, SetTitle);
+  Assert.AreEqual('Vittix Report Designer', FTitle);
 end;
 
 { The main form is not linked into the test project, so this is a source-level

@@ -24,6 +24,11 @@ type
   private
     FRoot: string;
     FDocument: TReportExportDocument;
+    FAnswer: TPreviewMailResult;
+    FSentFile, FSentSubject, FHead: string;
+    // Stand-ins for the mail program.
+    function SendAnswer(const AFileName, ASubject: string): TPreviewMailResult;
+    function SendAndRecord(const AFileName, ASubject: string): TPreviewMailResult;
     // Emails with a mail program answering AAnswer; returns the copy's name.
     function Email(const ATitle: string; AAnswer: TPreviewMailResult): string;
   public
@@ -62,36 +67,41 @@ begin
     TDirectory.Delete(FRoot, True);
 end;
 
+function TPreviewEmailTests.SendAnswer(const AFileName,
+  ASubject: string): TPreviewMailResult;
+begin
+  Result := FAnswer;
+end;
+
+function TPreviewEmailTests.SendAndRecord(const AFileName,
+  ASubject: string): TPreviewMailResult;
+var
+  Bytes: TBytes;
+begin
+  FSentFile := AFileName;
+  FSentSubject := ASubject;
+  Bytes := TFile.ReadAllBytes(AFileName);
+  FHead := TEncoding.ANSI.GetString(Bytes, 0, 5);
+  Result := pmrHandedOver;
+end;
+
 function TPreviewEmailTests.Email(const ATitle: string;
   AAnswer: TPreviewMailResult): string;
 begin
-  EmailPreviewDocument(FDocument, ATitle, FRoot,
-    function(const AFileName, ASubject: string): TPreviewMailResult
-    begin
-      Result := AAnswer;
-    end, Result);
+  FAnswer := AAnswer;
+  EmailPreviewDocument(FDocument, ATitle, FRoot, SendAnswer, Result);
 end;
 
 procedure TPreviewEmailTests.Test_AttachesAPdfNamedAfterTheReport;
 var
-  SentFile, SentSubject, Head, Copied: string;
+  Copied: string;
 begin
-  EmailPreviewDocument(FDocument, 'Sales: 2026', FRoot,
-    function(const AFileName, ASubject: string): TPreviewMailResult
-    var
-      Bytes: TBytes;
-    begin
-      SentFile := AFileName;
-      SentSubject := ASubject;
-      Bytes := TFile.ReadAllBytes(AFileName);
-      Head := TEncoding.ANSI.GetString(Bytes, 0, 5);
-      Result := pmrHandedOver;
-    end, Copied);
-  Assert.AreEqual('Sales 2026.pdf', ExtractFileName(SentFile));
-  Assert.AreEqual('Sales: 2026', SentSubject);
-  Assert.AreEqual('%PDF-', Head);
-  Assert.AreEqual(SentFile, Copied);
-  Assert.IsTrue(SentFile.StartsWith(FRoot), SentFile);
+  EmailPreviewDocument(FDocument, 'Sales: 2026', FRoot, SendAndRecord, Copied);
+  Assert.AreEqual('Sales 2026.pdf', ExtractFileName(FSentFile));
+  Assert.AreEqual('Sales: 2026', FSentSubject);
+  Assert.AreEqual('%PDF-', FHead);
+  Assert.AreEqual(FSentFile, Copied);
+  Assert.IsTrue(FSentFile.StartsWith(FRoot), FSentFile);
 end;
 
 procedure TPreviewEmailTests.Test_AnswerIsPassedOn;
@@ -100,11 +110,11 @@ var
   Copied: string;
 begin
   for Answer := Low(TPreviewMailResult) to High(TPreviewMailResult) do
+  begin
+    FAnswer := Answer;
     Assert.AreEqual(Ord(Answer), Ord(EmailPreviewDocument(FDocument, 'R', FRoot,
-      function(const AFileName, ASubject: string): TPreviewMailResult
-      begin
-        Result := Answer;
-      end, Copied)));
+      SendAnswer, Copied)));
+  end;
 end;
 
 procedure TPreviewEmailTests.Test_Cancelled_RemovesTheCopy;

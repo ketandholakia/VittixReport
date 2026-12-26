@@ -151,8 +151,14 @@ begin
 
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := BottomPanel;
+{$IFDEF FPC}
+  // The LCL has not given the panel its width yet.
+  FStatusBar.Align := alClient;
+  FStatusBar.BorderSpacing.Right := 200;
+{$ELSE}
   FStatusBar.Align := alLeft;
   FStatusBar.Width := BottomPanel.Width - 200;
+{$ENDIF}
   FStatusBar.SimplePanel := True;
 end;
 

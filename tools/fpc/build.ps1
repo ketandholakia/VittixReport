@@ -52,7 +52,7 @@ if (-not (Test-Path "$Lcl\win32\interfaces.ppu")) {
   Write-Host "Environment error: LCL units not found under $Lcl." -ForegroundColor Red
   exit 2
 }
-$Common = @('-Mdelphiunicode', '-CF64', '-FcUTF8', '-gl', '-v0e', "-Fu$Root\source",
+$Common = @('-Mdelphiunicode', '-CF64', '-FcUTF8', '-gl', '-v0e', "-Fu$Root\source", "-Fu$Root\vittixdesigner",
   "-Fu$Lcl", "-Fu$Lcl\win32", "-Fu$LazUtils", "-Fu$Printers",
   "-Fu$Qr\QRCodeGen", "-Fu$Qr\Interfaces", "-Fu$Qr\Utils", "-Fi$Qr\Include")
 

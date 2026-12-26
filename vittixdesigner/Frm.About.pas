@@ -239,7 +239,13 @@ end;
 function TfrmAbout.PlatformText: string;
 begin
   Result := Format('%d-bit - Windows %d.%d (build %d)', [
-    SizeOf(Pointer) * 8, TOSVersion.Major, TOSVersion.Minor, TOSVersion.Build]);
+    SizeOf(Pointer) * 8,
+{$IFDEF FPC}
+    // Its TOSVersion is not filled in on Windows.
+    Win32MajorVersion, Win32MinorVersion, Win32BuildNumber]);
+{$ELSE}
+    TOSVersion.Major, TOSVersion.Minor, TOSVersion.Build]);
+{$ENDIF}
 end;
 
 function TfrmAbout.DetailsText: string;
