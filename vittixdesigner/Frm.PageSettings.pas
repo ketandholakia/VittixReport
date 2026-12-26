@@ -69,6 +69,7 @@ type
     procedure UpdateCustomEnable;
 
   public
+    destructor Destroy; override;
     procedure LoadSettings(ASource: TReportPageSettings);
     procedure SaveSettings(ADest: TReportPageSettings);
   end;
@@ -82,6 +83,12 @@ implementation
 {$ENDIF}
 
 function IfThen(Cond: Boolean; A, B: TReportOrientation): TReportOrientation; forward;
+
+destructor TfrmPageSettings.Destroy;
+begin
+  FSettings.Free;
+  inherited Destroy;
+end;
 
 procedure TfrmPageSettings.FormCreate(Sender: TObject);
 begin
