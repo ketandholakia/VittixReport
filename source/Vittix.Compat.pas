@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, Character, TypInfo, Rtti, Generics.Defaults,
-  System.IOUtils, System.NetEncoding;
+  Generics.Collections, System.IOUtils, System.NetEncoding;
 
 type
   { Methods here; Delphi's also take anonymous methods, which FPC lacks. }
@@ -25,6 +25,19 @@ type
 
   { Delphi's name for a comparison routine. }
   TComparison<T> = function(const ALeft, ARight: T): Integer;
+
+  { Puts items that compare equal in the order Delphi's TArray.Sort and
+    TList.Sort put them; FPC's divide the array differently. }
+  TDelphiOrder<T> = class
+  private
+    class procedure SortRange(var AItems: array of T;
+      const AComparer: IComparer<T>; AFirst, ALast: Integer); static;
+  public
+    class procedure Sort(var AItems: array of T;
+      const AComparer: IComparer<T>); static;
+    class procedure SortList(AList: TList<T>;
+      const AComparer: IComparer<T>); static;
+  end;
 
   { FPC's own class cannot choose an Append overload for UTF-16 text. }
   TStringBuilder = class
@@ -142,6 +155,78 @@ function ContainsText(const AText, ASubText: string): Boolean;
 procedure RaiseLastOSError(ACode: Integer; const AExtra: string); overload;
 
 implementation
+
+{ TDelphiOrder }
+
+class procedure TDelphiOrder<T>.SortRange(var AItems: array of T;
+  const AComparer: IComparer<T>; AFirst, ALast: Integer);
+var
+  Low, High: Integer;
+  Middle, Swap: T;
+begin
+  while AFirst < ALast do
+  begin
+    Low := AFirst;
+    High := ALast;
+    // Two items: swap only when they are out of order.
+    if High - Low = 1 then
+    begin
+      if AComparer.Compare(AItems[Low], AItems[High]) > 0 then
+      begin
+        Swap := AItems[Low];
+        AItems[Low] := AItems[High];
+        AItems[High] := Swap;
+      end;
+      Exit;
+    end;
+    Middle := AItems[AFirst + (ALast - AFirst) div 2];
+    repeat
+      while AComparer.Compare(AItems[Low], Middle) < 0 do
+        Inc(Low);
+      while AComparer.Compare(AItems[High], Middle) > 0 do
+        Dec(High);
+      if Low <= High then
+      begin
+        Swap := AItems[Low];
+        AItems[Low] := AItems[High];
+        AItems[High] := Swap;
+        Inc(Low);
+        Dec(High);
+      end;
+    until Low > High;
+    // Recurse into the smaller part only, to limit the depth.
+    if High - AFirst > ALast - Low then
+    begin
+      SortRange(AItems, AComparer, Low, ALast);
+      ALast := High;
+    end
+    else
+    begin
+      SortRange(AItems, AComparer, AFirst, High);
+      AFirst := Low;
+    end;
+  end;
+end;
+
+class procedure TDelphiOrder<T>.Sort(var AItems: array of T;
+  const AComparer: IComparer<T>);
+begin
+  SortRange(AItems, AComparer, 0, Length(AItems) - 1);
+end;
+
+class procedure TDelphiOrder<T>.SortList(AList: TList<T>;
+  const AComparer: IComparer<T>);
+var
+  Items: TArray<T>;
+  I: Integer;
+begin
+  SetLength(Items, AList.Count);
+  for I := 0 to AList.Count - 1 do
+    Items[I] := AList[I];
+  Sort(Items, AComparer);
+  for I := 0 to AList.Count - 1 do
+    AList[I] := Items[I];
+end;
 
 
 

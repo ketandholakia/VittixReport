@@ -56,7 +56,12 @@ begin
       Layouts.Add(BL);
     end;
 
+{$IFDEF FPC}
+    TDelphiOrder<TDesignerBandLayout>.SortList(Layouts,
+      TComparer<TDesignerBandLayout>.Construct(AOrderComparer));
+{$ELSE}
     Layouts.Sort(TComparer<TDesignerBandLayout>.Construct(AOrderComparer));
+{$ENDIF}
 
     CurY := AMarginTop;
     for I := 0 to Layouts.Count - 1 do

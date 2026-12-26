@@ -748,7 +748,7 @@ procedure SortObjects(var AObjects: TArray<TReportObject>;
   const ACompare: TComparison<TReportObject>);
 begin
 {$IFDEF FPC}
-  TArrayHelper<TReportObject>.Sort(AObjects,
+  TDelphiOrder<TReportObject>.Sort(AObjects,
     TComparer<TReportObject>.Construct(ACompare));
 {$ELSE}
   TArray.Sort<TReportObject>(AObjects,
