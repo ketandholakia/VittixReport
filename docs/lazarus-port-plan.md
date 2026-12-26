@@ -1,9 +1,10 @@
 # Lazarus / Free Pascal port plan
 
 **Status:** Phases 0 ([results](lazarus-port-phase0-results.md)), 1 (section 9), 2
-(section 10), 3 (section 11) and 4 (section 12) done 2026-12-25, except that printing
-and display scaling still need the owner's hand checks.
-Later phases are not approved; each needs owner approval (see `AGENTS.md`).
+(section 10), 3 (section 11) and 4 (section 12) done 2026-12-25, and 5 (section 13)
+done 2026-12-26, except that printing, display scaling and Firebird connections from
+the Lazarus designer still need the owner's hand checks.
+Phase 6 is not approved (see `AGENTS.md`).
 **Basis:** source survey of `main` at `bd4e02a`. Effort sizes are estimates
 made before any code was compiled with Free Pascal (FPC).
 
@@ -402,3 +403,54 @@ pass, including the Firebird tests, which only needed a test database. All 1,180
 pass, with 68 skipped; the comparisons and package checks above still pass. The new
 decimal tests showed that Free Pascal prints `-0.00` for an amount such as -0.001, so
 `Vittix.Compat` now has a `FormatFloat` that follows Delphi.
+
+## 13. Phase 5 results (2026-12-26)
+
+Branch `port/lazarus-phase5`. `vittixdesigner/lazarus/VittixDesigner.lpi` builds the
+designer from the same units as the Delphi project; `tools\fpc\build_packages.ps1` builds
+it too. The `.dfm` files stay the ones to edit: `tools/fpc/dfm_to_lfm.py` writes the `.lfm`
+files from them, and the package build fails if they are out of date.
+
+| Check | Result |
+|---|---|
+| Same edits by both designers on all 71 reports: drag, arrow key, property change, align, same width, distribute, delete, add band, undo all, redo all | The report is identical after every step; undoing everything restores the original |
+| A file opened, edited with mouse and keyboard, undone, redone and saved with Ctrl+S | Saved files identical to the Delphi designer's (2 reports) |
+| 18 windows side by side with Delphi's, including the preview | Same content; small differences are listed in [lazarus.md](lazarus.md) |
+| SQLite connection | Reads, refuses writes, does not create a missing file |
+| Started like "Design Report..." does it: file given, window closed | Ends with code 0; the saved report is identical to the Delphi designer's |
+| Firebird connection | **Not tried**: it needs a 64-bit Firebird client, and none was on the test PC |
+| FPC 3.2.4 Win64 suite, now with the designer's tests | 1,463 pass, no leaks; 28 skipped |
+| Delphi gate (`tools\ci_gate.ps1 -IncludePackages`, with a Firebird test database) | 1,768 of 1,768 tests pass, no leaks; 44 of 44 baselines match; packages, designer and demo build |
+| Reports rendered, and report files saved, by Delphi and FPC | Equal: all 71 and all 83, except for the failure described below |
+
+**Gate: met.** Saved files equal those of the Delphi designer, so they reopen there
+unchanged.
+
+**Open: an unexplained access violation in the comparison program.** `compare_render.ps1`
+failed in 2 of 5 runs, both while the Delphi and FPC suites were running too, and both on
+`reports/23_invalid_datafield_diagnostics.vrt`. The one stack trace obtained shows the
+program adding a field name to a `TStringList`, before the report library prepares the
+report. About 200 repeats, alone and under load, did not bring it back, so the cause is
+unknown and memory damaged earlier by the library cannot be ruled out. If it happens again,
+the full stack trace is in `build\fpc-render\fpc\out\0046.txt`.
+
+**Still to be checked by hand:** a Firebird connection from the Lazarus designer, and the
+printing and display scaling checks left from Phases 3 and 4.
+
+What changed for Delphi:
+
+- The designer's units no longer use anonymous methods or inline variables. Callback types
+  are still `reference to` in Delphi.
+- `Frm.Main` lost an unused image collection and unused ADO and FireDAC units.
+- When the main window is destroyed, it no longer refreshes its field list. In Lazarus
+  that crashed the designer each time it was closed.
+- Opening Page Setup leaked a small object each time. Fixed separately.
+
+Findings, also present in the Delphi designer and not changed here:
+
+- The Expression Helper window opens without its OK and Cancel buttons: they are anchored
+  to the right and land outside the window.
+- In the test program, each edit took the Delphi designer one to three seconds on a small
+  report, before this phase as well. The cause was not looked for.
+- Bands with the same order number are shown in an order that depends on the sort, which
+  is not stable. Lazarus now uses the same sort.

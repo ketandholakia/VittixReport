@@ -1,8 +1,8 @@
 # Using VittixReport with Lazarus
 
 VittixReport prepares, previews, prints and exports reports in Lazarus programs for
-64-bit Windows. Reports are still designed in the Delphi-built `VittixDesigner.exe`; the
-report files are the same.
+64-bit Windows. The report designer builds with Lazarus too, and both designers use the
+same report files.
 
 Tested with Lazarus 5.0RC2 and Free Pascal 3.2.4. Other versions, 32-bit Windows, Linux
 and macOS are untested.
@@ -15,12 +15,22 @@ and macOS are untested.
 3. After the restart, the component palette has a **Vittix Reporting** page with
    `TVittixReport`, `TVittixUserDataSet` and `TVittixReportPreview`.
 
-For **Design Report...** on the component's right-click menu, put `VittixDesigner.exe` in
-the Lazarus folder. A designer built in this source tree is found without copying. The
-Lazarus windows are disabled while the designer is open.
-
 To use the library without installing anything into the IDE, open `VittixReport.lpk` and
 choose **Use > Add to Project**.
+
+## Designer
+
+Open `vittixdesigner\lazarus\VittixDesigner.lpi` in Lazarus and choose **Run > Build**. The
+program shares its settings with the Delphi-built designer.
+
+**Design Report...** on the component's right-click menu looks for `VittixDesigner.exe` in
+the Lazarus folder first and then in this source tree. The Lazarus windows are disabled
+while the designer is open.
+
+Data connections read SQLite and Firebird. Firebird needs a **64-bit** client library,
+`fbclient.dll`; the 32-bit one that the Delphi designer uses does not load.
+
+If you change a form, edit its `.dfm` file and run `python tools\fpc\dfm_to_lfm.py`.
 
 ## Use
 
@@ -50,7 +60,8 @@ program.
 
 - **Email export is not included.** It uses the deprecated MAPI interface. Export to PDF
   and send the file with a mail library.
-- **There is no designer inside a Lazarus program**, and no designer toolbox components.
+- **The designer is a separate program**; there are no designer toolbox components.
+- **The Lazarus designer looks slightly different.** Some dialogs are a little larger.
 - **Compressed data differs.** PDF, XLSX and PNG files can have other bytes than Delphi's
   for the same content.
 
