@@ -1426,6 +1426,10 @@ end;
 
 procedure TfrmMain.FormDestroy(Sender: TObject);
 begin
+  // The data set is freed with the form's other components. The designer then
+  // reports a change, and the field list to refresh may be gone already.
+  if Assigned(FDesigner) then
+    FDesigner.OnDataSetChanged := nil;
   FreeAndNil(FDataHost);
   FreeAndNil(FPreferences);
   FreeAndNil(FIconIndex);

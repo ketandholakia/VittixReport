@@ -1,6 +1,6 @@
 <#
-  Builds the Lazarus packages, the designer and the Lazarus demo, then lets the demo export its
-  reports. Uses its own Lazarus settings in build\lazarus, not yours, and does not
+  Builds the Lazarus packages, the designer and the Lazarus demo, lets the demo export
+  its reports, and opens and closes the designer. Uses its own Lazarus settings in build\lazarus, not yours, and does not
   install anything into the IDE.
 
   Usage:
@@ -64,4 +64,21 @@ if ($Demo.ExitCode -ne 0) {
 }
 $Files = @(Get-ChildItem "$Out\exports" | Where-Object Length -gt 100)
 if ($Files.Count -ne 10) { Stop-Failed "expected 10 exported files, found $($Files.Count)" }
+# "Design Report..." starts the designer like this and waits for it to end.
+$Settings = $env:APPDATA
+$env:APPDATA = "$Out\config" # not the user's designer settings
+try {
+  $Designer = Start-Process "$Root\vittixdesigner\lazarus\VittixDesigner.exe" -PassThru `
+    -ArgumentList "`"$Root\demo\vrt\simple_list.vrt`"", "`"$Out\designed.vrt`""
+} finally {
+  $env:APPDATA = $Settings
+}
+$null = $Designer.Handle
+for ($I = 0; $I -lt 60 -and -not $Designer.HasExited; $I++) {
+  Start-Sleep -Milliseconds 500
+  $null = $Designer.CloseMainWindow() # does nothing until the window is there
+}
+if (-not $Designer.HasExited) { $Designer.Kill(); Stop-Failed 'the designer did not close' }
+if ($Designer.ExitCode -ne 0) { Stop-Failed "the designer ended with code $($Designer.ExitCode)" }
+if (-not (Test-Path "$Out\designed.vrt")) { Stop-Failed 'the designer did not save the report' }
 Write-Host 'LAZARUS PACKAGES PASSED' -ForegroundColor Green

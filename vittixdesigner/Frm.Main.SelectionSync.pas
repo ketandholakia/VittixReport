@@ -40,7 +40,10 @@ procedure StructureTreeMouseDown(
 implementation
 
 uses
-  SysUtils;
+  SysUtils
+{$IFDEF FPC}
+  , Frm.Main.PropertyPanel
+{$ENDIF};
 
 function FindNodeByData(ATree: TTreeView; AData: Pointer): TTreeNode;
 var
@@ -95,6 +98,14 @@ procedure StructureTreeChange(
 begin
   if AUpdatingStructureSelection or not Assigned(ADesigner) then
     Exit;
+
+{$IFDEF FPC}
+  // The LCL tree reports a change a moment later, when the flag above is off
+  // again. Selecting the object once more would end a multi-selection.
+  if Assigned(Node) and (TObject(Node.Data) =
+    TPropertyPanelUtils.CurrentPropertyTarget(ADesigner)) then
+    Exit;
+{$ENDIF}
 
   if not Assigned(Node) or not Assigned(Node.Data) then
     ADesigner.SelectObject(nil)
