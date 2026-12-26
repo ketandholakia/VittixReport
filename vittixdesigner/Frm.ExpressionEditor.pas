@@ -3,7 +3,7 @@ unit Frm.ExpressionEditor;
 interface
 
 uses
-  SysUtils, Classes, Forms, Controls, 
+  SysUtils, Classes, Forms, Controls,
   StdCtrls, ExtCtrls
 {$IFDEF FPC}
   , Vittix.Compat.Controls
