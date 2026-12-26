@@ -29,16 +29,18 @@
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types, System.IOUtils, System.Rtti, System.TypInfo, System.Math,
-  System.Variants,
-  System.Generics.Collections,
-  Vcl.Forms, Vcl.Controls, Vcl.ComCtrls, Vcl.ToolWin,
-  Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.Menus, Vcl.Dialogs,
-  Vcl.ValEdit, Vcl.ActnList, Vcl.ActnMan, Vcl.ActnCtrls,
-  Vcl.ImgList, Vcl.Graphics, Vcl.Buttons,
-  Vcl.Clipbrd,
-  Data.DB, Data.Win.ADODB,
-  FireDAC.Comp.Client, FireDAC.Stan.Intf, FireDAC.Stan.StorageJSON,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows, Vittix.Compat.Messages,
+{$ENDIF}
+  SysUtils, Classes, Types, System.IOUtils, Rtti, TypInfo, Math,
+  Variants,
+  Generics.Collections,
+  Forms, Controls, ComCtrls, ToolWin,
+  StdCtrls, ExtCtrls, Menus, Dialogs,
+  ValEdit,
+  ImgList, Graphics, Buttons,
+  Clipbrd,
+  DB,
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
@@ -60,11 +62,14 @@ uses
   Vittix.Report.Export.PDF,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.Objects.Barcode,
-  Vittix.Report.Objects.Table, Vittix.Report.Objects.Unknown, Vcl.Grids,  Vcl.CheckLst,
+  Vittix.Report.Objects.Table, Vittix.Report.Objects.Unknown, Grids,  CheckLst,
   Vittix.Report.ScriptHost.Adapter,
   Vittix.Report.LoadResult,
-  System.ImageList, Vcl.Imaging.pngimage,
-  Vcl.ImageCollection, Vcl.VirtualImageList,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics, Vittix.Compat.Controls,
+{$ELSE}
+  Vcl.Imaging.pngimage,
+{$ENDIF}
   Frm.Main.Helpers,
   Frm.Main.Commands,
   Frm.Main.RuntimeDemo,
@@ -107,6 +112,9 @@ uses
   Vittix.Designer.RegressionRunner;
 
 type
+  { The text in a grid's edit events. }
+  TGridEditText = {$IFDEF FPC}AnsiString{$ELSE}string{$ENDIF};
+
   { Collapsible sections of the left dock, in display order. }
   TDesignerDockSection = (dsObjects, dsStructure, dsVariables, dsProblems,
     dsHistory, dsFields);
@@ -371,7 +379,7 @@ type
     procedure PropEditorSelectCell(Sender: TObject; ACol, ARow: Integer;
       var CanSelect: Boolean);
     procedure PropEditorSetEditText(Sender: TObject; ACol, ARow: Integer;
-      const Value: string);
+      const Value: TGridEditText);
     procedure btnFontQuickClick(Sender: TObject);
 
     { Zoom edit }
@@ -513,7 +521,7 @@ type
     FReportDemoReportsMenu: TMenuItem;
     FReportRegressionTestsMenu: TMenuItem;
     FReportMenuSeparator: TMenuItem;
-    FSampleDataSet: TFDMemTable;
+    FSampleDataSet: TSampleDataSet;
     FRecentFiles: TList<string>;
     FPreferences: TDesignerPreferencesService;
     // Session-only in-memory expression recents are now handled by Frm.ExpressionHelper.
@@ -636,6 +644,23 @@ type
     procedure VariableListDblClick(Sender: TObject);
     procedure VariableListMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure UseSampleDataSet;
+
+    { Callbacks for the helper units. Named methods, because Free Pascal has no
+      anonymous ones. }
+    procedure LoadRegressionReport(AFileName: string);
+    procedure ShowText(AMessage: string);
+    procedure RebuildDesignerLayout;
+    procedure SetCaption(const ATitle: string);
+    procedure EditCurrentProperty;
+    function GetSampleDataSet: TDataSet;
+    function DesignerReportJSON: string;
+    function EditRuleCondition(const ACurrent: string;
+      out ANew: string): Boolean;
+    function ExpressionPreviewContext: TExpressionContext;
+    function RegisteredReportObjects: TArray<TReportObjectClass>;
+    function BandCaption(ABandType: TReportBandType): string;
+    function RegressionReportPath(AFileName: string): string;
+    procedure OpenRegressionReportByName(AReportName: string);
     function AvailableFieldNames: TArray<string>;
     procedure RuntimeEventDemoCopyClick(Sender: TObject);
     function  ZoomValueFromEdit: Integer;
@@ -655,12 +680,17 @@ var
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 {$R resources\vittix_png_icons.res}
 
 uses
-  Winapi.Windows,
-  Winapi.Messages,
+{$IFNDEF FPC}
+  Winapi.Windows, Winapi.Messages,
+{$ENDIF}
   Frm.BandManager,
   Frm.PageSettings,
   Frm.ReportProperties,
@@ -674,7 +704,10 @@ uses
   Frm.Preview,
   Frm.About,
   Frm.Main.RuntimeDemoUI,
-  Vittix.Designer.IconLoader;
+  Vittix.Designer.IconLoader
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 const
   TREE_ICON_REPORT    = 21;
@@ -704,13 +737,19 @@ procedure TfrmMain.FormCreate(Sender: TObject);
 var
   MI: TMenuItem;
   Sep: TMenuItem;
+  ThemeItem: TMenuItem;
+  VarsRoot, SysRoot: TTreeNode;
+  JSON: string;
+  LR: TReportLoadResult;
   PNGNames: TArray<string>;
   I: Integer;
   RS: TResourceStream;
   PNG: TPngImage;
-  Bmp: Vcl.Graphics.TBitmap;
-  IconCollection: TImageCollection;
-  IconList: TVirtualImageList;
+  Bmp: Graphics.TBitmap;
+{$IFDEF FPC}
+  Faded: Graphics.TBitmap;
+  FadedIcons: TImageList;
+{$ENDIF}
 begin
   KeyPreview := True;
   // Defensive registration for command-line open mode.
@@ -736,15 +775,6 @@ begin
   FLoadDiagnostics := TStringList.Create;
   FPreferences := TDesignerPreferencesService.Create;
   OnDestroy := FormDestroy;
-
-  // The object toolbox resolves its icons by image *name*, which a plain
-  // TImageList cannot do. Give it a name-aware virtual image list backed by a
-  // collection that is filled with the PNG icons further down this method.
-  IconCollection := TImageCollection.Create(Self);
-  IconList := TVirtualImageList.Create(Self);
-  IconList.ImageCollection := IconCollection;
-  IconList.Width := 24;
-  IconList.Height := 24;
 
   // The object tools live in a narrow vertical strip pinned to the far left
   // (FastReport style) rather than in the left dock. Buttons are stacked with
@@ -809,6 +839,7 @@ begin
 
   FEdtFieldFilter := TEdit.Create(Self);
   FEdtFieldFilter.Parent := FPnlFields;
+  FEdtFieldFilter.Top := DockHeaderHeight; // under the header
   FEdtFieldFilter.Align := alTop;
   FEdtFieldFilter.Height := 24;
   FEdtFieldFilter.TextHint := 'Type to filter fields...';
@@ -849,8 +880,8 @@ begin
   FTreeVariables.DragMode := dmManual;
   FTreeVariables.Hint := 'Double-click or drag a system variable to insert its token';
   FTreeVariables.ShowHint := True;
-  var VarsRoot := FTreeVariables.Items.AddChild(nil, 'Variables');
-  var SysRoot := FTreeVariables.Items.AddChild(VarsRoot, 'System variables');
+  VarsRoot := FTreeVariables.Items.AddChild(nil, 'Variables');
+  SysRoot := FTreeVariables.Items.AddChild(VarsRoot, 'System variables');
   FTreeVariables.Items.AddChild(SysRoot, 'Date');
   FTreeVariables.Items.AddChild(SysRoot, 'Time');
   FTreeVariables.Items.AddChild(SysRoot, 'Page');
@@ -984,8 +1015,10 @@ begin
   // the colour key below 32bpp, and TCustomImageList.DoDraw sends disabled
   // images on a cd32Bit list through an ILS_SATURATE path that ignores the mask
   // and paints a black box behind every disabled toolbar button.
+{$IFNDEF FPC}
   ImageList1.ColorDepth := cd24Bit;
   ImageList1.DrawingStyle := dsTransparent;
+{$ENDIF}
   ImageList1.Width := 24;
   ImageList1.Height := 24;
 
@@ -1009,14 +1042,17 @@ begin
     'grid', 'snap_to_grid', 'show_ruler', 'border',
     'analytics', 'table_chart', 'help'];
     
+{$IFDEF FPC}
+  FadedIcons := TImageList.Create(Self);
+  FadedIcons.Width := ImageList1.Width;
+  FadedIcons.Height := ImageList1.Height;
+  ToolBar1.DisabledImages := FadedIcons;
+{$ENDIF}
   for I := 0 to High(PNGNames) do
   begin
     try
       RS := TResourceStream.Create(HInstance, 'PNG_' + UpperCase(PNGNames[I]), RT_RCDATA);
       try
-        // Name-aware copy used by the object toolbox (looked up by name).
-        IconCollection.Add(PNGNames[I], RS);
-        RS.Position := 0;
         PNG := TPngImage.Create;
         try
           PNG.LoadFromStream(RS);
@@ -1027,6 +1063,11 @@ begin
             // 24x24 numeric list: toolbar + structure tree + object tool strip.
             FIconIndex.AddOrSetValue(UpperCase(PNGNames[I]),
               ImageList1.AddMasked(Bmp, IconMaskColor));
+{$IFDEF FPC}
+            Faded := FadedIcon(Bmp);
+            FadedIcons.AddMasked(Faded, IconMaskColor);
+            Faded.Free;
+{$ENDIF}
           finally
             Bmp.Free;
           end;
@@ -1067,7 +1108,7 @@ begin
   FThemeMenu.Caption := '&Theme';
   for I := Low(Frm.Main.Theme.THEME_NAMES) to High(Frm.Main.Theme.THEME_NAMES) do
   begin
-    var ThemeItem := TMenuItem.Create(Self);
+    ThemeItem := TMenuItem.Create(Self);
     ThemeItem.Caption := Frm.Main.Theme.THEME_NAMES[I];
     ThemeItem.RadioItem := True;
     ThemeItem.GroupIndex := 1;
@@ -1083,7 +1124,7 @@ begin
   // menu command, built from the menu tree at the moment it is invoked.
   FCommandPaletteItem := TMenuItem.Create(Self);
   FCommandPaletteItem.Caption := '&Command Palette...';
-  FCommandPaletteItem.ShortCut := TextToShortCut('Ctrl+Shift+P');
+  FCommandPaletteItem.ShortCut := ShortCut(Ord('P'), [ssCtrl, ssShift]);
   FCommandPaletteItem.OnClick := CommandPaletteClick;
   if Assigned(mnuView) then
     mnuView.Insert(0, FCommandPaletteItem)
@@ -1145,10 +1186,10 @@ begin
 
     if (FCmdLineInputFile <> '') and TFile.Exists(FCmdLineInputFile) then
     try
-      var JSON := TFile.ReadAllText(FCmdLineInputFile, TEncoding.UTF8);
+      JSON := TFile.ReadAllText(FCmdLineInputFile, TEncoding.UTF8);
       if Trim(JSON) <> '' then
       begin
-        var LR: TReportLoadResult := nil;
+        LR := nil;
         try
           try
             LR := TReportSerializer.LoadFromJSONEx(JSON, False);
@@ -1305,6 +1346,7 @@ end;
 procedure TfrmMain.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 var
   SaveError: string;
+  Res: Integer;
 begin
   CanClose := True;
 
@@ -1351,7 +1393,7 @@ begin
   begin
     if FModified or FReportMetadataDirty then
     begin
-      var Res := MessageDlg('Save changes to this sub-report?', mtConfirmation, [mbYes, mbNo, mbCancel], 0);
+      Res := MessageDlg('Save changes to this sub-report?', mtConfirmation, [mbYes, mbNo, mbCancel], 0);
       if Res = mrCancel then
       begin
         CanClose := False;
@@ -1998,22 +2040,10 @@ procedure TfrmMain.OpenRegressionReport(const AFileName: string);
 begin
   Frm.Main.SampleHelpers.OpenRegressionReport(
     AFileName,
-    function: Boolean
-    begin
-      Result := ConfirmSaveIfModified;
-    end,
-    procedure(AFileNameToLoad: string)
-    begin
-      LoadDesignerReportFromFile(AFileNameToLoad, True);
-    end,
-    procedure(AMessage: string)
-    begin
-      ShowMessage(AMessage);
-    end,
-    function(AReportName: string): string
-    begin
-      Result := GetRegressionReportPath(AReportName);
-    end);
+    ConfirmSaveIfModified,
+    LoadRegressionReport,
+    ShowText,
+    RegressionReportPath);
 end;
 
 procedure TfrmMain.RunRuntimeEventCallbackDemo;
@@ -2023,21 +2053,9 @@ begin
   // Form state is injected through callbacks; the demo result text and
   // its clipboard handler live in that unit now.
   Frm.Main.RuntimeDemoUI.RunRuntimeEventCallbackDemo(
-    procedure
-    begin
-      UseSampleDataSet;
-    end,
-    function: TDataSet
-    begin
-      Result := FSampleDataSet;
-    end,
-    function: string
-    begin
-      if Assigned(FDesigner) and Assigned(FDesigner.Report) then
-        Result := TReportSerializer.SaveToJSON(FDesigner.Report)
-      else
-        Result := '';
-    end,
+    UseSampleDataSet,
+    GetSampleDataSet,
+    DesignerReportJSON,
     RuntimeEventDemoCopyClick);
 end;
 
@@ -2588,130 +2606,82 @@ end;
 procedure TfrmMain.mnuCreateSimpleSampleReportClick(Sender: TObject);
 begin
   RunSampleReportAction(
-    procedure
-    begin
-      BuildSimpleSampleReport;
-    end);
+    BuildSimpleSampleReport);
 end;
 
 procedure TfrmMain.mnuCreateSampleGroupedReportClick(Sender: TObject);
 begin
   RunSampleReportAction(
-    procedure
-    begin
-      BuildGroupedSampleReport;
-    end);
+    BuildGroupedSampleReport);
 end;
 
 procedure TfrmMain.mnuCreateCanGrowRemarksTestReportClick(Sender: TObject);
 begin
   RunSampleReportAction(
-    procedure
-    begin
-      BuildCanGrowRemarksTestReport;
-    end);
+    BuildCanGrowRemarksTestReport);
 end;
 
 procedure TfrmMain.mnuCreateBarcodeTestReportClick(Sender: TObject);
 begin
   RunSampleReportAction(
-    procedure
-    begin
-      BuildBarcodeTestReport;
-    end);
+    BuildBarcodeTestReport);
 end;
 
 procedure TfrmMain.mnuCreateImagePathTestReportClick(Sender: TObject);
 begin
   RunSampleReportAction(
-    procedure
-    begin
-      BuildImagePathTestReport;
-    end);
+    BuildImagePathTestReport);
 end;
 
 procedure TfrmMain.mnuOpenSimpleTestReportClick(Sender: TObject);
 begin
   RunOpenReportAction('01_simple_masterdata.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuOpenGroupedTestReportClick(Sender: TObject);
 begin
   RunOpenReportAction('03_grouped_report.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuOpenCanGrowTestReportClick(Sender: TObject);
 begin
   RunOpenReportAction('05_cangrow_remarks.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuOpenBarcodeTestReportClick(Sender: TObject);
 begin
   RunOpenReportAction('06_barcode_test.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuOpenImagePathTestReportClick(Sender: TObject);
 begin
   RunOpenReportAction('07_imagepath_test.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuOpenExpressionUsageDemoClick(Sender: TObject);
 begin
   RunOpenReportAction('22_expression_usage_demo.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuOpenInvalidDataFieldDiagnosticsDemoClick(Sender: TObject);
 begin
   RunOpenReportAction('23_invalid_datafield_diagnostics.vrt',
-    procedure(AReportName: string)
-    begin
-      OpenRegressionReport(AReportName);
-    end);
+    OpenRegressionReportByName);
 end;
 
 procedure TfrmMain.mnuRunRegressionTestReportsClick(Sender: TObject);
 begin
   RunRegressionTestReportsAction(
-    procedure
-    begin
-      UseSampleDataSet;
-    end,
-    procedure
-    begin
-      RefreshFieldList;
-    end,
-    procedure
-    begin
-      RefreshReportStructure;
-    end,
-    procedure
-    begin
-      UpdateAll;
-    end);
+    UseSampleDataSet,
+    RefreshFieldList,
+    RefreshReportStructure,
+    UpdateAll);
 end;
 
 procedure TfrmMain.mnuRunRuntimeEventCallbackDemoClick(Sender: TObject);
@@ -2833,8 +2803,9 @@ begin
         Continue;
       Btn := TSpeedButton.Create(Self);
       Btn.Parent := pnlToolStrip;
-      Btn.Align := alTop;
       Btn.Height := 30;
+      Btn.Top := pnlToolStrip.ControlCount * Btn.Height; // keeps this order
+      Btn.Align := alTop;
       Btn.Flat := True;
       // ImageList1 (loaded with AddMasked) is the list the rest of the chrome
       // already renders correctly, so the strip uses it too.
@@ -3245,23 +3216,10 @@ begin
     CurrentPropertyTarget,
     FPropertyPanelDirty,
     FModified,
-    procedure
-    begin
-      if Assigned(FDesigner) then
-        FDesigner.RebuildLayout;
-    end,
-    procedure
-    begin
-      UpdateTitleBar;
-    end,
-    procedure
-    begin
-      UpdatePropertyPanel;
-    end,
-    procedure(AValue: Boolean)
-    begin
-      SetPropertyPanelDirty(AValue);
-    end);
+    RebuildDesignerLayout,
+    UpdateTitleBar,
+    UpdatePropertyPanel,
+    SetPropertyPanelDirty);
 
   RefreshProblems;
   RefreshHistory;
@@ -3323,7 +3281,7 @@ begin
 end;
 
 procedure TfrmMain.PropEditorSetEditText(Sender: TObject; ACol, ARow: Integer;
-  const Value: string);
+  const Value: TGridEditText);
 begin
   if FLoadingPropertyPanel then
     Exit;
@@ -3365,10 +3323,7 @@ begin
     FCurrentFile,
     FModified,
     FReportMetadataDirty,
-    procedure(const ATitle: string)
-    begin
-      Caption := ATitle;
-    end);
+    SetCaption);
 end;
 
 procedure TfrmMain.ConfigureLayoutGuidance;
@@ -3901,7 +3856,7 @@ begin
   FLstProblems.Canvas.FillRect(Rect);
   S := FLstProblems.Items[Index];
   InflateRect(Rect, -3, -2);
-  Winapi.Windows.DrawText(FLstProblems.Canvas.Handle, PChar(S), Length(S), Rect,
+  {$IFDEF FPC}Vittix.Compat.Windows{$ELSE}Winapi.Windows{$ENDIF}.DrawText(FLstProblems.Canvas.Handle, PChar(S), Length(S), Rect,
     DT_WORDBREAK or DT_NOPREFIX);
 end;
 
@@ -4136,11 +4091,14 @@ begin
 end;
 
 procedure TfrmMain.UpdateStatusBar;
+var
+  P: TDesignerProblem;
+  ErrCount, WarnCount: Integer;
 begin
-  var ErrCount := 0;
-  var WarnCount := 0;
+  ErrCount := 0;
+  WarnCount := 0;
   if Assigned(FProblems) then
-    for var P in FProblems do
+    for P in FProblems do
       if P.Severity = dpsError then
         Inc(ErrCount)
       else if P.Severity = dpsWarning then
@@ -4173,10 +4131,7 @@ begin
     btnSameW, btnSameH, btnCenterH, btnCenterV,
     btnDistH, btnDistV, btnFront, btnBack,
     btnToggleGrid, btnToggleSnap, btnToggleRuler, btnToggleMargin,
-    procedure
-    begin
-      UpdateStatusBar;
-    end);
+    UpdateStatusBar);
 end;
 
 function TfrmMain.ConfirmSaveIfModified: Boolean;
@@ -4184,10 +4139,7 @@ begin
   Result := Frm.Main.DialogHelpers.ConfirmSaveIfModified(
     FModified,
     FReportMetadataDirty,
-    function: Boolean
-    begin
-      Result := SaveReportInteractive;
-    end);
+    SaveReportInteractive);
 end;
 
 { DP-24 / M-19: atomic write - serialize to a temp file next to the target
@@ -4455,14 +4407,8 @@ end;
 procedure TfrmMain.InsertVariableToken(const AToken: string);
 begin
   Frm.Main.TreeFieldHelpers.InsertVariableToken(PropEditor,
-    procedure(AValue: Boolean)
-    begin
-      SetPropertyPanelDirty(AValue);
-    end,
-    procedure(ARow: Integer)
-    begin
-      UpdatePropertyPanelHintForRow(ARow);
-    end,
+    SetPropertyPanelDirty,
+    UpdatePropertyPanelHintForRow,
     AToken);
 end;
 
@@ -4539,10 +4485,7 @@ end;
 procedure TfrmMain.btnFontQuickClick(Sender: TObject);
 begin
   Frm.Main.QuickActions.HandleFontQuickClick(PropEditor,
-    procedure
-    begin
-      PropEditorDblClick(PropEditor);
-    end);
+    EditCurrentProperty);
 end;
 
 function TfrmMain.IsVisualGroupRow(const AKey: string): Boolean;
@@ -4658,7 +4601,6 @@ var
   Obj: TReportTextObject;
   Dlg: TfrmStyleRules;
   Mode: TReportExpressionMode;
-  Fields: TArray<string>;
   NewRules: TArray<TStyleRule>;
   Cmd: TStyleRulesChangeCommand;
 begin
@@ -4676,17 +4618,11 @@ begin
   if not TReportExpression.ModeFromLanguageVersion(
        FDesigner.Report.ExpressionLanguageVersion, Mode) then
     Mode := emLegacy;
-  Fields := AvailableFieldNames;
 
   Dlg := TfrmStyleRules.Create(Application);
   try
     Dlg.Setup(FDesigner.Report.Styles, Mode,
-      function(const ACurrent: string; out ANew: string): Boolean
-      begin
-        ANew := ACurrent;
-        Result := TfrmTextExpressionEditor.EditValue('Rule condition',
-          'Expression', Fields, ANew);
-      end);
+      EditRuleCondition);
     Dlg.LoadRows(RuleRowsFromRules(Obj.StyleRules));
     if Dlg.ShowModal <> mrOk then
       Exit;
@@ -4760,6 +4696,7 @@ function TfrmMain.EditSubReportObject(ASubReportObj: TReportSubReportObject): Bo
 var
   SubDesigner: TfrmMain;
   Cmd: TPropertyBatchChangeCommand;
+  Model: TReportModel;
   NewJSON: string;
 begin
   Result := False;
@@ -4778,7 +4715,7 @@ begin
     // load existing JSON
     if Trim(ASubReportObj.ReportJSON) <> '' then
     begin
-      var Model := TReportSerializer.LoadFromJSON(ASubReportObj.ReportJSON);
+      Model := TReportSerializer.LoadFromJSON(ASubReportObj.ReportJSON);
       if Assigned(Model) then
         SubDesigner.FDesigner.LoadReport(Model, True);
     end
@@ -4834,15 +4771,7 @@ begin
       CurrentValue,
       AvailableFieldNames,
       KeyName,
-      function: TExpressionContext
-      begin
-        if Assigned(FDataSource1) then
-          Result.DataSet := FDataSource1.DataSet;
-        Result.PageNumber := 1;
-        Result.TotalPages := 1;
-        Result.ReportTitle := edtReportTitle.Text;
-        Result.ReportDate := Now;
-      end,
+      ExpressionPreviewContext,
       EditedValue) then
       Exit;
   finally
@@ -4947,30 +4876,90 @@ begin
     PropEditor,
     ARow,
     CurrentPropertyTarget,
-    procedure(AValue: Boolean)
-    begin
-      SetPropertyPanelDirty(AValue);
-    end,
-    procedure
-    begin
-      UpdateTitleBar;
-    end,
-    procedure
-    begin
-      UpdatePropertyPanel;
-    end,
-    procedure
-    begin
-      UpdateStatusBar;
-    end,
-    procedure
-    begin
-      RefreshReportStructure;
-    end,
-    procedure
-    begin
-      SyncReportStructureSelection;
-    end);
+    SetPropertyPanelDirty,
+    UpdateTitleBar,
+    UpdatePropertyPanel,
+    UpdateStatusBar,
+    RefreshReportStructure,
+    SyncReportStructureSelection);
+end;
+
+procedure TfrmMain.LoadRegressionReport(AFileName: string);
+begin
+  LoadDesignerReportFromFile(AFileName, True);
+end;
+
+procedure TfrmMain.ShowText(AMessage: string);
+begin
+  ShowMessage(AMessage);
+end;
+
+procedure TfrmMain.RebuildDesignerLayout;
+begin
+  if Assigned(FDesigner) then
+    FDesigner.RebuildLayout;
+end;
+
+procedure TfrmMain.SetCaption(const ATitle: string);
+begin
+  Caption := ATitle;
+end;
+
+procedure TfrmMain.EditCurrentProperty;
+begin
+  PropEditorDblClick(PropEditor);
+end;
+
+function TfrmMain.GetSampleDataSet: TDataSet;
+begin
+  Result := FSampleDataSet;
+end;
+
+function TfrmMain.DesignerReportJSON: string;
+begin
+  if Assigned(FDesigner) and Assigned(FDesigner.Report) then
+    Result := TReportSerializer.SaveToJSON(FDesigner.Report)
+  else
+    Result := '';
+end;
+
+function TfrmMain.EditRuleCondition(const ACurrent: string;
+  out ANew: string): Boolean;
+begin
+  ANew := ACurrent;
+  Result := TfrmTextExpressionEditor.EditValue('Rule condition', 'Expression',
+    AvailableFieldNames, ANew);
+end;
+
+function TfrmMain.ExpressionPreviewContext: TExpressionContext;
+begin
+  Result := Default(TExpressionContext);
+  if Assigned(FDataSource1) then
+    Result.DataSet := FDataSource1.DataSet;
+  Result.PageNumber := 1;
+  Result.TotalPages := 1;
+  Result.ReportTitle := edtReportTitle.Text;
+  Result.ReportDate := Now;
+end;
+
+function TfrmMain.RegisteredReportObjects: TArray<TReportObjectClass>;
+begin
+  Result := GetRegisteredReportObjects;
+end;
+
+function TfrmMain.BandCaption(ABandType: TReportBandType): string;
+begin
+  Result := BandTypeName(ABandType);
+end;
+
+function TfrmMain.RegressionReportPath(AFileName: string): string;
+begin
+  Result := GetRegressionReportPath(AFileName);
+end;
+
+procedure TfrmMain.OpenRegressionReportByName(AReportName: string);
+begin
+  OpenRegressionReport(AReportName);
 end;
 
 procedure TfrmMain.UseSampleDataSet;
@@ -4983,14 +4972,8 @@ begin
     FSampleDataSet,
     FDataSource1,
     FDesigner,
-    procedure
-    begin
-      RefreshFieldList;
-    end,
-    function(AFileName: string): string
-    begin
-      Result := GetRegressionReportPath(AFileName);
-    end);
+    RefreshFieldList,
+    RegressionReportPath);
 end;
 procedure TfrmMain.BuildInsertMenu;
 begin
@@ -5001,11 +4984,8 @@ begin
     FStructureTreeAddObjectItem,
     DynAddBandMenuClick,
     DynInsertMenuClick,
-    function: TArray<TReportObjectClass>
-    begin
-      Result := GetRegisteredReportObjects;
-    end,
-    BandTypeName);
+    RegisteredReportObjects,
+    BandCaption);
 end;
 
 procedure TfrmMain.DynAddBandMenuClick(Sender: TObject);

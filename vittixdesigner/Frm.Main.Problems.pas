@@ -3,10 +3,13 @@ unit Frm.Main.Problems;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.Graphics,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ENDIF}
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Graphics,
   Vittix.Report.Model,
   Vittix.Report.Bands,
   Vittix.Report.Objects;
@@ -40,9 +43,11 @@ procedure CollectReportProblems(
 implementation
 
 uses
+{$IFNDEF FPC}
   Winapi.Windows,
-  System.Math,
-  System.Types;
+{$ENDIF}
+  Math,
+  Types;
 
 function ProblemItemHeight(ACanvas: TCanvas; const AText: string;
   AWidth: Integer): Integer;

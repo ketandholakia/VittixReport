@@ -3,9 +3,9 @@ unit Frm.CommandPalette;
 interface
 
 uses
-  System.Classes,
-  Vcl.Forms,
-  Vcl.Menus,
+  Classes,
+  Forms,
+  Menus,
   Frm.Main.Theme;
 
 { Shows a modal, filterable command palette built from the leaf items of
@@ -24,11 +24,15 @@ procedure CollectPaletteEntries(AMainMenu: TMainMenu; ADest: TStrings);
 implementation
 
 uses
-  System.SysUtils,
-  System.Types,
+{$IFDEF FPC}
+  Windows, LCLProc, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Controls,
-  Vcl.StdCtrls;
+{$ENDIF}
+  SysUtils,
+  Types,
+  Controls,
+  StdCtrls;
 
 type
   TCommandPaletteForm = class(TForm)

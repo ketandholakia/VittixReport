@@ -12,12 +12,12 @@ unit Frm.Main.RuntimeDemoUI;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types, System.StrUtils,
-  System.Math, System.Variants, System.UITypes, System.IOUtils,
-  System.Generics.Collections, System.Generics.Defaults,
-  Vcl.Forms, Vcl.Controls, Vcl.ComCtrls, Vcl.StdCtrls, Vcl.ExtCtrls,
-  Vcl.Dialogs, Vcl.Graphics, Vcl.Clipbrd, Vcl.Menus,
-  Data.DB,
+  SysUtils, Classes, Types, StrUtils,
+  Math, Variants, System.UITypes, System.IOUtils,
+  Generics.Collections, Generics.Defaults,
+  Forms, Controls, ComCtrls, StdCtrls, ExtCtrls,
+  Dialogs, Graphics, Clipbrd, Menus,
+  DB,
   Vittix.Report.Model, Vittix.Report.Objects, Vittix.Report.Bands,
   Vittix.Report.PageSettings, Vittix.Report.Serializer,
   Vittix.Report.Context, Vittix.Report.Expressions, Vittix.Report.Scripting,
@@ -26,7 +26,13 @@ uses
   Vittix.Report.Objects.Barcode, Vittix.Report.Objects.Table,
   Vittix.Report.Objects.Chart, Vittix.Report.Objects.CrossTab,
   Vittix.Report.ScriptHost.Adapter,
-  Frm.Main.RuntimeDemo, Frm.Main.SampleHelpers;
+  Frm.Main.RuntimeDemo, Frm.Main.SampleHelpers
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF}
+{$IFDEF FPC}
+  , Vittix.Compat.Controls
+{$ENDIF};
 
 procedure RunRuntimeEventCallbackDemo(const AUseSampleDataSet: TProc;
   const AGetSampleDataSet: TFunc<TDataSet>;

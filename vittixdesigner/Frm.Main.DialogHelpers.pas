@@ -3,13 +3,17 @@ unit Frm.Main.DialogHelpers;
 interface
 
 uses
-  System.SysUtils,
-  Vcl.Dialogs;
+  SysUtils,
+  Dialogs;
 
 type
   { Runs the requested save and reports whether the document was actually
     written.  False = cancelled dialog or failed write (DP-24). }
+{$IFDEF FPC}
+  TSaveConfirmationFunc = function: Boolean of object;
+{$ELSE}
   TSaveConfirmationFunc = reference to function: Boolean;
+{$ENDIF}
 
 { Prompts to save when there are unsaved changes.  Returns True when the
   caller may proceed (no changes, chose "No", or the save completed); False

@@ -3,17 +3,20 @@ unit Frm.Main.ApplyHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Rtti,
-  System.Generics.Collections,
-  Vcl.ValEdit,
+  Classes,
+  SysUtils,
+  Rtti,
+  Generics.Collections,
+  ValEdit,
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.PropertyBridge,
   Vittix.Report.DesignerControl,
   Frm.Main.PropertyPanel,
-  Frm.Main.Commands;
+  Frm.Main.Commands
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure CapturePropertyChanges(AObj: TReportObject; APropEditor: TValueListEditor;
   out PropNames: TArray<string>; out OldByProp: TDictionary<string, TValue>);

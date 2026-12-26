@@ -3,9 +3,9 @@ unit Frm.Main.RuntimeDemo;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.StrUtils,
+  Classes,
+  SysUtils,
+  StrUtils,
   Vittix.Report.Context,
   Vittix.Report.Bands,
   Vittix.Report.Model,

@@ -35,6 +35,10 @@
         <UnitName Value="Vittix.Compat"/>
       </Item>
       <Item>
+        <Filename Value="..\..\source\Vittix.Compat.Controls.pas"/>
+        <UnitName Value="Vittix.Compat.Controls"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\source\Vittix.Compat.Graphics.pas"/>
         <UnitName Value="Vittix.Compat.Graphics"/>
       </Item>
@@ -71,6 +75,10 @@
         <UnitName Value="Vittix.Report.Bands"/>
       </Item>
       <Item>
+        <Filename Value="..\..\source\Vittix.Report.CommandDispatcher.pas"/>
+        <UnitName Value="Vittix.Report.CommandDispatcher"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\source\Vittix.Report.Component.pas"/>
         <UnitName Value="Vittix.Report.Component"/>
       </Item>
@@ -81,6 +89,18 @@
       <Item>
         <Filename Value="..\..\source\Vittix.Report.DataSources.pas"/>
         <UnitName Value="Vittix.Report.DataSources"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.DesignerControl.pas"/>
+        <UnitName Value="Vittix.Report.DesignerControl"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.DesignerInteraction.pas"/>
+        <UnitName Value="Vittix.Report.DesignerInteraction"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.DesignerInteractionController.pas"/>
+        <UnitName Value="Vittix.Report.DesignerInteractionController"/>
       </Item>
       <Item>
         <Filename Value="..\..\source\Vittix.Report.Engine.pas"/>
@@ -179,6 +199,10 @@
         <UnitName Value="Vittix.Report.LayoutCache"/>
       </Item>
       <Item>
+        <Filename Value="..\..\source\Vittix.Report.LayoutHelpers.pas"/>
+        <UnitName Value="Vittix.Report.LayoutHelpers"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\source\Vittix.Report.LayoutPagination.pas"/>
         <UnitName Value="Vittix.Report.LayoutPagination"/>
       </Item>
@@ -239,6 +263,10 @@
         <UnitName Value="Vittix.Report.PrintMapping"/>
       </Item>
       <Item>
+        <Filename Value="..\..\source\Vittix.Report.PropertyBridge.pas"/>
+        <UnitName Value="Vittix.Report.PropertyBridge"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\source\Vittix.Report.Renderer.pas"/>
         <UnitName Value="Vittix.Report.Renderer"/>
       </Item>
@@ -251,8 +279,16 @@
         <UnitName Value="Vittix.Report.Scripting"/>
       </Item>
       <Item>
+        <Filename Value="..\..\source\Vittix.Report.SelectionHelpers.pas"/>
+        <UnitName Value="Vittix.Report.SelectionHelpers"/>
+      </Item>
+      <Item>
         <Filename Value="..\..\source\Vittix.Report.Serializer.pas"/>
         <UnitName Value="Vittix.Report.Serializer"/>
+      </Item>
+      <Item>
+        <Filename Value="..\..\source\Vittix.Report.Toolbox.pas"/>
+        <UnitName Value="Vittix.Report.Toolbox"/>
       </Item>
       <Item>
         <Filename Value="..\..\source\Vittix.Report.TraversalDiagnostics.pas"/>

@@ -3,10 +3,10 @@
 interface
 
 uses
-  System.SysUtils,
-  System.Rtti,
-  System.TypInfo,
-  Vcl.ValEdit;
+  SysUtils,
+  Rtti,
+  TypInfo,
+  ValEdit;
 
 type
   TReportPropertyBridge = class
@@ -23,6 +23,11 @@ type
   end;
 
 implementation
+
+{$IFDEF FPC}
+uses
+  Vittix.Compat;
+{$ENDIF}
 
 { ================= Load → Grid ================= }
 
@@ -49,7 +54,11 @@ begin
 
       try
         V := P.GetValue(AObject);
+{$IFDEF FPC} // the LCL's InsertRow depends on the current row
+        AGrid.Strings.Add(P.Name + '=' + V.ToString);
+{$ELSE}
         AGrid.InsertRow(P.Name, V.ToString, True);
+{$ENDIF}
       except
         { skip unreadable props }
       end;
@@ -106,6 +115,12 @@ begin
         tkString, tkLString, tkWString, tkUString:
           P.SetValue(AObject, S);
 
+{$IFDEF FPC}
+        tkBool:
+          if SameText(S, 'True') or SameText(S, 'False') then
+            P.SetValue(AObject, SameText(S, 'True'));
+
+{$ENDIF}
         tkEnumeration:
           begin
             { GetEnumValue returns -1 for an unknown name. Writing that (or any

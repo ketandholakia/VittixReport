@@ -3,12 +3,15 @@ unit Frm.ImageEditor;
 interface
 
 uses
-  System.Classes,
-  Vcl.Controls,
-  Vcl.ExtCtrls,
-  Vcl.Forms,
-  Vcl.Graphics,
-  Vcl.StdCtrls;
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ENDIF}
+  Classes,
+  Controls,
+  ExtCtrls,
+  Forms,
+  Graphics,
+  StdCtrls;
 
 type
   TfrmImageEditor = class(TForm)
@@ -30,11 +33,16 @@ type
 implementation
 
 uses
+{$IFNDEF FPC}
   Winapi.Windows,
-  System.SysUtils,
-  Vcl.Clipbrd,
-  Vcl.Dialogs,
-  Vcl.ExtDlgs;
+{$ENDIF}
+  SysUtils,
+  Clipbrd,
+  Dialogs,
+  ExtDlgs
+{$IFDEF FPC}
+  , Vittix.Compat.Controls
+{$ENDIF};
 
 constructor TfrmImageEditor.CreateNew(AOwner: TComponent; Dummy: Integer);
 var

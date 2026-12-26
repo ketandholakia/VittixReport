@@ -3,8 +3,11 @@ unit Frm.ExpressionEditor;
 interface
 
 uses
-  System.SysUtils, System.Classes, Vcl.Forms, Vcl.Controls, 
-  Vcl.StdCtrls, Vcl.ExtCtrls;
+  SysUtils, Classes, Forms, Controls, 
+  StdCtrls, ExtCtrls
+{$IFDEF FPC}
+  , Vittix.Compat.Controls
+{$ENDIF};
 
 type
   TfrmExpressionEditor = class(TForm)

@@ -10,7 +10,7 @@ unit Frm.Preview.Find;
 interface
 
 uses
-  System.Types,
+  Types,
   Vittix.Report.Export.Commands;
 
 const
@@ -42,10 +42,13 @@ function StepMatchIndex(ACurrent, ACount: Integer; AForward: Boolean): Integer;
 implementation
 
 uses
-  System.SysUtils,
-  System.StrUtils,
-  System.Generics.Collections,
-  System.Generics.Defaults;
+  SysUtils,
+  StrUtils,
+  Generics.Collections,
+  Generics.Defaults
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 function CommandPlainText(ACmd: TReportExportTextCommand): string;
 var
@@ -59,6 +62,13 @@ begin
       Result := Result + ' '
     else
       Result := Result + ACmd.Runs[I].Text;
+end;
+
+function CompareHits(const A, B: TRect): Integer;
+begin
+  Result := A.Top - B.Top;
+  if Result = 0 then
+    Result := A.Left - B.Left;
 end;
 
 function FindInDocument(ADoc: TReportExportDocument; const AQuery: string;
@@ -95,13 +105,7 @@ begin
         if Hit then
           Hits.Add(TReportExportTextCommand(Cmd).Bounds);
       end;
-      Hits.Sort(TComparer<TRect>.Construct(
-        function(const A, B: TRect): Integer
-        begin
-          Result := A.Top - B.Top;
-          if Result = 0 then
-            Result := A.Left - B.Left;
-        end));
+      Hits.Sort(TComparer<TRect>.Construct(CompareHits));
       for I := 0 to Hits.Count - 1 do
       begin
         if N >= AMaxMatches then

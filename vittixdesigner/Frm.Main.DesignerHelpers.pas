@@ -3,7 +3,10 @@ unit Frm.Main.DesignerHelpers;
 interface
 
 uses
-  System.SysUtils;
+  SysUtils
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure HandleDesignerSelectionChanged(
   const AUpdatePropertyPanel: TProc;

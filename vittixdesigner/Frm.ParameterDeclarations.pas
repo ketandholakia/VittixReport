@@ -15,15 +15,17 @@ unit Frm.ParameterDeclarations;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
+  Classes,
+  SysUtils,
+{$IFNDEF FPC}
   System.UITypes,
-  Vcl.Controls,
-  Vcl.Dialogs,
-  Vcl.ExtCtrls,
-  Vcl.Forms,
-  Vcl.Grids,
-  Vcl.StdCtrls,
+{$ENDIF}
+  Controls,
+  Dialogs,
+  ExtCtrls,
+  Forms,
+  Grids,
+  StdCtrls,
   Frm.ParameterDeclarations.Helpers;
 
 type

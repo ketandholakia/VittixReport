@@ -43,8 +43,8 @@ procedure ExportPreviewDocument(ADocument: TReportExportDocument;
 implementation
 
 uses
-  System.SysUtils,
-  System.Classes,
+  SysUtils,
+  Classes,
   Frm.Preview.CopyText,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.Export.HTML,
@@ -113,20 +113,30 @@ begin
   end;
 end;
 
+type
+  TUtf8Lines = class(TStringList)
+    { The write step for WriteAtomic. }
+    procedure Save(AStream: TStream);
+  end;
+
+procedure TUtf8Lines.Save(AStream: TStream);
+begin
+{$IFDEF FPC}
+  WriteBOM := True; // as Delphi does
+{$ENDIF}
+  SaveToStream(AStream, TEncoding.UTF8);
+end;
+
 procedure SaveAsText(ADocument: TReportExportDocument; const AFileName: string);
 var
-  Lines: TStringList;
+  Lines: TUtf8Lines;
   TooLarge: Boolean;
 begin
-  Lines := TStringList.Create;
+  Lines := TUtf8Lines.Create;
   try
     // The size limit of Copy All protects the clipboard; a file has none.
     Lines.Text := DocumentToPlainText(ADocument, MaxInt, TooLarge);
-    TReportExportFileWriter.WriteAtomic(AFileName,
-      procedure(AStream: TStream)
-      begin
-        Lines.SaveToStream(AStream, TEncoding.UTF8);
-      end);
+    TReportExportFileWriter.WriteAtomic(AFileName, Lines.Save);
   finally
     Lines.Free;
   end;

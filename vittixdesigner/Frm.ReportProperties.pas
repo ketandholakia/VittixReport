@@ -3,11 +3,11 @@ unit Frm.ReportProperties;
 interface
 
 uses
-  System.Classes,
-  Vcl.Controls,
-  Vcl.StdCtrls,
-  Vcl.ExtCtrls,
-  Vcl.Forms;
+  Classes,
+  Controls,
+  StdCtrls,
+  ExtCtrls,
+  Forms;
 
 type
   TfrmReportProperties = class(TForm)
@@ -29,7 +29,11 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 procedure TfrmReportProperties.LoadValues(const ATitle, AAuthor,
   ADescription: string);

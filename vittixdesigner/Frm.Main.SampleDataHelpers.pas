@@ -3,19 +3,34 @@ unit Frm.Main.SampleDataHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  Data.DB,
+  Classes,
+  SysUtils,
+  DB,
+{$IFDEF FPC}
+  BufDataset,
+  Vittix.Compat,
+{$ELSE}
   FireDAC.Comp.Client,
   FireDAC.Stan.Intf,
   FireDAC.Stan.StorageJSON,
+{$ENDIF}
   Vittix.Report.DesignerControl;
 
-procedure CreateSampleDataSet(AOwner: TComponent; var ASampleDataSet: TFDMemTable);
-procedure ReloadSampleDataSet(AOwner: TComponent; var ASampleDataSet: TFDMemTable; const AGetRegressionReportPath: TFunc<string, string>);
+type
+{$IFDEF FPC}
+  TSampleDataSet = class(TBufDataset)
+  public
+    procedure EmptyDataSet;
+  end;
+{$ELSE}
+  TSampleDataSet = TFDMemTable;
+{$ENDIF}
+
+procedure CreateSampleDataSet(AOwner: TComponent; var ASampleDataSet: TSampleDataSet);
+procedure ReloadSampleDataSet(AOwner: TComponent; var ASampleDataSet: TSampleDataSet; const AGetRegressionReportPath: TFunc<string, string>);
 procedure UseSampleDataSet(
   AOwner: TComponent;
-  var ASampleDataSet: TFDMemTable;
+  var ASampleDataSet: TSampleDataSet;
   ADataSource: TDataSource;
   ADesigner: TVittixReportDesigner;
   const ARefreshFieldList: TProc;
@@ -25,8 +40,9 @@ implementation
 
 uses
   System.IOUtils,
-  System.DateUtils;
+  DateUtils;
 
+{$IFNDEF FPC}
 { M-20 / DP-25: writable per-user location for the generated sample data. }
 function SampleDataCachePath: string;
 var
@@ -38,11 +54,18 @@ begin
   Result := TPath.Combine(TPath.Combine(Base, 'VittixDesigner'),
     'sample_data.json');
 end;
+{$ELSE}
+procedure TSampleDataSet.EmptyDataSet;
+begin
+  Close;
+  CreateDataset;
+end;
+{$ENDIF}
 
-procedure CreateSampleDataSet(AOwner: TComponent; var ASampleDataSet: TFDMemTable);
+procedure CreateSampleDataSet(AOwner: TComponent; var ASampleDataSet: TSampleDataSet);
 begin
   if not Assigned(ASampleDataSet) then
-    ASampleDataSet := TFDMemTable.Create(AOwner);
+    ASampleDataSet := TSampleDataSet.Create(AOwner);
 
   with ASampleDataSet.FieldDefs do
   begin
@@ -62,7 +85,7 @@ begin
   ASampleDataSet.CreateDataSet;
 end;
 
-procedure ReloadSampleDataSet(AOwner: TComponent; var ASampleDataSet: TFDMemTable; const AGetRegressionReportPath: TFunc<string, string>);
+procedure ReloadSampleDataSet(AOwner: TComponent; var ASampleDataSet: TSampleDataSet; const AGetRegressionReportPath: TFunc<string, string>);
 const
   SampleRowCount = 150;
   ImagePathHint = 'D:\test\sample.bmp';
@@ -101,10 +124,12 @@ var
   ImagePath: string;
   BarcodeValue: string;
   Remarks: string;
+{$IFNDEF FPC}
   JsonFile: string;
+{$ENDIF}
 begin
   if not Assigned(ASampleDataSet) then
-    ASampleDataSet := TFDMemTable.Create(AOwner);
+    ASampleDataSet := TSampleDataSet.Create(AOwner);
 
   if not ASampleDataSet.Active then
     CreateSampleDataSet(AOwner, ASampleDataSet);
@@ -112,6 +137,7 @@ begin
   if not Assigned(AGetRegressionReportPath) then
     Exit;
 
+{$IFNDEF FPC} // FireDAC's file format; elsewhere the rows are always generated
   JsonFile := AGetRegressionReportPath('sample_data.json');
   if not TFile.Exists(JsonFile) then
     // M-20 / DP-25: never write into the install directory; fall back to
@@ -129,6 +155,7 @@ begin
         ASampleDataSet.EmptyDataSet;
     end;
   end;
+{$ENDIF}
 
   ASampleDataSet.DisableControls;
   try
@@ -191,6 +218,7 @@ begin
     ASampleDataSet.EnableControls;
   end;
 
+{$IFNDEF FPC}
   // M-20 / DP-25: cache under %LOCALAPPDATA%\VittixDesigner; a read-only
   // install directory or a full disk must not abort startup.
   try
@@ -200,12 +228,13 @@ begin
   except
     // Non-fatal: the in-memory sample data stays usable for this session.
   end;
+{$ENDIF}
   ASampleDataSet.First;
 end;
 
 procedure UseSampleDataSet(
   AOwner: TComponent;
-  var ASampleDataSet: TFDMemTable;
+  var ASampleDataSet: TSampleDataSet;
   ADataSource: TDataSource;
   ADesigner: TVittixReportDesigner;
   const ARefreshFieldList: TProc;

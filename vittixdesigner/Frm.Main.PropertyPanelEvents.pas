@@ -3,11 +3,18 @@ unit Frm.Main.PropertyPanelEvents;
 interface
 
 uses
-  System.SysUtils,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Controls,
-  Vcl.Grids,
-  Vcl.ValEdit;
+{$ENDIF}
+  SysUtils,
+  Controls,
+  Grids,
+  ValEdit
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure HandlePropEditorKeyDown(
   APropEditor: TValueListEditor;

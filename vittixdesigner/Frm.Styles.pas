@@ -18,17 +18,19 @@ unit Frm.Styles;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Types,
+  Classes,
+  SysUtils,
+  Types,
+{$IFNDEF FPC}
   System.UITypes,
-  Vcl.Controls,
-  Vcl.Dialogs,
-  Vcl.ExtCtrls,
-  Vcl.Forms,
-  Vcl.Graphics,
-  Vcl.Grids,
-  Vcl.StdCtrls,
+{$ENDIF}
+  Controls,
+  Dialogs,
+  ExtCtrls,
+  Forms,
+  Graphics,
+  Grids,
+  StdCtrls,
   Frm.Styles.Helpers;
 
 type
@@ -284,7 +286,7 @@ begin
   // Default drawing has painted the text; add a small swatch at the right edge.
   if TryStyleTextToColor(FGrid.Cells[ACol, ARow], C) and (C <> clNone) then
   begin
-    Sw := System.Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
+    Sw := Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
       Rect.Bottom - 3);
     FGrid.Canvas.Brush.Color := C;
     FGrid.Canvas.Pen.Color := clGray;

@@ -3,9 +3,12 @@ unit Frm.ExpressionHelper;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types, System.Generics.Collections, System.Variants,
-  Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ExtCtrls, Vcl.Graphics,
-  Vittix.Report.Context, Vittix.Report.Expressions;
+  SysUtils, Classes, Types, Generics.Collections, Variants,
+  Forms, Controls, StdCtrls, ExtCtrls, Graphics,
+  Vittix.Report.Context, Vittix.Report.Expressions
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 type
   TfrmExpressionHelper = class(TForm)
@@ -56,10 +59,14 @@ var
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 uses
-  Vcl.Dialogs;
+  Dialogs;
 
 const
   CMaxRecentItems = 20;

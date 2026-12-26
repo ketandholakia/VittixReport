@@ -17,8 +17,8 @@
 interface
 
 uses
-  System.SysUtils, System.Classes,
-  Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ExtCtrls,
+  SysUtils, Classes,
+  Forms, Controls, StdCtrls, ExtCtrls,
   Vittix.Report.PageSettings;
 
 type
@@ -75,7 +75,11 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 function IfThen(Cond: Boolean; A, B: TReportOrientation): TReportOrientation; forward;
 
@@ -165,6 +169,7 @@ end;
 procedure TfrmPageSettings.UpdatePreview;
 var
   PS: TReportPageSettings;
+  M: TReportMargins;
   W, H, CW, CH: Integer;
 begin
   PS := TReportPageSettings.Create;
@@ -173,7 +178,6 @@ begin
     PS.Orientation  := IfThen(rdbLandscape.Checked, orLandscape, orPortrait);
     PS.CustomWidth  := StrToIntDef(edtCustomW.Text, 793);
     PS.CustomHeight := StrToIntDef(edtCustomH.Text, 1122);
-    var M: TReportMargins;
     M.Left   := StrToIntDef(edtLeft.Text,   40);
     M.Top    := StrToIntDef(edtTop.Text,    40);
     M.Right  := StrToIntDef(edtRight.Text,  40);

@@ -17,9 +17,16 @@ unit Frm.About;
 interface
 
 uses
-  System.Classes,
-  Vcl.Controls, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics, Vcl.StdCtrls,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ENDIF}
+  Classes,
+  Controls, ExtCtrls, Forms, Graphics, StdCtrls,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics;
+{$ELSE}
   Vcl.Imaging.pngimage;
+{$ENDIF}
 
 type
   TfrmAbout = class(TForm)
@@ -56,13 +63,19 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 uses
+{$IFNDEF FPC}
   Winapi.Windows,
-  System.SysUtils,
-  System.DateUtils,
-  Vcl.Clipbrd;
+{$ENDIF}
+  SysUtils,
+  DateUtils,
+  Clipbrd;
 
 const
   { Resource name of the designer logo, embedded from \branding by
@@ -207,12 +220,20 @@ end;
 
 function TfrmAbout.EngineText: string;
 begin
+{$IFDEF FPC}
+  Result := 'VittixReport (LCL component library)';
+{$ELSE}
   Result := 'VittixReport (VCL component library)';
+{$ENDIF}
 end;
 
 function TfrmAbout.CompilerText: string;
 begin
+{$IFDEF FPC}
+  Result := 'Free Pascal ' + {$I %FPCVERSION%};
+{$ELSE}
   Result := Format('Delphi - RTL %.1f compiled', [RTLVersion]);
+{$ENDIF}
 end;
 
 function TfrmAbout.PlatformText: string;

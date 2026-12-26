@@ -3,17 +3,20 @@ unit Frm.Main.FontEditHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Variants,
-  Vcl.Graphics,
-  Vcl.StdCtrls,
-  Vcl.Dialogs,
+  Classes,
+  SysUtils,
+  Variants,
+  Graphics,
+  StdCtrls,
+  Dialogs,
   Vittix.Report.DesignerControl,
   Vittix.Report.Model,
   Vittix.Report.Objects,
-  Vcl.ValEdit,
-  Frm.Main.Commands;
+  ValEdit,
+  Frm.Main.Commands
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 function EditFontPropertyRow(
   AOwner: TComponent;

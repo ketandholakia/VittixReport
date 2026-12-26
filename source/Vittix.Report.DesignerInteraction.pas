@@ -3,11 +3,15 @@ unit Vittix.Report.DesignerInteraction;
 interface
 
 uses
-  System.Math,
-  System.Types,
-  System.Generics.Collections,
-  Vcl.Graphics,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+  Math,
+  Types,
+  Generics.Collections,
+  Graphics,
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,

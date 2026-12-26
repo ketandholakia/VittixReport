@@ -16,9 +16,9 @@
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types,
-  Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls,
-  Vcl.ExtCtrls, Vcl.Dialogs, Vcl.Graphics,
+  SysUtils, Classes, Types,
+  Forms, Controls, StdCtrls, ComCtrls,
+  ExtCtrls, Dialogs, Graphics,
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
@@ -92,10 +92,14 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 uses
-  Vcl.ActnList;
+  ActnList;
 
 function BandTypeToStr(BT: TReportBandType): string; forward;
 
@@ -353,7 +357,7 @@ end;
 
 procedure TfrmBandManager.btnMoveUpClick(Sender: TObject);
 var
-  Idx: Integer;
+  Idx, RealIdx: Integer;
   Obj: TReportObject;
 begin
   if not Assigned(FReport) then Exit;
@@ -361,7 +365,7 @@ begin
   Idx := lstBands.ItemIndex;
   if Idx <= 0 then Exit;
   // Find position in FReport.Objects and swap with previous band
-  var RealIdx := FReport.Objects.IndexOf(SelectedBand);
+  RealIdx := FReport.Objects.IndexOf(SelectedBand);
   if RealIdx <= 0 then Exit;
   Obj := FReport.Objects.Extract(FReport.Objects[RealIdx]);
   FReport.Objects.Insert(RealIdx - 1, Obj);
@@ -371,14 +375,14 @@ end;
 
 procedure TfrmBandManager.btnMoveDownClick(Sender: TObject);
 var
-  Idx   : Integer;
+  Idx, RealIdx: Integer;
   Obj   : TReportObject;
 begin
   if not Assigned(FReport) then Exit;
   ApplyCurrentBandEdits;
   Idx := lstBands.ItemIndex;
   if Idx >= lstBands.Count - 1 then Exit;
-  var RealIdx := FReport.Objects.IndexOf(SelectedBand);
+  RealIdx := FReport.Objects.IndexOf(SelectedBand);
   if RealIdx >= FReport.Objects.Count - 1 then Exit;
   Obj := FReport.Objects.Extract(FReport.Objects[RealIdx]);
   FReport.Objects.Insert(RealIdx + 1, Obj);

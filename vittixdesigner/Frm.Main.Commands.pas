@@ -3,10 +3,10 @@ unit Frm.Main.Commands;
 interface
 
 uses
-  System.Classes,
-  System.Rtti,
-  Vcl.Graphics,
-  Vcl.StdCtrls,
+  Classes,
+  Rtti,
+  Graphics,
+  StdCtrls,
   Vittix.Report.Model,
   Vittix.Report.Engine,
   Vittix.Report.DesignerControl,
@@ -14,7 +14,10 @@ uses
   Vittix.Report.PageSettings,
   Vittix.Report.Renderer,
   Vittix.Report.Serializer,
-  Vittix.Report.Undo;
+  Vittix.Report.Undo
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 type
   TPropertyBatchChangeCommand = class(TUndoableAction)

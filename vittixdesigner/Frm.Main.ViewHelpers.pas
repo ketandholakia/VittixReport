@@ -3,8 +3,8 @@ unit Frm.Main.ViewHelpers;
 interface
 
 uses
-  System.SysUtils,
-  Vcl.ComCtrls,
+  SysUtils,
+  ComCtrls,
   Vittix.Report.DesignerControl,
   Vittix.Report.Objects;
 
@@ -35,7 +35,7 @@ function SelectionStatusText(AObj: TReportObject): string;
 implementation
 
 uses
-  System.StrUtils,
+  StrUtils,
   Vittix.Report.Bands,
   Frm.Main.Helpers,
   Frm.Main.Structure;

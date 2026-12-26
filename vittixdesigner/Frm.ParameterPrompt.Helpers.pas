@@ -12,8 +12,8 @@ unit Frm.ParameterPrompt.Helpers;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
+  SysUtils,
+  Classes,
   Vittix.Report.Model;
 
 type

@@ -20,19 +20,25 @@ unit Frm.StyleRules;
 interface
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  System.Classes,
-  System.SysUtils,
-  System.Types,
+{$ENDIF}
+  Classes,
+  SysUtils,
+  Types,
+{$IFNDEF FPC}
   System.UITypes,
-  Vcl.Controls,
-  Vcl.Dialogs,
-  Vcl.ExtCtrls,
-  Vcl.Forms,
-  Vcl.Graphics,
-  Vcl.Grids,
-  Vcl.Menus,
-  Vcl.StdCtrls,
+{$ENDIF}
+  Controls,
+  Dialogs,
+  ExtCtrls,
+  Forms,
+  Graphics,
+  Grids,
+  Menus,
+  StdCtrls,
   Vittix.Report.Context,
   Vittix.Report.Expression.Mode,
   Frm.Styles.Helpers,
@@ -40,8 +46,13 @@ uses
 
 type
   { Opens the expression editor for a condition; returns False when cancelled. }
+{$IFDEF FPC}
+  TEditConditionFunc = function(const ACurrent: string;
+    out ANew: string): Boolean of object;
+{$ELSE}
   TEditConditionFunc = reference to function(const ACurrent: string;
     out ANew: string): Boolean;
+{$ENDIF}
 
   TfrmStyleRules = class(TForm)
   private
@@ -391,7 +402,7 @@ begin
   if (ARow < 1) or not (ACol in [COL_FONT, COL_BACK, COL_BORDER]) then Exit;
   if TryStyleTextToColor(FGrid.Cells[ACol, ARow], C) and (C <> clNone) then
   begin
-    Sw := System.Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
+    Sw := Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
       Rect.Bottom - 3);
     FGrid.Canvas.Brush.Color := C;
     FGrid.Canvas.Pen.Color := clGray;

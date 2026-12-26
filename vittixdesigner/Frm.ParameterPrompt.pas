@@ -14,7 +14,7 @@ unit Frm.ParameterPrompt;
 interface
 
 uses
-  System.Classes,
+  Classes,
   Vittix.Report.Model;
 
 { Shows the prompt for AModel's declared parameters. On OK fills AParameters
@@ -25,12 +25,14 @@ function PromptForParameters(AModel: TReportModel;
 implementation
 
 uses
-  System.SysUtils,
+  SysUtils,
+{$IFNDEF FPC}
   System.UITypes,
-  Vcl.Controls,
-  Vcl.Dialogs,
-  Vcl.Forms,
-  Vcl.StdCtrls,
+{$ENDIF}
+  Controls,
+  Dialogs,
+  Forms,
+  StdCtrls,
   Frm.ParameterPrompt.Helpers;
 
 type

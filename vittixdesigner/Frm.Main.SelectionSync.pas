@@ -3,11 +3,11 @@ unit Frm.Main.SelectionSync;
 interface
 
 uses
-  System.Classes,
-  System.Types,
-  Vcl.ComCtrls,
-  Vcl.Controls,
-  Vcl.Forms,
+  Classes,
+  Types,
+  ComCtrls,
+  Controls,
+  Forms,
   Vittix.Report.DesignerControl,
   Vittix.Report.Objects;
 
@@ -40,7 +40,7 @@ procedure StructureTreeMouseDown(
 implementation
 
 uses
-  System.SysUtils;
+  SysUtils;
 
 function FindNodeByData(ATree: TTreeView; AData: Pointer): TTreeNode;
 var

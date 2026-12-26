@@ -35,11 +35,17 @@ unit Frm.Preview;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Types,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ENDIF}
+  SysUtils, Classes, Types,
   Vittix.Designer.IconLoader,
-  Vcl.Forms, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls,
-  Vcl.ExtCtrls, Vcl.Buttons, Vcl.Dialogs, Vcl.ImgList, Vcl.Graphics, Vcl.Menus,
-  Data.DB,
+  Forms, Controls, StdCtrls, ComCtrls,
+  ExtCtrls, Buttons, Dialogs, ImgList, Graphics, Menus,
+{$IFDEF FPC}
+  PrintersDlgs, Vittix.Compat.Controls,
+{$ENDIF}
+  DB,
   Vittix.Report.Engine,
   Vittix.Report.Interfaces,
   Vittix.Report.Export.Commands,
@@ -47,7 +53,8 @@ uses
   Vittix.Report.Renderer,
   Vittix.Report.Preview,
   Frm.Preview.Find,
-  Frm.Preview.CopyText;
+  Frm.Preview.CopyText,
+  Frm.Preview.Email;
 
 type
   { Page-navigation glyphs drawn at runtime, because the shared designer icon
@@ -177,6 +184,7 @@ type
     procedure ClearFind;
     procedure RunFind;
     procedure GoToMatch(AIndex: Integer);
+    function SendMail(const AFileName, ASubject: string): TPreviewMailResult;
     procedure FindStep(AForward: Boolean);
     procedure FindEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FindEditChange(Sender: TObject);
@@ -187,9 +195,9 @@ type
     // click before OnKeyDown runs; intercept it while the find bar is open.
     procedure CMDialogKey(var Message: TCMDialogKey); message CM_DIALOGKEY;
 
-    function  CreateNavGlyph(AKind: TVittixPreviewNavGlyph): Vcl.Graphics.TBitmap;
+    function  CreateNavGlyph(AKind: TVittixPreviewNavGlyph): Graphics.TBitmap;
     function  AddNavGlyph(AKind: TVittixPreviewNavGlyph): Integer;
-    procedure RecolorMaskedIcon(ABitmap: Vcl.Graphics.TBitmap; AColor: TColor);
+    procedure RecolorMaskedIcon(ABitmap: Graphics.TBitmap; AColor: TColor);
 
   public
     // AParameters (optional): Name=Value runtime parameters for the render;
@@ -200,17 +208,24 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 uses
-  System.UITypes,
-  Vcl.Clipbrd,
-  Vcl.Printers,
+{$IFNDEF FPC}
   Winapi.Windows,
+{$ENDIF}
+{$IFNDEF FPC}
+  System.UITypes,
+{$ENDIF}
+  Clipbrd,
+  Printers,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.PrintMapping,
-  Frm.Preview.ExportHelpers,
-  Frm.Preview.Email;
+  Frm.Preview.ExportHelpers;
 
 
 type
@@ -344,7 +359,7 @@ end;
 
 { Paints every non-mask pixel with AColor, keeping the mask intact, so a dark
   glyph can be re-keyed for a coloured button. }
-procedure TfrmPreview.RecolorMaskedIcon(ABitmap: Vcl.Graphics.TBitmap;
+procedure TfrmPreview.RecolorMaskedIcon(ABitmap: Graphics.TBitmap;
   AColor: TColor);
 var
   Px: PBgrIcon;
@@ -358,6 +373,9 @@ begin
   R := GetRValue(AColor);
   G := GetGValue(AColor);
   B := GetBValue(AColor);
+{$IFDEF FPC}
+  ABitmap.BeginUpdate;
+{$ENDIF}
   for Y := 0 to ABitmap.Height - 1 do
   begin
     Px := PBgrIcon(ABitmap.ScanLine[Y]);
@@ -372,11 +390,14 @@ begin
       Inc(Px);
     end;
   end;
+{$IFDEF FPC}
+  ABitmap.EndUpdate;
+{$ENDIF}
 end;
 
-function TfrmPreview.CreateNavGlyph(AKind: TVittixPreviewNavGlyph): Vcl.Graphics.TBitmap;
+function TfrmPreview.CreateNavGlyph(AKind: TVittixPreviewNavGlyph): Graphics.TBitmap;
 var
-  Scratch: Vcl.Graphics.TBitmap;
+  Scratch: Graphics.TBitmap;
   C: TCanvas;
   Src, Dst: PBgrIcon;
   X, Y, Lum: Integer;
@@ -386,7 +407,7 @@ begin
   // Draw onto a scratch bitmap, then transfer into a 24bpp bitmap that uses the
   // mask colour for the paper. That is the same shape the PNG icons are loaded
   // in, and the only form TImageList.AddMasked keys on reliably.
-  Scratch := Vcl.Graphics.TBitmap.Create;
+  Scratch := Graphics.TBitmap.Create;
   try
     Scratch.PixelFormat := pf24bit;
     Scratch.SetSize(24, 24);
@@ -438,9 +459,13 @@ begin
     MaskG := GetGValue(IconMaskColor);
     MaskB := GetBValue(IconMaskColor);
 
-    Result := Vcl.Graphics.TBitmap.Create;
+    Result := Graphics.TBitmap.Create;
     Result.PixelFormat := pf24bit;
     Result.SetSize(24, 24);
+{$IFDEF FPC}
+    Scratch.BeginUpdate;
+    Result.BeginUpdate;
+{$ENDIF}
     for Y := 0 to 23 do
     begin
       Src := PBgrIcon(Scratch.ScanLine[Y]);
@@ -464,6 +489,10 @@ begin
         Inc(Dst);
       end;
     end;
+{$IFDEF FPC}
+    Result.EndUpdate;
+    Scratch.EndUpdate;
+{$ENDIF}
   finally
     Scratch.Free;
   end;
@@ -471,7 +500,7 @@ end;
 
 function TfrmPreview.AddNavGlyph(AKind: TVittixPreviewNavGlyph): Integer;
 var
-  Bmp: Vcl.Graphics.TBitmap;
+  Bmp: Graphics.TBitmap;
 begin
   Bmp := CreateNavGlyph(AKind);
   try
@@ -485,7 +514,7 @@ procedure TfrmPreview.SetupIcons;
 var
   Idx: Integer;
   Btn: TSpeedButton;
-  Bmp: Vcl.Graphics.TBitmap;
+  Bmp: Graphics.TBitmap;
 begin
   // 24bpp + colour-keyed masks, deliberately not cd32Bit:
   //  * AddMasked only honours the colour key below 32bpp, and
@@ -495,14 +524,18 @@ begin
   //    report are disabled, so this shows up immediately).
   ilIcons.Width        := 24;
   ilIcons.Height       := 24;
+{$IFNDEF FPC}
   ilIcons.ColorDepth   := cd24Bit;
   ilIcons.DrawingStyle := dsTransparent;
+{$ENDIF}
   ilIcons.Clear;
 
   ilIconsLight.Width        := 24;
   ilIconsLight.Height       := 24;
+{$IFNDEF FPC}
   ilIconsLight.ColorDepth   := cd24Bit;
   ilIconsLight.DrawingStyle := dsTransparent;
+{$ENDIF}
   ilIconsLight.Clear;
 
   // Point the toolbar buttons at the lists built below.
@@ -548,6 +581,13 @@ begin
   finally
     Bmp.Free;
   end;
+{$IFDEF FPC}
+  // The faded copy follows each icon in the list.
+  for Btn in [btnFirst, btnPrev, btnNext, btnLast, btnGoToPage,
+              btnZoomIn, btnZoomOut, btnFitWidth, btnFitPage, btnSavePDF,
+              btnEmail, btnPrint] do
+    Btn.DisabledImageIndex := Btn.ImageIndex + 1;
+{$ENDIF}
 end;
 
 { =========================================================================== }
@@ -1021,6 +1061,13 @@ begin
   end;
 end;
 
+function TfrmPreview.SendMail(const AFileName,
+  ASubject: string): TPreviewMailResult;
+begin
+  Screen.Cursor := crDefault;
+  Result := SendByMapi(Handle, AFileName, ASubject);
+end;
+
 procedure TfrmPreview.btnEmailClick(Sender: TObject);
 var
   FileName: string;
@@ -1035,11 +1082,7 @@ begin
   try
     try
       case EmailPreviewDocument(FExportDocument, FReportTitle, PreviewMailFolder,
-        function(const AFileName, ASubject: string): TPreviewMailResult
-        begin
-          Screen.Cursor := crDefault;
-          Result := SendByMapi(Handle, AFileName, ASubject);
-        end, FileName) of
+        SendMail, FileName) of
         pmrHandedOver: SetStatusText('Passed to your mail program.');
         pmrCancelled:  SetStatusText('Email cancelled.');
       else
@@ -1360,7 +1403,7 @@ begin
     Exit;
   Pad := MulDiv(8, PixelsPerInch, 96);
   NumH := MulDiv(20, PixelsPerInch, 96);
-  Box := System.Types.Rect(Rect.Left + Pad, Rect.Top + Pad,
+  Box := Types.Rect(Rect.Left + Pad, Rect.Top + Pad,
     Rect.Right - Pad, Rect.Bottom - NumH);
   Preview.PaintPageThumbnail(Cv, Box, Index);
   if Selected then
@@ -1371,7 +1414,7 @@ begin
     Cv.Rectangle(Box.Left - 3, Box.Top - 3, Box.Right + 3, Box.Bottom + 3);
     Cv.Pen.Width := 1;
   end;
-  NumR := System.Types.Rect(Rect.Left, Rect.Bottom - NumH, Rect.Right, Rect.Bottom);
+  NumR := Types.Rect(Rect.Left, Rect.Bottom - NumH, Rect.Right, Rect.Bottom);
   Cv.Brush.Style := bsClear;
   Cv.Font.Color := clWindowText;
   if Selected then

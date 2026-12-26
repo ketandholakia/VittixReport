@@ -3,16 +3,19 @@ unit DesignerPreferences;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Types,
+  Classes,
+  SysUtils,
+  Types,
   System.IOUtils,
-  System.Generics.Collections,
-  System.IniFiles,
+  Generics.Collections,
+  IniFiles,
   System.NetEncoding,
-  Vcl.Controls,
-  Vcl.Forms,
-  Vcl.Graphics,
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
+  Controls,
+  Forms,
+  Graphics,
   Vittix.Report.DesignerControl,
   Frm.DataConnection.Helpers;
 
@@ -356,7 +359,8 @@ begin
     // The query is encoded because an INI value cannot span lines.
     Encoded := Ini.ReadString('DataConnection', 'Query', '');
     try
-      ASettings.SQL := TNetEncoding.Base64String.Decode(Encoded);
+      ASettings.SQL := TEncoding.UTF8.GetString(
+        TNetEncoding.Base64.DecodeStringToBytes(Encoded));
     except
       ASettings.SQL := ''; // a hand-edited value must not stop the dialog
     end;
@@ -382,7 +386,8 @@ begin
     Ini.WriteString('DataConnection', 'User', ASettings.UserName);
     Ini.WriteString('DataConnection', 'ClientLibrary', ASettings.ClientLibrary);
     Ini.WriteString('DataConnection', 'Query',
-      TNetEncoding.Base64String.Encode(ASettings.SQL));
+      StringReplace(TNetEncoding.Base64.EncodeBytesToString(
+        TEncoding.UTF8.GetBytes(ASettings.SQL)), sLineBreak, '', [rfReplaceAll]));
   finally
     ReleaseIni(Ini, OwnsIni, True);
   end;

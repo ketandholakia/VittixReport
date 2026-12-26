@@ -3,12 +3,12 @@ unit Frm.Main.PropertyEditorHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Rtti,
-  System.TypInfo,
-  Vcl.ValEdit,
-  Vcl.Grids,
+  Classes,
+  SysUtils,
+  Rtti,
+  TypInfo,
+  ValEdit,
+  Grids,
   Vittix.Report.Objects;
 
 procedure ConfigurePropertyEditors(APropEditor: TValueListEditor; AObj: TReportObject;
@@ -17,7 +17,10 @@ procedure ConfigurePropertyEditors(APropEditor: TValueListEditor; AObj: TReportO
 implementation
 
 uses
-  Frm.Main.PropertyHelpers;
+  Frm.Main.PropertyHelpers
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure ConfigurePropertyEditors(APropEditor: TValueListEditor; AObj: TReportObject;
   const AFieldNames: TArray<string>);

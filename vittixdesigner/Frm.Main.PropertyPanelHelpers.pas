@@ -3,11 +3,11 @@ unit Frm.Main.PropertyPanelHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  Vcl.ComCtrls,
-  Vcl.StdCtrls,
-  Vcl.ValEdit,
+  Classes,
+  SysUtils,
+  ComCtrls,
+  StdCtrls,
+  ValEdit,
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,

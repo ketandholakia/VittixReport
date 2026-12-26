@@ -14,8 +14,11 @@ unit Frm.ParameterDeclarations.Helpers;
 interface
 
 uses
-  System.SysUtils,
-  System.Character,
+  SysUtils,
+  Character,
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Model;
 
 type

@@ -3,10 +3,13 @@ unit Vittix.Report.LayoutHelpers;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Generics.Collections,
-  System.Generics.Defaults,
+  SysUtils,
+  Classes,
+  Generics.Collections,
+  Generics.Defaults,
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,

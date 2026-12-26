@@ -8,7 +8,7 @@ function ExpressionHelpText: string;
 implementation
 
 uses
-  System.SysUtils;
+  SysUtils;
 
 function KeyboardShortcutsText: string;
 begin

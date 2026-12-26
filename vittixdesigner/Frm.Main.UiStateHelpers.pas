@@ -3,14 +3,18 @@ unit Frm.Main.UiStateHelpers;
 interface
 
 uses
-  System.Classes,
-  Vcl.Controls,
-  Vcl.StdCtrls,
-  Vcl.ComCtrls,
-  Vcl.Menus;
+  Classes,
+  Controls,
+  StdCtrls,
+  ComCtrls,
+  Menus;
 
 type
+{$IFDEF FPC}
+  TTitleBarCaptionProc = procedure(const ATitle: string) of object;
+{$ELSE}
   TTitleBarCaptionProc = reference to procedure(const ATitle: string);
+{$ENDIF}
 
 procedure UpdateTitleBarText(
   const ACurrentFile: string;
@@ -30,7 +34,7 @@ procedure ConfigureLayoutGuidance(
 implementation
 
 uses
-  System.SysUtils;
+  SysUtils;
 
 procedure UpdateTitleBarText(
   const ACurrentFile: string;

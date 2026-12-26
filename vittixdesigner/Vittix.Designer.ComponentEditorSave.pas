@@ -10,7 +10,7 @@ function TrySaveComponentEditorOutput(AReport: TReportModel;
 
 implementation
 
-uses System.SysUtils, Vittix.Report.FileSave;
+uses SysUtils, Vittix.Report.FileSave;
 
 function TrySaveComponentEditorOutput(AReport: TReportModel;
   const APath: string; var AModified: Boolean; out AError: string): Boolean;

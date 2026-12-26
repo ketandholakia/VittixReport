@@ -3,8 +3,15 @@ unit Frm.Main.PropertyPanelActions;
 interface
 
 uses
-  System.SysUtils,
-  Winapi.Windows;
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
+  Winapi.Windows,
+{$ENDIF}
+  SysUtils
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure HandleZoomApply(const AApplyZoom: TProc);
 procedure HandleZoomToolbarChange(const AApplyToolbarZoomSelection: TProc);
