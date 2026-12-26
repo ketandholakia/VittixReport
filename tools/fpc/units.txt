@@ -1,8 +1,12 @@
 Vittix.Report.Aggregates
 Vittix.Report.Bands
+Vittix.Report.CommandDispatcher
 Vittix.Report.Component
 Vittix.Report.Context
 Vittix.Report.DataSources
+Vittix.Report.DesignerControl
+Vittix.Report.DesignerInteraction
+Vittix.Report.DesignerInteractionController
 Vittix.Report.Engine
 Vittix.Report.Export.CSV
 Vittix.Report.Export.Commands
@@ -27,6 +31,7 @@ Vittix.Report.FileSave
 Vittix.Report.Interfaces
 Vittix.Report.LayoutBookmarks
 Vittix.Report.LayoutCache
+Vittix.Report.LayoutHelpers
 Vittix.Report.LayoutPagination
 Vittix.Report.LoadResult
 Vittix.Report.MemoExport
@@ -42,10 +47,13 @@ Vittix.Report.PagePlanner
 Vittix.Report.PageSettings
 Vittix.Report.Preview
 Vittix.Report.PrintMapping
+Vittix.Report.PropertyBridge
 Vittix.Report.Renderer
 Vittix.Report.ScriptHost.Adapter
 Vittix.Report.Scripting
+Vittix.Report.SelectionHelpers
 Vittix.Report.Serializer
+Vittix.Report.Toolbox
 Vittix.Report.TraversalDiagnostics
 Vittix.Report.Undo
 Vittix.Report.UserDataSet

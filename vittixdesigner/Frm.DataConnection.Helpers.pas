@@ -9,9 +9,16 @@ unit Frm.DataConnection.Helpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  Data.DB,
+  Classes,
+  SysUtils,
+  DB,
+{$IFDEF FPC}
+  SQLDB,
+  SQLite3Conn,
+  SQLite3Dyn,
+  IBConnection,
+  IBase60Dyn,
+{$ELSE}
   FireDAC.Stan.Intf,
   FireDAC.Stan.Def,
   FireDAC.Stan.Option,
@@ -25,6 +32,7 @@ uses
   FireDAC.DApt,
   FireDAC.VCLUI.Wait,
   FireDAC.Comp.Client,
+{$ENDIF}
   Vittix.Report.DesignerControl;
 
 type
@@ -43,18 +51,29 @@ type
     ClientLibrary: string; // Firebird; empty = the default fbclient.dll
   end;
 
+{$IFDEF FPC}
+  TDesignerSqlConnection = TSQLConnection;
+  TDesignerSqlQuery = TSQLQuery;
+{$ELSE}
+  TDesignerSqlConnection = TFDConnection;
+  TDesignerSqlQuery = TFDQuery;
+{$ENDIF}
+
   { One open, read-only query. }
   TDesignerDbConnection = class(TComponent)
   private
-    FConnection: TFDConnection;
-    FQuery: TFDQuery;
+    FConnection: TDesignerSqlConnection;
+    FQuery: TDesignerSqlQuery;
     procedure Disconnect;
+    procedure OpenConnection(const ASettings: TDesignerDbSettings;
+      const APassword: string);
+    procedure OpenQuery(const ASQL: string);
   public
     { Opens the query; raises and stays closed when it cannot. }
     procedure Connect(const ASettings: TDesignerDbSettings;
       const APassword: string);
     function DataSet: TDataSet;
-    property Connection: TFDConnection read FConnection;
+    property Connection: TDesignerSqlConnection read FConnection;
   end;
 
   { Points the designer's data source at a connection or back at other data,
@@ -83,7 +102,7 @@ function IsReadOnlyQuery(const ASQL: string; out AMessage: string): Boolean;
 implementation
 
 uses
-  System.Generics.Collections;
+  Generics.Collections;
 
 // The words and statement separators of ASQL, upper-cased, with comments,
 // string literals and quoted identifiers removed.
@@ -187,6 +206,68 @@ begin
   Result := AMessage = '';
 end;
 
+{$IFDEF FPC}
+var
+  // Loaded once and kept: every later connection uses the same library.
+  FirebirdLoaded: Boolean;
+
+procedure UseFirebirdClient(const ALibrary: string);
+begin
+  if FirebirdLoaded or (ALibrary = '') then
+    Exit;
+  InitialiseIBase60(UTF8Encode(ALibrary));
+  FirebirdLoaded := True;
+end;
+
+procedure TDesignerDbConnection.OpenConnection(
+  const ASettings: TDesignerDbSettings; const APassword: string);
+var
+  Sqlite: TSQLite3Connection;
+  Firebird: TIBConnection;
+begin
+  case ASettings.Kind of
+    dbSQLite:
+      begin
+        // Windows 10 and later include SQLite under this name.
+        if not FileExists(ExtractFilePath(ParamStr(0)) + 'sqlite3.dll') then
+          SQLiteDefaultLibrary := 'winsqlite3.dll';
+        Sqlite := TSQLite3Connection.Create(Self);
+        FConnection := Sqlite;
+        Sqlite.OpenFlags := [sofReadOnly];
+      end;
+    dbFirebird:
+      begin
+        UseFirebirdClient(Trim(ASettings.ClientLibrary));
+        Firebird := TIBConnection.Create(Self);
+        FConnection := Firebird;
+        Firebird.HostName := UTF8Encode(ASettings.Server);
+        Firebird.UserName := UTF8Encode(ASettings.UserName);
+        Firebird.Password := UTF8Encode(APassword);
+      end;
+  end;
+  FConnection.LoginPrompt := False;
+  FConnection.CharSet := 'UTF8';
+  FConnection.DatabaseName := UTF8Encode(ASettings.Database);
+  FConnection.Transaction := TSQLTransaction.Create(FConnection);
+  if ASettings.Kind = dbFirebird then
+    FConnection.Transaction.Params.Add('isc_tpb_read');
+  FConnection.Connected := True;
+end;
+
+procedure TDesignerDbConnection.OpenQuery(const ASQL: string);
+begin
+  FQuery := TSQLQuery.Create(Self);
+  FQuery.Database := FConnection;
+  FQuery.Transaction := FConnection.Transaction;
+  // The text is run as typed: no parameter substitution.
+  FQuery.ParamCheck := False;
+  FQuery.ParseSQL := False;
+  FQuery.ReadOnly := True;
+  FQuery.PacketRecords := -1;
+  FQuery.SQL.Text := UTF8Encode(ASQL);
+  FQuery.Open;
+end;
+{$ELSE}
 var
   // FireDAC expects one driver link per driver, so it outlives the connections.
   FirebirdLink: TFDPhysFBDriverLink;
@@ -204,6 +285,55 @@ begin
   FirebirdLink.Release;
   FirebirdLink.VendorLib := ALibrary;
 end;
+
+procedure TDesignerDbConnection.OpenConnection(
+  const ASettings: TDesignerDbSettings; const APassword: string);
+begin
+  FConnection := TFDConnection.Create(Self);
+  FConnection.LoginPrompt := False;
+  FConnection.ResourceOptions.SilentMode := True;
+  case ASettings.Kind of
+    dbSQLite:
+      begin
+        FConnection.Params.Add('DriverID=SQLite');
+        FConnection.Params.Add('Database=' + ASettings.Database);
+        FConnection.Params.Add('OpenMode=ReadOnly');
+        // Do not lock other programs out of the file.
+        FConnection.Params.Add('LockingMode=Normal');
+      end;
+    dbFirebird:
+      begin
+        UseFirebirdClient(Trim(ASettings.ClientLibrary));
+        FConnection.Params.Add('DriverID=FB');
+        FConnection.Params.Add('Database=' + ASettings.Database);
+        if Trim(ASettings.Server) <> '' then
+        begin
+          FConnection.Params.Add('Protocol=TCPIP');
+          FConnection.Params.Add('Server=' + ASettings.Server);
+        end;
+        FConnection.Params.Add('User_Name=' + ASettings.UserName);
+        FConnection.Params.Values['Password'] := APassword;
+        FConnection.Params.Add('CharacterSet=UTF8');
+        FConnection.TxOptions.ReadOnly := True;
+      end;
+  end;
+  FConnection.UpdateOptions.ReadOnly := True;
+  FConnection.Connected := True;
+end;
+
+procedure TDesignerDbConnection.OpenQuery(const ASQL: string);
+begin
+  FQuery := TFDQuery.Create(Self);
+  FQuery.Connection := FConnection;
+  // The text is run as typed: no macro or parameter substitution.
+  FQuery.ResourceOptions.MacroCreate := False;
+  FQuery.ResourceOptions.MacroExpand := False;
+  FQuery.ResourceOptions.ParamCreate := False;
+  FQuery.FetchOptions.Mode := fmAll;
+  FQuery.SQL.Text := ASQL;
+  FQuery.Open;
+end;
+{$ENDIF}
 
 procedure TDesignerDbConnection.Disconnect;
 begin
@@ -226,47 +356,9 @@ begin
     raise EDesignerDbError.CreateFmt('Database file not found: %s',
       [ASettings.Database]);
 
-  FConnection := TFDConnection.Create(Self);
   try
-    FConnection.LoginPrompt := False;
-    FConnection.ResourceOptions.SilentMode := True;
-    case ASettings.Kind of
-      dbSQLite:
-        begin
-          FConnection.Params.Add('DriverID=SQLite');
-          FConnection.Params.Add('Database=' + ASettings.Database);
-          FConnection.Params.Add('OpenMode=ReadOnly');
-          // Do not lock other programs out of the file.
-          FConnection.Params.Add('LockingMode=Normal');
-        end;
-      dbFirebird:
-        begin
-          UseFirebirdClient(Trim(ASettings.ClientLibrary));
-          FConnection.Params.Add('DriverID=FB');
-          FConnection.Params.Add('Database=' + ASettings.Database);
-          if Trim(ASettings.Server) <> '' then
-          begin
-            FConnection.Params.Add('Protocol=TCPIP');
-            FConnection.Params.Add('Server=' + ASettings.Server);
-          end;
-          FConnection.Params.Add('User_Name=' + ASettings.UserName);
-          FConnection.Params.Values['Password'] := APassword;
-          FConnection.Params.Add('CharacterSet=UTF8');
-          FConnection.TxOptions.ReadOnly := True;
-        end;
-    end;
-    FConnection.UpdateOptions.ReadOnly := True;
-    FConnection.Connected := True;
-
-    FQuery := TFDQuery.Create(Self);
-    FQuery.Connection := FConnection;
-    // The text is run as typed: no macro or parameter substitution.
-    FQuery.ResourceOptions.MacroCreate := False;
-    FQuery.ResourceOptions.MacroExpand := False;
-    FQuery.ResourceOptions.ParamCreate := False;
-    FQuery.FetchOptions.Mode := fmAll;
-    FQuery.SQL.Text := ASettings.SQL;
-    FQuery.Open;
+    OpenConnection(ASettings, APassword);
+    OpenQuery(ASettings.SQL);
   except
     Disconnect;
     raise;
@@ -332,9 +424,11 @@ begin
   Result := Assigned(FConnection);
 end;
 
+{$IFNDEF FPC}
 initialization
 
 finalization
   FirebirdLink.Free;
+{$ENDIF}
 
 end.

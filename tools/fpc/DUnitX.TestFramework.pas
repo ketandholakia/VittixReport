@@ -50,6 +50,8 @@ type
     class procedure Pass(const AMessage: string = '');
     class procedure Contains(const AText, ASubText: string;
       const AMessage: string = '');
+    class procedure StartsWith(const ASubText, AText: string;
+      const AMessage: string = '');
     class procedure DoesNotContain(const AText, ASubText: string;
       const AMessage: string = '');
   end;
@@ -171,6 +173,12 @@ class procedure Assert.Contains(const AText, ASubText, AMessage: string);
 begin
   if Pos(UnicodeUpperCase(ASubText), UnicodeUpperCase(AText)) = 0 then
     Fail('"' + AText + '" does not contain "' + ASubText + '". ' + AMessage);
+end;
+
+class procedure Assert.StartsWith(const ASubText, AText, AMessage: string);
+begin
+  if Pos(UnicodeUpperCase(ASubText), UnicodeUpperCase(AText)) <> 1 then
+    Fail('"' + AText + '" does not start with "' + ASubText + '". ' + AMessage);
 end;
 
 class procedure Assert.AreSame(const AExpected, AActual: TObject;

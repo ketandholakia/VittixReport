@@ -3,8 +3,11 @@ unit Frm.Main.QuickActions;
 interface
 
 uses
-  System.SysUtils,
-  Vcl.ValEdit;
+  SysUtils,
+  ValEdit
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure HandleFontQuickClick(APropEditor: TValueListEditor; const AInvokeFontEdit: TProc);
 

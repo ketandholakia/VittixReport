@@ -3,11 +3,11 @@ unit Frm.Main.ExpressionHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  Vcl.StdCtrls,
-  Vcl.ComCtrls,
-  Vcl.Dialogs,
+  Classes,
+  SysUtils,
+  StdCtrls,
+  ComCtrls,
+  Dialogs,
   Vittix.Report.Context;
 
 function ExpressionHelperTryGetSelectedField(AFields: TListBox; out AFieldName: string): Boolean;

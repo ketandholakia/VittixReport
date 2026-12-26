@@ -3,10 +3,10 @@ unit Frm.Main.RecentFiles;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Generics.Collections,
-  Vcl.Menus;
+  SysUtils,
+  Classes,
+  Generics.Collections,
+  Menus;
 
 procedure BuildRecentFilesMenu(
   AMainMenu, AOpenMenu, ASaveMenu: TMenuItem;

@@ -3,8 +3,8 @@ unit Frm.Main.PropertyPanelState;
 interface
 
 uses
-  Vcl.StdCtrls,
-  Vcl.Grids,
+  StdCtrls,
+  Grids,
   Vittix.Report.Objects;
 
 procedure SetPropertyPanelDirty(

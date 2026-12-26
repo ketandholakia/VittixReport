@@ -12,8 +12,12 @@ unit Frm.Preview.Email;
 interface
 
 uses
-  System.SysUtils,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+  SysUtils,
   Vittix.Report.Export.Commands;
 
 type
@@ -21,8 +25,13 @@ type
     draft, which it does not say).  pmrUnavailable: no program took it. }
   TPreviewMailResult = (pmrHandedOver, pmrCancelled, pmrUnavailable);
 
+{$IFDEF FPC}
+  TPreviewMailSender = function(const AFileName,
+    ASubject: string): TPreviewMailResult of object;
+{$ELSE}
   TPreviewMailSender = reference to function(const AFileName,
     ASubject: string): TPreviewMailResult;
+{$ENDIF}
 
 { Where the temporary copies go. }
 function PreviewMailFolder: string;
@@ -44,7 +53,9 @@ implementation
 
 uses
   System.IOUtils,
-  Winapi.Mapi,
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Frm.Preview.ExportHelpers;
 
 type
@@ -74,9 +85,15 @@ type
     lpFiles: ^TMapiFileDescW;
   end;
 
-  TMapiSendMailW = function(lhSession: LHANDLE; ulUIParam: ULONG_PTR;
+  TMapiSendMailW = function(lhSession: ULONG_PTR; ulUIParam: ULONG_PTR;
     var lpMessage: TMapiMessageW; flFlags: ULONG;
     ulReserved: ULONG): ULONG; stdcall;
+
+const
+  MAPI_LOGON_UI = $00000001;
+  MAPI_DIALOG = $00000008;
+  SUCCESS_SUCCESS = 0;
+  MAPI_USER_ABORT = 1;
 
 var
   // Stays loaded: mail programs do not expect to be unloaded again.

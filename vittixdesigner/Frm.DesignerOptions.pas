@@ -3,8 +3,8 @@ unit Frm.DesignerOptions;
 interface
 
 uses
-  System.Classes, System.SysUtils, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls,
-  Vcl.ExtCtrls, Vcl.Dialogs, Vcl.Graphics, Vcl.Samples.Spin,
+  Classes, SysUtils, Controls, Forms, StdCtrls,
+  ExtCtrls, Dialogs, Graphics, Spin,
   Vittix.Report.DesignerControl;
 
 type

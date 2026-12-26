@@ -3,9 +3,13 @@ unit Frm.ScriptEditor;
 interface
 
 uses
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  System.Classes, System.SysUtils, System.UITypes,
-  Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls,
+{$ENDIF}
+  Classes, SysUtils, System.UITypes,
+  Controls, Forms, StdCtrls, ExtCtrls,
   Vittix.Report.Objects, Vittix.Report.Bands;
 
 type
@@ -43,7 +47,11 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 procedure TfrmScriptEditor.Initialize(const ATitle, AStorageSubject, AValue: string; ATarget: TReportObject);
 begin

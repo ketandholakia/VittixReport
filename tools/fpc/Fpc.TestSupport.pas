@@ -6,13 +6,31 @@ unit Fpc.TestSupport;
 interface
 
 uses
-  Windows, SysUtils, Classes, DB, BufDataset, FmtBcd, Variants, Zipper, Vittix.Compat.XML;
+  Windows, SysUtils, Classes, DB, BufDataset, SQLDB, SQLite3Conn, SQLite3Dyn, FmtBcd, Variants, Zipper, Vittix.Compat.XML;
 
 type
   { In-memory dataset with the TClientDataSet calls the tests need. }
   TClientDataSet = class(TBufDataset)
   public
     procedure EmptyDataSet;
+  end;
+
+  { Creates the SQLite databases the tests read. }
+  TFDConnection = class(TComponent)
+  private
+    FSql: TSQLite3Connection;
+    FParams: TStringList;
+    procedure SetConnected(AValue: Boolean);
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure ExecSQL(const ASql: string);
+    property Params: TStringList read FParams;
+    property Connected: Boolean write SetConnected;
+  end;
+
+  TSqlConnectionHelper = class helper for TSQLConnection
+    procedure ExecSQL(const ASql: string);
   end;
 
   TZipMode = (zmClosed, zmRead);
@@ -72,6 +90,8 @@ function SplitString(const AText, ADelimiters: string): TArray<string>;
 
 function FileByteCount(const AFileName: string): Int64;
 
+procedure SetFolderTime(const AFolder: string; ATime: TDateTime);
+
 { varUString for every kind of string; FPC makes other kinds than Delphi. }
 function DelphiVarType(const AValue: Variant): Integer;
 
@@ -94,6 +114,60 @@ implementation
 
 uses
   md5, RegExpr, ZStream;
+
+{ TFDConnection }
+
+constructor TFDConnection.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FParams := TStringList.Create;
+  SQLiteDefaultLibrary := 'winsqlite3.dll';
+  FSql := TSQLite3Connection.Create(Self);
+  FSql.Transaction := TSQLTransaction.Create(Self);
+end;
+
+destructor TFDConnection.Destroy;
+begin
+  FParams.Free;
+  inherited Destroy;
+end;
+
+procedure TFDConnection.SetConnected(AValue: Boolean);
+begin
+  FSql.DatabaseName := FParams.Values['Database'];
+  FSql.Connected := AValue;
+end;
+
+procedure TFDConnection.ExecSQL(const ASql: string);
+begin
+  FSql.ExecuteDirect(UTF8Encode(ASql));
+  FSql.Transaction.Commit;
+end;
+
+procedure TSqlConnectionHelper.ExecSQL(const ASql: string);
+begin
+  ExecuteDirect(UTF8Encode(ASql));
+end;
+
+procedure SetFolderTime(const AFolder: string; ATime: TDateTime);
+var
+  Folder: THandle;
+  Local: TSystemTime;
+  LocalFile, Written: TFileTime;
+begin
+  DateTimeToSystemTime(ATime, Local);
+  SystemTimeToFileTime(Local, LocalFile);
+  LocalFileTimeToFileTime(LocalFile, Written);
+  Folder := CreateFileW(PWideChar(AFolder), GENERIC_WRITE, FILE_SHARE_READ, nil,
+    OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);
+  if Folder = INVALID_HANDLE_VALUE then
+    RaiseLastOSError;
+  try
+    SetFileTime(Folder, nil, nil, @Written);
+  finally
+    CloseHandle(Folder);
+  end;
+end;
 
 { TClientDataSet }
 

@@ -3,12 +3,15 @@ unit Frm.Main.MenuStateHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  Vcl.Buttons,
-  Vcl.ComCtrls,
-  Vcl.Menus,
-  Vittix.Report.DesignerControl;
+  Classes,
+  SysUtils,
+  Buttons,
+  ComCtrls,
+  Menus,
+  Vittix.Report.DesignerControl
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure UpdateMenuState(
   ADesigner: TVittixReportDesigner;

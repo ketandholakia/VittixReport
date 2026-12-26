@@ -3,10 +3,10 @@ unit Frm.Main.PropertyHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.StdCtrls;
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  StdCtrls;
 
 const
   { Panel row (not an RTTI property) that opens the Style Rules dialog. }

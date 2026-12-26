@@ -3,10 +3,10 @@
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  System.Types,
-  Vcl.Controls,
+  Classes,
+  Generics.Collections,
+  Types,
+  Controls,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
   Vittix.Report.DesignerInteraction,
@@ -149,9 +149,12 @@ procedure DesignerSendToBack(
 implementation
 
 uses
-  System.Math,
-  System.SysUtils,
-  System.Generics.Defaults,
+  Math,
+  SysUtils,
+  Generics.Defaults,
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Undo;
 
 procedure DesignerClearSelection(
@@ -731,6 +734,28 @@ begin
   if Assigned(AOnModified) then AOnModified;
 end;
 
+function CompareByLeft(const L, R: TReportObject): Integer;
+begin
+  Result := L.Bounds.Left - R.Bounds.Left;
+end;
+
+function CompareByTop(const L, R: TReportObject): Integer;
+begin
+  Result := L.Bounds.Top - R.Bounds.Top;
+end;
+
+procedure SortObjects(var AObjects: TArray<TReportObject>;
+  const ACompare: TComparison<TReportObject>);
+begin
+{$IFDEF FPC}
+  TDelphiOrder<TReportObject>.Sort(AObjects,
+    TComparer<TReportObject>.Construct(ACompare));
+{$ELSE}
+  TArray.Sort<TReportObject>(AObjects,
+    TComparer<TReportObject>.Construct(ACompare));
+{$ENDIF}
+end;
+
 procedure DesignerDistributeH(
   ASelected: TList<TReportObject>;
   ACommands: TCommandDispatcher;
@@ -751,12 +776,7 @@ begin
   SetLength(Sorted, ASelected.Count);
   for I := 0 to ASelected.Count - 1 do
     Sorted[I] := ASelected[I];
-  TArray.Sort<TReportObject>(Sorted,
-    TComparer<TReportObject>.Construct(
-      function(const L, R2: TReportObject): Integer
-      begin
-        Result := L.Bounds.Left - R2.Bounds.Left;
-      end));
+  SortObjects(Sorted, CompareByLeft);
 
   MinL := MaxInt; MaxR := -MaxInt; TotalW := 0;
   for I := 0 to High(Sorted) do
@@ -807,12 +827,7 @@ begin
   SetLength(Sorted, ASelected.Count);
   for I := 0 to ASelected.Count - 1 do
     Sorted[I] := ASelected[I];
-  TArray.Sort<TReportObject>(Sorted,
-    TComparer<TReportObject>.Construct(
-      function(const L, R2: TReportObject): Integer
-      begin
-        Result := L.Bounds.Top - R2.Bounds.Top;
-      end));
+  SortObjects(Sorted, CompareByTop);
 
   MinT := MaxInt; MaxB := -MaxInt; TotalH := 0;
   for I := 0 to High(Sorted) do

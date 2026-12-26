@@ -14,9 +14,11 @@ unit Frm.StyleRules.Helpers;
 interface
 
 uses
-  System.SysUtils,
+  SysUtils,
+{$IFNDEF FPC}
   System.UITypes,
-  Vcl.Graphics,
+{$ENDIF}
+  Graphics,
   Vittix.Report.Context,
   Vittix.Report.Expression.Mode,
   Vittix.Report.Expressions,

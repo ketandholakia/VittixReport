@@ -8,12 +8,12 @@ unit Frm.DataConnection;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  Vcl.Controls,
-  Vcl.Forms,
-  Vcl.Dialogs,
-  Vcl.StdCtrls,
+  SysUtils,
+  Classes,
+  Controls,
+  Forms,
+  Dialogs,
+  StdCtrls,
   Frm.DataConnection.Helpers;
 
 type
@@ -58,7 +58,11 @@ type
 
 implementation
 
+{$IFDEF FPC}
+{$R *.lfm}
+{$ELSE}
 {$R *.dfm}
+{$ENDIF}
 
 destructor TfrmDataConnection.Destroy;
 begin

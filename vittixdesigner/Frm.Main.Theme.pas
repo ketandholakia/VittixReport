@@ -21,8 +21,8 @@ unit Frm.Main.Theme;
 interface
 
 uses
-  System.SysUtils,
-  Vcl.Graphics;
+  SysUtils,
+  Graphics;
 
 type
   TDesignerPalette = record

@@ -30,14 +30,21 @@
 interface
 
 uses
-  System.Classes, System.Types, System.SysUtils, System.Math,
-  System.Generics.Collections, System.Generics.Defaults,
-  Vcl.Controls, Vcl.Graphics, Vcl.Forms,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows, Vittix.Compat.Messages,
+{$ELSE}
   Winapi.Windows, Winapi.Messages,
-  Data.DB,
+{$ENDIF}
+  Classes, Types, SysUtils, Math,
+  Generics.Collections, Generics.Defaults,
+  Controls, Graphics, Forms,
+{$IFDEF FPC}
+  Vittix.Compat.Graphics,
+{$ENDIF}
+  DB,
   Vittix.Report.Model, Vittix.Report.Objects, Vittix.Report.Bands,
   Vittix.Report.PageSettings, Vittix.Report.Context,
-  Vittix.Report.Undo, Vittix.Report.Serializer, Vcl.Clipbrd,
+  Vittix.Report.Undo, Vittix.Report.Serializer, Clipbrd,
   Vittix.Report.CommandDispatcher,
   Vittix.Report.DesignerInteraction,
   Vittix.Report.LayoutHelpers,
@@ -109,7 +116,7 @@ TDesignerGridUnit = (guCentimeters, guInches, guPixels, guPoints);
       content metrics (fonts, padding, pen widths, ...) scale together.
       Interactive chrome (selection, handles, guides, band headers) is drawn
       separately in screen space.  Rebuilt by UpdateContentMetafile. }
-    FContentMeta: Vcl.Graphics.TMetafile;
+    FContentMeta: TMetafile;
 
     { Observation channel for tests and soak instrumentation (DP-35 / M-17):
       incremented on every successful content-layer build; a cached repaint
@@ -290,7 +297,7 @@ TDesignerGridUnit = (guCentimeters, guInches, guPixels, guPoints);
       hosted surfaces (and regression tests) can reproduce the designer's
       uniform-zoom rendering without a window handle. }
     function  RenderContentTo(ACanvas: TCanvas; const APageRect: TRect): Boolean;
-    property  ContentMetafile: Vcl.Graphics.TMetafile read FContentMeta;
+    property  ContentMetafile: TMetafile read FContentMeta;
 
     { Number of successful content-layer builds so far; unchanged across
       cached repaints (DP-35 / M-17 observation channel). }
@@ -605,18 +612,20 @@ end;
 
 { -- Layout ------------------------------------------------------------------ }
 
+function CompareBandLayouts(const L, R: TDesignerBandLayout): Integer;
+begin
+  Result := BAND_ORDER[L.Band.BandType] - BAND_ORDER[R.Band.BandType];
+  if Result = 0 then
+    Result := L.Band.GroupLevel - R.Band.GroupLevel;
+end;
+
 procedure TVittixReportDesigner.ComputeBandLayouts;
 begin
   TouchContent;
   FBandLayouts := BuildBandLayouts(
     FReport,
     nil,
-    function(const L, R: TDesignerBandLayout): Integer
-    begin
-      Result := BAND_ORDER[L.Band.BandType] - BAND_ORDER[R.Band.BandType];
-      if Result = 0 then
-        Result := L.Band.GroupLevel - R.Band.GroupLevel;
-    end,
+    CompareBandLayouts,
     FReport.PageSettings.Margins.Top,
     FBandGap,
     FObjectBandMap);
@@ -1987,7 +1996,7 @@ procedure TVittixReportDesigner.DrawBandContentLive(ACanvas: TCanvas;
 var
   Obj : TReportObject;
   Ctx : TExpressionContext;
-  SaveDC: Integer;
+  SavedDC: Integer;
 begin
   if BL.Band.Children.Count = 0 then Exit;
 
@@ -1996,7 +2005,7 @@ begin
     logical->screen transform lives on the DC (anisotropic mapping), so
     object geometry AND content metrics scale together, matching the primary
     metafile layer, and no model state is mutated during paint (DP-35). }
-  SaveDC := Winapi.Windows.SaveDC(ACanvas.Handle);
+  SavedDC := SaveDC(ACanvas.Handle);
   try
     ACanvas.Brush.Style := bsClear;
     ACanvas.Pen.Style   := psSolid;
@@ -2032,7 +2041,7 @@ begin
     for Obj in BL.Band.Children do
       Obj.Draw(ACanvas, Ctx);
   finally
-    RestoreCanvasDC(ACanvas, SaveDC);
+    RestoreCanvasDC(ACanvas, SavedDC);
   end;
 end;
 

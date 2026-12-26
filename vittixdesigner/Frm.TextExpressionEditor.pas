@@ -3,14 +3,21 @@ unit Frm.TextExpressionEditor;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
-  Vcl.Controls,
-  Vcl.ComCtrls,
-  Vcl.ExtCtrls,
-  Vcl.Forms,
-  Vcl.StdCtrls;
+{$ENDIF}
+  Classes,
+  SysUtils,
+  Controls,
+  ComCtrls,
+  ExtCtrls,
+  Forms,
+  StdCtrls
+{$IFDEF FPC}
+  , Vittix.Compat.Controls
+{$ENDIF};
 
 type
   TfrmTextExpressionEditor = class(TForm)
@@ -144,8 +151,14 @@ begin
 
   FStatusBar := TStatusBar.Create(Self);
   FStatusBar.Parent := BottomPanel;
+{$IFDEF FPC}
+  // The LCL has not given the panel its width yet.
+  FStatusBar.Align := alClient;
+  FStatusBar.BorderSpacing.Right := 200;
+{$ELSE}
   FStatusBar.Align := alLeft;
   FStatusBar.Width := BottomPanel.Width - 200;
+{$ENDIF}
   FStatusBar.SimplePanel := True;
 end;
 

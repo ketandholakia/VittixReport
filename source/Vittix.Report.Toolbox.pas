@@ -3,10 +3,10 @@
 interface
 
 uses
-  System.Classes, System.Types, System.UITypes,
-  Vcl.Controls,
-  Vcl.Graphics, Vcl.ImgList,
-  Vcl.StdCtrls,
+  Classes, Types, System.UITypes,
+  Controls,
+  Graphics, ImgList,
+  StdCtrls,
   Vittix.Report.Objects;
 
 /// <summary>
@@ -168,7 +168,9 @@ begin
   if not Assigned(FToolImages) then
     Exit;
 
+{$IFNDEF FPC} // LCL image lists have no names, so tools show text only there
   Result := FToolImages.GetIndexByName(ToolImageNameForClass(AClass));
+{$ENDIF}
 end;
 
 procedure TVittixReportToolbox.DrawItem(Index: Integer; Rect: TRect; State: TOwnerDrawState);

@@ -30,6 +30,7 @@ uses
   Frm.PageSettings,
   Frm.BandManager,
   Frm.Main.Structure,
+  Frm.Main.SelectionSync,
   Frm.Main.InsertMenuHelpers,
   Frm.Main.PropertyPanelHelpers,
   Frm.Main.PropertyPanelState,
@@ -48,8 +49,14 @@ type
   [TestFixture]
   TDesignerChromeTests = class
   private
+    FTree: TTreeView;
+    FTreeDesigner: TVittixReportDesigner;
+    FTreeUpdating: Boolean;
     procedure AssertBannerPainted(AForm: TCustomForm);
+    procedure TreeChange(Sender: TObject; Node: TTreeNode);
     procedure DummyClick(Sender: TObject);
+    function RegisteredObjects: TArray<TReportObjectClass>;
+    function BandNumber(AType: TReportBandType): string;
   public
     [Test] procedure Test_PageSetup_BannerIsPainted;
     [Test] procedure Test_BandManager_BannerIsPainted;
@@ -73,6 +80,7 @@ type
     [Test] procedure Test_BandMenu_MirrorsTheInsertMenu;
     [Test] procedure Test_Status_SelectedBandIsReported;
     [Test] procedure Test_InsertMenu_DetailBandIsListedOnce;
+    [Test] procedure Test_Tree_FollowingASelectionKeepsAllOfIt;
   end;
 
 implementation
@@ -283,6 +291,16 @@ begin
   end;
 end;
 
+function TDesignerChromeTests.RegisteredObjects: TArray<TReportObjectClass>;
+begin
+  Result := GetRegisteredReportObjects;
+end;
+
+function TDesignerChromeTests.BandNumber(AType: TReportBandType): string;
+begin
+  Result := IntToStr(Ord(AType));
+end;
+
 procedure TDesignerChromeTests.Test_InsertMenu_HasNoUnknownObject;
 var
   Menu: TPopupMenu;
@@ -291,14 +309,7 @@ begin
   Menu := TPopupMenu.Create(nil);
   try
     BuildInsertMenu(Menu.Items, nil, nil, nil, nil, nil,
-      function: TArray<TReportObjectClass>
-      begin
-        Result := GetRegisteredReportObjects;
-      end,
-      function(AType: TReportBandType): string
-      begin
-        Result := IntToStr(Ord(AType));
-      end);
+      RegisteredObjects, BandNumber);
     Assert.IsTrue(Menu.Items.Count > 0);
     for I := 0 to Menu.Items.Count - 1 do
       Assert.AreNotEqual('Insert Unknown Object', Menu.Items[I].Caption);
@@ -336,6 +347,58 @@ begin
   finally
     Entries.Free;
     Menu.Free;
+  end;
+end;
+
+procedure TDesignerChromeTests.TreeChange(Sender: TObject; Node: TTreeNode);
+begin
+  StructureTreeChange(FTree, FTreeDesigner, FTreeUpdating, Sender, Node);
+end;
+
+{ The Lazarus tree calls OnChange a moment after its selection changed, which
+  left only one object of a multi-selection. }
+procedure TDesignerChromeTests.Test_Tree_FollowingASelectionKeepsAllOfIt;
+var
+  Form: TForm;
+  Model: TReportModel;
+  Band: TReportBand;
+  Item: TReportTextObject;
+  I: Integer;
+  Started: Cardinal;
+begin
+  Form := TForm.CreateNew(nil);
+  FTreeDesigner := TVittixReportDesigner.Create(nil);
+  try
+    FTree := TTreeView.Create(Form);
+    FTree.Parent := Form;
+    FTree.HandleNeeded;
+    FTree.OnChange := TreeChange;
+    Model := TReportModel.Create;
+    Band := TReportBand.Create;
+    Model.Objects.Add(Band);
+    FTree.Items.Add(nil, 'Report');
+    for I := 1 to 3 do
+    begin
+      Item := TReportTextObject.Create;
+      Band.Children.Add(Item);
+      FTree.Items.Add(nil, 'Text').Data := Item;
+    end;
+    FTreeDesigner.LoadReport(Model, True);
+
+    FTreeDesigner.SelectAllObjects;
+    I := FTreeDesigner.SelectedCount;
+    Assert.IsTrue(I >= 3);
+    SyncReportStructureSelection(FTree, FTreeDesigner.PrimarySelected, FTreeUpdating);
+    Started := GetTickCount;
+    while GetTickCount - Started < 400 do
+    begin
+      Application.ProcessMessages;
+      Sleep(10);
+    end;
+    Assert.AreEqual(I, FTreeDesigner.SelectedCount);
+  finally
+    FTreeDesigner.Free;
+    Form.Free;
   end;
 end;
 
@@ -587,10 +650,7 @@ begin
   try
     Insert := TMenuItem.Create(Owner);
     BuildInsertMenu(Insert, nil, nil, nil, nil, nil, nil,
-      function(BT: TReportBandType): string
-      begin
-        Result := IntToStr(Ord(BT));
-      end);
+      BandNumber);
     // The form's own menu holds the Detail Data band.
     for I := 0 to Insert.Count - 1 do
       Assert.AreNotEqual(Ord(btDetail), Integer(Insert.Items[I].Tag));

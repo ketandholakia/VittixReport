@@ -3,13 +3,16 @@ unit Frm.Main.InsertMenuHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.Menus,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Menus,
   Vittix.Report.Objects,
   Vittix.Report.Objects.Unknown,
-  Vittix.Report.Bands;
+  Vittix.Report.Bands
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure BuildInsertMenu(
   AInsertMenu: TMenuItem;

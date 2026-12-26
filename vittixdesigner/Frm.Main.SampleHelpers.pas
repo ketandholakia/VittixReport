@@ -3,7 +3,10 @@ unit Frm.Main.SampleHelpers;
 interface
 
 uses
-  System.SysUtils;
+  SysUtils
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 function GetRegressionReportPath(const AFileName: string): string;
 procedure OpenRegressionReport(const AFileName: string;
@@ -16,8 +19,8 @@ implementation
 
 uses
   System.IOUtils,
-  System.Classes,
-  System.Types,
+  Classes,
+  Types,
   System.UITypes;
 
 function GetRegressionReportPath(const AFileName: string): string;

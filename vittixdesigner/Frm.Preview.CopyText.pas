@@ -32,19 +32,23 @@ function CountTextLines(const AText: string): Integer;
 implementation
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Types,
-  System.Math,
-  System.Generics.Collections,
-  System.Generics.Defaults,
-  Frm.Preview.Find;
+  SysUtils,
+  Classes,
+  Types,
+  Math,
+  Generics.Collections,
+  Generics.Defaults,
+  Frm.Preview.Find
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 type
   TTextCell = record
     Bounds: TRect;
     Text: string;
   end;
+  TTextRow = TList<TTextCell>;
 
 function CellText(ACmd: TReportExportTextCommand): string;
 begin
@@ -66,11 +70,23 @@ begin
     Min(A.Bounds.Height, B.Bounds.Height);
 end;
 
+function CompareByRow(const A, B: TTextCell): Integer;
+begin
+  Result := A.Bounds.Top - B.Bounds.Top;
+  if Result = 0 then
+    Result := A.Bounds.Left - B.Bounds.Left;
+end;
+
+function CompareByLeft(const A, B: TTextCell): Integer;
+begin
+  Result := A.Bounds.Left - B.Bounds.Left;
+end;
+
 function PageToPlainText(APage: TReportExportPage): string;
 var
   Cells: TList<TTextCell>;
-  Rows: TObjectList<TList<TTextCell>>;
-  Row: TList<TTextCell>;
+  Rows: TObjectList<TTextRow>;
+  Row: TTextRow;
   Cell: TTextCell;
   Cmd: TReportExportCommand;
   SB: TStringBuilder;
@@ -80,7 +96,7 @@ begin
   if APage = nil then
     Exit;
   Cells := TList<TTextCell>.Create;
-  Rows := TObjectList<TList<TTextCell>>.Create(True);
+  Rows := TObjectList<TTextRow>.Create(True);
   SB := TStringBuilder.Create;
   try
     for Cmd in APage.Commands do
@@ -92,19 +108,13 @@ begin
         Cell.Bounds := TReportExportTextCommand(Cmd).Bounds;
         Cells.Add(Cell);
       end;
-    Cells.Sort(TComparer<TTextCell>.Construct(
-      function(const A, B: TTextCell): Integer
-      begin
-        Result := A.Bounds.Top - B.Bounds.Top;
-        if Result = 0 then
-          Result := A.Bounds.Left - B.Bounds.Left;
-      end));
+    Cells.Sort(TComparer<TTextCell>.Construct(CompareByRow));
     Row := nil;
     for I := 0 to Cells.Count - 1 do
     begin
       if (Row = nil) or not SameRow(Row[0], Cells[I]) then
       begin
-        Row := TList<TTextCell>.Create;
+        Row := TTextRow.Create;
         Rows.Add(Row);
       end;
       Row.Add(Cells[I]);
@@ -112,11 +122,7 @@ begin
     for I := 0 to Rows.Count - 1 do
     begin
       Row := Rows[I];
-      Row.Sort(TComparer<TTextCell>.Construct(
-        function(const A, B: TTextCell): Integer
-        begin
-          Result := A.Bounds.Left - B.Bounds.Left;
-        end));
+      Row.Sort(TComparer<TTextCell>.Construct(CompareByLeft));
       if I > 0 then
         SB.Append(sLineBreak);
       for J := 0 to Row.Count - 1 do

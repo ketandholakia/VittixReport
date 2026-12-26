@@ -3,10 +3,10 @@ unit Frm.Main.TemplateMenu;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Generics.Collections,
-  Vcl.Menus;
+  SysUtils,
+  Classes,
+  Generics.Collections,
+  Menus;
 
 { Resolves the folder the report templates are loaded from: a templates folder,
   else the demo reports. The reports folder holds regression tests and is not
@@ -26,7 +26,10 @@ procedure BuildTemplateMenu(
 implementation
 
 uses
-  System.IOUtils;
+  System.IOUtils
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 const
   MAX_TEMPLATES = 40;
@@ -112,7 +115,11 @@ begin
   end;
 
   Files := TDirectory.GetFiles(Folder, '*.vrt');
+{$IFDEF FPC}
+  TArrayHelper<string>.Sort(Files);
+{$ELSE}
   TArray.Sort<string>(Files);
+{$ENDIF}
 
   for I := 0 to High(Files) do
   begin

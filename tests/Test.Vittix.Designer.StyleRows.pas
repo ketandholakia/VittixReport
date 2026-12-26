@@ -123,11 +123,14 @@ begin
 end;
 
 procedure TStyleRowTests.Test_Color_RoundTrips;
+const
+  CColors: array[0..6] of Integer = (
+    $000000, $FFFFFF, $0000FF, $00FF00, $FF0000, $123456, $ABCDEF);
 var
   C: TColor;
   V: Integer;
 begin
-  for V in [$000000, $FFFFFF, $0000FF, $00FF00, $FF0000, $123456, $ABCDEF] do
+  for V in CColors do
   begin
     Assert.IsTrue(TryStyleTextToColor(ColorToStyleText(TColor(V)), C));
     Assert.AreEqual(V, Integer(C));

@@ -3,12 +3,16 @@ unit Frm.Main.PropertyPanel;
 interface
 
 uses
-  System.Classes,
-  System.Generics.Collections,
-  System.Rtti,
-  Vcl.Controls,
-  Vcl.StdCtrls,
+{$IFDEF FPC}
+  Windows, Vittix.Compat.Windows,
+{$ELSE}
   Winapi.Windows,
+{$ENDIF}
+  Classes,
+  Generics.Collections,
+  Rtti,
+  Controls,
+  StdCtrls,
   Vittix.Report.Context,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
@@ -36,11 +40,18 @@ type
 implementation
 
 uses
-  System.SysUtils,
-  System.Math,
-  Vcl.Dialogs,
-  Vcl.Forms,
-  Winapi.Messages;
+{$IFDEF FPC}
+  Vittix.Compat.Messages,
+{$ELSE}
+  Winapi.Messages,
+{$ENDIF}
+  SysUtils,
+  Math,
+  Dialogs,
+  Forms
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 class function TPropertyPanelUtils.SamePropertyValue(const AOld, ANew: TValue): Boolean;
 begin
@@ -53,6 +64,7 @@ begin
     Exit(False);
 
   case AOld.Kind of
+    {$IFDEF FPC}tkBool,{$ENDIF}
     tkChar, tkWChar, tkInteger, tkInt64, tkEnumeration, tkSet:
       Exit(AOld.AsOrdinal = ANew.AsOrdinal);
     tkFloat:
@@ -183,30 +195,12 @@ begin
 end;
 
 class function TPropertyPanelUtils.CurrentPropertyTarget(ADesigner: TVittixReportDesigner): TReportObject;
-var
-  Ctx: TRttiContext;
-  T: TRttiType;
-  F: TRttiField;
-  V: TValue;
 begin
-  Result := nil;
-  if not Assigned(ADesigner) then
-    Exit;
-  Result := ADesigner.PrimarySelected;
-  if Assigned(Result) then
-    Exit;
-  Ctx := TRttiContext.Create;
-  try
-    T := Ctx.GetType(ADesigner.ClassType);
-    if not Assigned(T) then Exit;
-    F := T.GetField('FActiveBand');
-    if not Assigned(F) then Exit;
-    V := F.GetValue(ADesigner);
-    if not V.IsEmpty and (V.AsObject is TReportObject) then
-      Result := TReportObject(V.AsObject);
-  finally
-    Ctx.Free;
-  end;
+  // PrimarySelected is the active band when no object is selected.
+  if Assigned(ADesigner) then
+    Result := ADesigner.PrimarySelected
+  else
+    Result := nil;
 end;
 
 class function TPropertyPanelUtils.SelectedObjectsSpanBands(ADesigner: TVittixReportDesigner): Boolean;

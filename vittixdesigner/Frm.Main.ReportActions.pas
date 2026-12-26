@@ -3,7 +3,10 @@ unit Frm.Main.ReportActions;
 interface
 
 uses
-  System.SysUtils;
+  SysUtils
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 type
   TReportActionCallback = TProc;

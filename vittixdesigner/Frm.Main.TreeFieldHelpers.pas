@@ -3,20 +3,23 @@ unit Frm.Main.TreeFieldHelpers;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Generics.Collections,
-  Vcl.Controls,
-  Vcl.ComCtrls,
-  Vcl.StdCtrls,
-  Vcl.ExtCtrls,
-  Vcl.ValEdit,
-  Vcl.Clipbrd,
-  Vcl.Dialogs,
-  Vcl.Forms,
+  Classes,
+  SysUtils,
+  Generics.Collections,
+  Controls,
+  ComCtrls,
+  StdCtrls,
+  ExtCtrls,
+  ValEdit,
+  Clipbrd,
+  Dialogs,
+  Forms,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
-  Vittix.Report.DesignerControl;
+  Vittix.Report.DesignerControl
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure RefreshFieldList(ALstFields: TListBox; ALblFields: TLabel;
   const ANames: TArray<string>; const AFilterText: string = '');

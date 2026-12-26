@@ -226,7 +226,7 @@ implementation
 
 {$IFDEF FPC}
 uses
-  TypInfo;
+  Vittix.Compat;
 {$ENDIF}
 
 { TMacroCommand }
@@ -698,27 +698,13 @@ begin
   ActionName := 'Property Change';
 end;
 
-procedure SetPropertyValue(AObj: TObject; AProp: TRttiProperty;
-  const AValue: TValue);
-begin
-{$IFDEF FPC}
-  // FPC 3.2.4's SetValue rejects UnicodeString properties.
-  if AProp.PropertyType.TypeKind = tkUString then
-  begin
-    SetUnicodeStrProp(AObj, AProp.Name, AValue.AsUnicodeString);
-    Exit;
-  end;
-{$ENDIF}
-  AProp.SetValue(AObj, AValue);
-end;
-
 procedure TPropertyChangeCommand.Execute;
 var ctx: TRttiContext; p: TRttiProperty;
 begin
   if not Assigned(FObj) then Exit;
   ctx := TRttiContext.Create;
   p   := ctx.GetType(FObj.ClassType).GetProperty(FPropName);
-  if Assigned(p) then SetPropertyValue(FObj, p, FNewValue);
+  if Assigned(p) then p.SetValue(FObj, FNewValue);
 end;
 
 procedure TPropertyChangeCommand.Rollback;
@@ -727,7 +713,7 @@ begin
   if not Assigned(FObj) then Exit;
   ctx := TRttiContext.Create;
   p   := ctx.GetType(FObj.ClassType).GetProperty(FPropName);
-  if Assigned(p) then SetPropertyValue(FObj, p, FOldValue);
+  if Assigned(p) then p.SetValue(FObj, FOldValue);
 end;
 
 end.

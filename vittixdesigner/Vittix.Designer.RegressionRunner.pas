@@ -3,15 +3,18 @@ unit Vittix.Designer.RegressionRunner;
 interface
 
 uses
-  System.SysUtils, System.Classes, System.Generics.Collections, System.IOUtils,
-  Vcl.Dialogs,
-  Data.DB,
+  SysUtils, Classes, Generics.Collections, System.IOUtils,
+  Dialogs,
+  DB,
   Vittix.Report.Engine,
   Vittix.Report.Export.Commands,
   Vittix.Report.Export.VectorPDF,
   Vittix.Report.Model,
   Vittix.Report.Renderer,
-  Vittix.Report.Serializer;
+  Vittix.Report.Serializer
+{$IFDEF FPC}
+  , Vittix.Compat
+{$ENDIF};
 
 procedure RunRegressionTestReports(
   const AGetRegressionReportPath: TFunc<string, string>;

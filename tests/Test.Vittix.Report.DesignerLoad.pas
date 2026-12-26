@@ -219,9 +219,8 @@ procedure TReportDesignerLoadTests.Test_UnknownClass_Strict_Raises;
 begin
   Assert.WillRaise(
     procedure begin
-      var M := TReportSerializer.LoadFromJSON(
-        BuildUnknownClassJSON('NoSuchThing'));
-      M.Free;
+      TReportSerializer.LoadFromJSON(
+        BuildUnknownClassJSON('NoSuchThing')).Free;
     end,
     Exception, 'strict load must raise on unknown class');
 end;
@@ -390,16 +389,13 @@ begin
   // with the documented unknown-class error (no silent discard).
   Assert.WillRaise(
     procedure
-    var
-      M: TReportModel;
     begin
-      M := TReportSerializer.LoadFromJSON(
+      TReportSerializer.LoadFromJSON(
         BuildBandWithChildrenJSON(
           '[' +
           '{"Class":"TReportTextObject","Name":"KnownChild"},' +
           '{"Class":"com.acme.FutureWidget","Name":"Z1"}' +
-          ']'));
-      M.Free;
+          ']')).Free;
     end,
     Exception, 'strict load must fail on unknown band child');
 end;
@@ -479,11 +475,8 @@ begin
     // Strict legacy wrapper surfaces the same structured message as a raise.
     Assert.WillRaise(
       procedure
-      var
-        M: TReportModel;
       begin
-        M := TReportSerializer.LoadFromJSON(Root.Format(2));
-        M.Free;
+        TReportSerializer.LoadFromJSON(Root.Format(2)).Free;
       end,
       Exception, 'strict load must fail on non-array Objects');
   finally

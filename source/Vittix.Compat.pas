@@ -13,11 +13,31 @@ unit Vittix.Compat;
 interface
 
 uses
-  Classes, SysUtils, Generics.Defaults, System.IOUtils, System.NetEncoding;
+  Classes, SysUtils, Character, TypInfo, Rtti, Generics.Defaults,
+  Generics.Collections, System.IOUtils, System.NetEncoding;
 
 type
-  { A method here; Delphi's also takes anonymous methods, which FPC lacks. }
+  { Methods here; Delphi's also take anonymous methods, which FPC lacks. }
+  TProc = procedure of object;
   TProc<T> = procedure(AArg: T) of object;
+  TFunc<TResult> = function: TResult of object;
+  TFunc<T, TResult> = function(AArg: T): TResult of object;
+
+  { Delphi's name for a comparison routine. }
+  TComparison<T> = function(const ALeft, ARight: T): Integer;
+
+  { Puts items that compare equal in the order Delphi's TArray.Sort and
+    TList.Sort put them; FPC's divide the array differently. }
+  TDelphiOrder<T> = class
+  private
+    class procedure SortRange(var AItems: array of T;
+      const AComparer: IComparer<T>; AFirst, ALast: Integer); static;
+  public
+    class procedure Sort(var AItems: array of T;
+      const AComparer: IComparer<T>); static;
+    class procedure SortList(AList: TList<T>;
+      const AComparer: IComparer<T>); static;
+  end;
 
   { FPC's own class cannot choose an Append overload for UTF-16 text. }
   TStringBuilder = class
@@ -60,6 +80,8 @@ type
 
   TCharHelper = type helper for Char
     function IsHighSurrogate: Boolean;
+    function IsLetter: Boolean;
+    function IsDigit: Boolean;
   end;
 
   { FPC 3.2.4's WriteAllText writes the wrong memory, and neither text method
@@ -74,6 +96,36 @@ type
     class procedure WriteAllText(const APath, AText: string); overload; static;
     class procedure WriteAllText(const APath, AText: string;
       const AEncoding: TEncoding); overload; static;
+  end;
+
+  TRttiPropertyHelper = class helper for TRttiProperty
+    { FPC 3.2.4's own methods do not support UnicodeString properties. }
+    function GetValue(AInstance: TObject): TValue;
+    procedure SetValue(AInstance: TObject; const AValue: TValue);
+  end;
+
+  TRttiTypeHelper = class helper for TRttiType
+    { In Delphi's order: each class's own properties before its ancestor's, so
+      a redeclared property is listed twice. FPC starts at the ancestor. }
+    function GetProperties: TArray<TRttiProperty>;
+  end;
+
+  TValueHelper = record helper for TValue
+    { FPC 3.2.4 has no text for numbers with a fraction, sets and objects. }
+    function ToString: string;
+  end;
+
+  TPathHelper = class helper for TPath
+    { FPC gives the user's profile folder; Delphi the application data one. }
+    class function GetHomePath: string; static;
+  end;
+
+  TDirectoryHelper = class helper for TDirectory
+    { FPC's returns ANSI names. }
+    class function GetFiles(const APath,
+      APattern: string): TArray<string>; static;
+    { Missing in FPC 3.2.4. }
+    class function GetLastWriteTime(const APath: string): TDateTime; static;
   end;
 
   { FPC 3.2.4 decodes through a text code page, which damages bytes over 127.
@@ -103,6 +155,78 @@ function ContainsText(const AText, ASubText: string): Boolean;
 procedure RaiseLastOSError(ACode: Integer; const AExtra: string); overload;
 
 implementation
+
+{ TDelphiOrder }
+
+class procedure TDelphiOrder<T>.SortRange(var AItems: array of T;
+  const AComparer: IComparer<T>; AFirst, ALast: Integer);
+var
+  Low, High: Integer;
+  Middle, Swap: T;
+begin
+  while AFirst < ALast do
+  begin
+    Low := AFirst;
+    High := ALast;
+    // Two items: swap only when they are out of order.
+    if High - Low = 1 then
+    begin
+      if AComparer.Compare(AItems[Low], AItems[High]) > 0 then
+      begin
+        Swap := AItems[Low];
+        AItems[Low] := AItems[High];
+        AItems[High] := Swap;
+      end;
+      Exit;
+    end;
+    Middle := AItems[AFirst + (ALast - AFirst) div 2];
+    repeat
+      while AComparer.Compare(AItems[Low], Middle) < 0 do
+        Inc(Low);
+      while AComparer.Compare(AItems[High], Middle) > 0 do
+        Dec(High);
+      if Low <= High then
+      begin
+        Swap := AItems[Low];
+        AItems[Low] := AItems[High];
+        AItems[High] := Swap;
+        Inc(Low);
+        Dec(High);
+      end;
+    until Low > High;
+    // Recurse into the smaller part only, to limit the depth.
+    if High - AFirst > ALast - Low then
+    begin
+      SortRange(AItems, AComparer, Low, ALast);
+      ALast := High;
+    end
+    else
+    begin
+      SortRange(AItems, AComparer, AFirst, High);
+      AFirst := Low;
+    end;
+  end;
+end;
+
+class procedure TDelphiOrder<T>.Sort(var AItems: array of T;
+  const AComparer: IComparer<T>);
+begin
+  SortRange(AItems, AComparer, 0, Length(AItems) - 1);
+end;
+
+class procedure TDelphiOrder<T>.SortList(AList: TList<T>;
+  const AComparer: IComparer<T>);
+var
+  Items: TArray<T>;
+  I: Integer;
+begin
+  SetLength(Items, AList.Count);
+  for I := 0 to AList.Count - 1 do
+    Items[I] := AList[I];
+  Sort(Items, AComparer);
+  for I := 0 to AList.Count - 1 do
+    AList[I] := Items[I];
+end;
 
 
 
@@ -148,6 +272,136 @@ end;
 function TStringBuilder.ToString: string;
 begin
   Result := Copy(FText, 1, FLength);
+end;
+
+class function TPathHelper.GetHomePath: string;
+begin
+  Result := SysUtils.GetEnvironmentVariable(UnicodeString('APPDATA'));
+end;
+
+function TRttiTypeHelper.GetProperties: TArray<TRttiProperty>;
+var
+  Item: TClass;
+  Table: PPropData;
+  I, Count: Integer;
+begin
+  Result := nil;
+  Count := 0;
+  Item := GetTypeData(Handle)^.ClassType;
+  while Item <> nil do
+  begin
+    if Item.ClassInfo <> nil then
+    begin
+      Table := PClassData(GetTypeData(Item.ClassInfo))^.PropertyTable;
+      SetLength(Result, Count + Table^.PropCount);
+      for I := 0 to Table^.PropCount - 1 do
+      begin
+        Result[Count] := GetProperty(string(Table^.Prop[I]^.Name));
+        Inc(Count);
+      end;
+    end;
+    Item := Item.ClassParent;
+  end;
+end;
+
+function TValueHelper.ToString: string;
+var
+  Item: TObject;
+  Number: Extended;
+begin
+  if IsEmpty and (Kind <> tkClass) then
+    Exit('(empty)');
+  case Kind of
+    tkFloat:
+      begin
+        Number := AsExtended;
+        if TypeInfo = System.TypeInfo(TDate) then
+          Result := DateToStr(Number)
+        else if TypeInfo = System.TypeInfo(TTime) then
+          Result := TimeToStr(Number)
+        else if TypeInfo = System.TypeInfo(TDateTime) then
+          Result := DateTimeToStr(Number)
+        else
+          Result := FloatToStr(Number);
+      end;
+    tkSet:
+      Result := SetToString(TypeInfo, GetReferenceToRawData, True);
+    tkClass:
+      begin
+        Item := AsObject;
+        if Item = nil then
+          Result := '(empty)'
+        else
+          Result := Format('(%s @ %p)', [Item.ClassName, Pointer(Item)]);
+      end;
+    tkSString, tkAString, tkWString, tkUString:
+      Result := AsUnicodeString;
+    tkInteger:
+      Result := IntToStr(AsInteger);
+    tkInt64:
+      Result := IntToStr(AsInt64);
+    tkQWord:
+      Result := IntToStr(AsUInt64);
+    tkBool:
+      Result := BoolToStr(AsBoolean, True);
+    tkEnumeration:
+      Result := string(GetEnumName(TypeInfo, Integer(AsOrdinal)));
+  else
+    Result := '';
+  end;
+end;
+
+function TRttiPropertyHelper.GetValue(AInstance: TObject): TValue;
+begin
+  if PropertyType.TypeKind = tkUString then
+    Result := TValue.From<string>(GetUnicodeStrProp(AInstance, Name))
+  else
+    Result := inherited GetValue(AInstance);
+end;
+
+procedure TRttiPropertyHelper.SetValue(AInstance: TObject;
+  const AValue: TValue);
+begin
+  if PropertyType.TypeKind = tkUString then
+    SetUnicodeStrProp(AInstance, Name, AValue.AsUnicodeString)
+  else
+    inherited SetValue(AInstance, AValue);
+end;
+
+class function TDirectoryHelper.GetFiles(const APath,
+  APattern: string): TArray<string>;
+var
+  Found: TSearchRec;
+  Folder: string;
+begin
+  Result := nil;
+  Folder := IncludeTrailingPathDelimiter(APath);
+  if FindFirst(Folder + APattern, SysUtils.faAnyFile and not SysUtils.faDirectory,
+    Found) <> 0 then
+    Exit;
+  try
+    repeat
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := Folder + Found.Name;
+    until FindNext(Found) <> 0;
+  finally
+    FindClose(Found);
+  end;
+end;
+
+class function TDirectoryHelper.GetLastWriteTime(
+  const APath: string): TDateTime;
+var
+  Found: TSearchRec;
+begin
+  if FindFirst(ExcludeTrailingPathDelimiter(APath),
+    SysUtils.faAnyFile, Found) <> 0 then
+    raise EInOutError.Create('Folder not found: ' + APath);
+  try
+    Result := Found.TimeStamp;
+  finally
+    FindClose(Found);
+  end;
 end;
 
 class function TFileHelper.ReadAllText(const APath: string): string;
@@ -476,6 +730,16 @@ begin
 end;
 
 { TCharHelper }
+
+function TCharHelper.IsLetter: Boolean;
+begin
+  Result := TCharacter.IsLetter(Self);
+end;
+
+function TCharHelper.IsDigit: Boolean;
+begin
+  Result := TCharacter.IsDigit(Self);
+end;
 
 function TCharHelper.IsHighSurrogate: Boolean;
 begin

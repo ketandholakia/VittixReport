@@ -1,6 +1,6 @@
 <#
-  Builds the Lazarus packages and the Lazarus demo, then lets the demo export its
-  reports. Uses its own Lazarus settings in build\lazarus, not yours, and does not
+  Builds the Lazarus packages, the designer and the Lazarus demo, lets the demo export
+  its reports, and opens and closes the designer. Uses its own Lazarus settings in build\lazarus, not yours, and does not
   install anything into the IDE.
 
   Usage:
@@ -33,6 +33,10 @@ $Listed = @(([xml](Get-Content -Raw $Package)).SelectNodes('//Files/Item/UnitNam
 $Missing = @(Get-Content "$PSScriptRoot\units.txt" | Where-Object { $_ -and $_ -notin $Listed })
 if ($Missing) { Stop-Failed "not in VittixReport.lpk: $($Missing -join ', ')" }
 
+# The designer's .lfm files are made from its .dfm files.
+$Stale = & python "$PSScriptRoot\dfm_to_lfm.py" --check
+if ($LASTEXITCODE -ne 0) { Stop-Failed "$Stale" }
+
 $Out = Join-Path $Root 'build\lazarus'
 if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
 New-Item -ItemType Directory -Force "$Out\config" | Out-Null
@@ -40,7 +44,8 @@ New-Item -ItemType Directory -Force "$Out\config" | Out-Null
 # The design package and the demo see only the compiled units of the runtime
 # package, so this also shows that those can be used without the source.
 foreach ($Item in 'packages\lazarus\VittixReport.lpk',
-    'packages\lazarus\VittixReportDesign.lpk', 'demo\lazarus\VittixLazDemo.lpi') {
+    'packages\lazarus\VittixReportDesign.lpk', 'demo\lazarus\VittixLazDemo.lpi',
+    'vittixdesigner\lazarus\VittixDesigner.lpi') {
   $Log = & $LazBuild "--pcp=$Out\config" "--lazarusdir=$Lazarus" -B "$Root\$Item" 2>&1
   if ($LASTEXITCODE -ne 0) {
     $Log | Select-String 'Error|Fatal' | Select-Object -First 20 | ForEach-Object { Write-Host $_ }
@@ -59,4 +64,21 @@ if ($Demo.ExitCode -ne 0) {
 }
 $Files = @(Get-ChildItem "$Out\exports" | Where-Object Length -gt 100)
 if ($Files.Count -ne 10) { Stop-Failed "expected 10 exported files, found $($Files.Count)" }
+# "Design Report..." starts the designer like this and waits for it to end.
+$Settings = $env:APPDATA
+$env:APPDATA = "$Out\config" # not the user's designer settings
+try {
+  $Designer = Start-Process "$Root\vittixdesigner\lazarus\VittixDesigner.exe" -PassThru `
+    -ArgumentList "`"$Root\demo\vrt\simple_list.vrt`"", "`"$Out\designed.vrt`""
+} finally {
+  $env:APPDATA = $Settings
+}
+$null = $Designer.Handle
+for ($I = 0; $I -lt 60 -and -not $Designer.HasExited; $I++) {
+  Start-Sleep -Milliseconds 500
+  $null = $Designer.CloseMainWindow() # does nothing until the window is there
+}
+if (-not $Designer.HasExited) { $Designer.Kill(); Stop-Failed 'the designer did not close' }
+if ($Designer.ExitCode -ne 0) { Stop-Failed "the designer ended with code $($Designer.ExitCode)" }
+if (-not (Test-Path "$Out\designed.vrt")) { Stop-Failed 'the designer did not save the report' }
 Write-Host 'LAZARUS PACKAGES PASSED' -ForegroundColor Green

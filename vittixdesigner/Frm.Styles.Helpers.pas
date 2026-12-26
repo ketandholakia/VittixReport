@@ -15,10 +15,12 @@ unit Frm.Styles.Helpers;
 interface
 
 uses
-  System.SysUtils,
+  SysUtils,
+{$IFNDEF FPC}
   System.UITypes,
-  System.Generics.Collections,
-  Vcl.Graphics,
+{$ENDIF}
+  Generics.Collections,
+  Graphics,
   Vittix.Report.Context,
   Vittix.Report.Bands,
   Vittix.Report.Objects,

@@ -1,0 +1,936 @@
+object frmMain: TfrmMain
+  Left = 0
+  Top = 0
+  Caption = 'Vittix Report Designer'
+  ClientHeight = 720
+  ClientWidth = 1280
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -12
+  Font.Name = 'Segoe UI'
+  Font.Style = []
+  Menu = mnuMain
+  Position = poScreenCenter
+  WindowState = wsMaximized
+  OnCloseQuery = FormCloseQuery
+  OnCreate = FormCreate
+  OnKeyDown = FormKeyDown
+  object ToolBar1: TToolBar
+    Left = 0
+    Top = 0
+    Width = 1280
+    Height = 29
+    ButtonHeight = 30
+    ButtonWidth = 31
+    EdgeBorders = [ebBottom]
+    Images = ImageList1
+    TabOrder = 0
+    object btnNew: TToolButton
+      Left = 0
+      Top = 0
+      Hint = 'New Report (Ctrl+N)'
+      Caption = 'New'
+      ImageIndex = 2
+      OnClick = mnuNewClick
+    end
+    object btnOpen: TToolButton
+      Left = 31
+      Top = 0
+      Hint = 'Open Report (Ctrl+O)'
+      Caption = 'Open'
+      ImageIndex = 0
+      OnClick = mnuOpenClick
+    end
+    object btnSave: TToolButton
+      Left = 62
+      Top = 0
+      Hint = 'Save Report (Ctrl+S)'
+      Caption = 'Save'
+      ImageIndex = 1
+      OnClick = mnuSaveClick
+    end
+    object btnSaveAs: TToolButton
+      Left = 93
+      Top = 0
+      Hint = 'Save Report As...'
+      Caption = 'Save As'
+      ImageIndex = 33
+      OnClick = mnuSaveAsClick
+    end
+    object btnExportPDF: TToolButton
+      Left = 124
+      Top = 0
+      Hint = 'Export Report to PDF'
+      Caption = 'Export PDF'
+      ImageIndex = 34
+      OnClick = mnuExportPDFClick
+    end
+    object tbSep1: TToolButton
+      Left = 155
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnUndo: TToolButton
+      Left = 183
+      Top = 0
+      Hint = 'Undo (Ctrl+Z)'
+      Caption = 'Undo'
+      ImageIndex = 3
+      OnClick = mnuUndoClick
+    end
+    object btnRedo: TToolButton
+      Left = 214
+      Top = 0
+      Hint = 'Redo (Ctrl+Y)'
+      Caption = 'Redo'
+      ImageIndex = 4
+      OnClick = mnuRedoClick
+    end
+    object tbSep2: TToolButton
+      Left = 245
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnCut: TToolButton
+      Left = 273
+      Top = 0
+      Hint = 'Cut (Ctrl+X)'
+      Caption = 'Cut'
+      ImageIndex = 35
+      OnClick = mnuCutClick
+    end
+    object btnCopy: TToolButton
+      Left = 304
+      Top = 0
+      Hint = 'Copy (Ctrl+C)'
+      Caption = 'Copy'
+      ImageIndex = 9
+      OnClick = mnuCopyClick
+    end
+    object btnPaste: TToolButton
+      Left = 335
+      Top = 0
+      Hint = 'Paste (Ctrl+V)'
+      Caption = 'Paste'
+      ImageIndex = 10
+      OnClick = mnuPasteClick
+    end
+    object btnDelete: TToolButton
+      Left = 366
+      Top = 0
+      Hint = 'Delete selected'
+      Caption = 'Del'
+      ImageIndex = 8
+      OnClick = mnuDeleteClick
+    end
+    object tbSep3: TToolButton
+      Left = 397
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnAlignLeft: TToolButton
+      Left = 425
+      Top = 0
+      Hint = 'Align selected objects to left edge'
+      Caption = 'Left'
+      ImageIndex = 5
+      OnClick = mnuAlignLeftClick
+    end
+    object btnAlignRight: TToolButton
+      Left = 456
+      Top = 0
+      Hint = 'Align selected objects to right edge'
+      Caption = 'Right'
+      ImageIndex = 6
+      OnClick = mnuAlignRightClick
+    end
+    object btnAlignTop: TToolButton
+      Left = 487
+      Top = 0
+      Hint = 'Align selected objects to top edge'
+      Caption = 'Top'
+      ImageIndex = 11
+      OnClick = mnuAlignTopClick
+    end
+    object btnAlignBottom: TToolButton
+      Left = 518
+      Top = 0
+      Hint = 'Align selected objects to bottom edge'
+      Caption = 'Bottom'
+      ImageIndex = 12
+      OnClick = mnuAlignBottomClick
+    end
+    object tbSep4: TToolButton
+      Left = 549
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnSameW: TToolButton
+      Left = 577
+      Top = 0
+      Hint = 'Make selected objects same width'
+      Caption = 'Width'
+      ImageIndex = 13
+      OnClick = mnuSameWidthClick
+    end
+    object btnSameH: TToolButton
+      Left = 608
+      Top = 0
+      Hint = 'Make selected objects same height'
+      Caption = 'Height'
+      ImageIndex = 14
+      OnClick = mnuSameHeightClick
+    end
+    object tbSep5: TToolButton
+      Left = 639
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnCenterH: TToolButton
+      Left = 667
+      Top = 0
+      Hint = 'Center selected objects horizontally'
+      Caption = 'Center H'
+      ImageIndex = 15
+      OnClick = mnuCenterHClick
+    end
+    object btnCenterV: TToolButton
+      Left = 698
+      Top = 0
+      Hint = 'Center selected objects vertically'
+      Caption = 'Center V'
+      ImageIndex = 16
+      OnClick = mnuCenterVClick
+    end
+    object tbSep6: TToolButton
+      Left = 729
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnDistH: TToolButton
+      Left = 757
+      Top = 0
+      Hint = 'Distribute selected objects horizontally'
+      Caption = 'Dist H'
+      ImageIndex = 13
+      OnClick = mnuDistHClick
+    end
+    object btnDistV: TToolButton
+      Left = 788
+      Top = 0
+      Hint = 'Distribute selected objects vertically'
+      Caption = 'Dist V'
+      ImageIndex = 14
+      OnClick = mnuDistVClick
+    end
+    object tbSep7: TToolButton
+      Left = 819
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnFront: TToolButton
+      Left = 847
+      Top = 0
+      Hint = 'Bring selected objects to front'
+      Caption = 'Front'
+      ImageIndex = 17
+      OnClick = mnuFrontClick
+    end
+    object btnBack: TToolButton
+      Left = 878
+      Top = 0
+      Hint = 'Send selected objects to back'
+      Caption = 'Back'
+      ImageIndex = 18
+      OnClick = mnuBackClick
+    end
+    object tbSep8: TToolButton
+      Left = 909
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnZoomIn: TToolButton
+      Left = 937
+      Top = 0
+      Hint = 'Zoom In (Ctrl++)'
+      Caption = 'Z+'
+      ImageIndex = 19
+      OnClick = mnuZoomInClick
+    end
+    object btnZoomOut: TToolButton
+      Left = 968
+      Top = 0
+      Hint = 'Zoom Out (Ctrl+-)'
+      Caption = 'Z-'
+      ImageIndex = 20
+      OnClick = mnuZoomOutClick
+    end
+    object btnFitWidth: TToolButton
+      Left = 999
+      Top = 0
+      Hint = 'Fit page width in the designer viewport'
+      Caption = 'Fit Width'
+      ImageIndex = 36
+      OnClick = btnFitWidthClick
+    end
+    object cboZoomToolbar: TComboBox
+      Left = 1030
+      Top = 0
+      Width = 102
+      Height = 23
+      TabOrder = 1
+      Text = '100%'
+    end
+    object tbSep9: TToolButton
+      Left = 1132
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnToggleGrid: TToolButton
+      Left = 1160
+      Top = 0
+      Hint = 'Show or hide the designer grid'
+      Caption = 'Grid'
+      ImageIndex = 37
+      Style = tbsCheck
+      OnClick = btnToggleGridClick
+    end
+    object btnToggleSnap: TToolButton
+      Left = 1191
+      Top = 0
+      Hint = 'Snap moved and resized objects to the designer grid'
+      Caption = 'Snap'
+      ImageIndex = 38
+      Style = tbsCheck
+      OnClick = btnToggleSnapClick
+    end
+    object btnToggleRuler: TToolButton
+      Left = 1222
+      Top = 0
+      Hint = 'Show or hide page rulers around the designer surface'
+      Caption = 'Ruler'
+      ImageIndex = 39
+      Style = tbsCheck
+      OnClick = btnToggleRulerClick
+    end
+    object btnToggleMargin: TToolButton
+      Left = 1253
+      Top = 0
+      Hint = 'Show or hide page margin guides'
+      Caption = 'Margin'
+      ImageIndex = 40
+      Style = tbsCheck
+      OnClick = btnToggleMarginClick
+    end
+    object tbSep10: TToolButton
+      Left = 1284
+      Top = 0
+      Width = 28
+      Style = tbsSeparator
+    end
+    object btnPreview: TToolButton
+      Left = 1312
+      Top = 0
+      Hint = 'Preview Report (F5)'
+      Caption = 'Preview'
+      ImageIndex = 7
+      OnClick = mnuPreviewClick
+    end
+  end
+  object StatusBar1: TStatusBar
+    SimplePanel = False
+    Left = 0
+    Top = 701
+    Width = 1280
+    Height = 19
+    Panels = <
+      item
+        Width = 360
+      end
+      item
+        Width = 340
+      end
+      item
+        Width = 240
+      end
+      item
+        Width = 200
+      end>
+  end
+  object pnlOuter: TPanel
+    Left = 0
+    Top = 29
+    Width = 1280
+    Height = 672
+    Align = alClient
+    BevelOuter = bvNone
+    TabOrder = 2
+    object pnlToolStrip: TPanel
+      Left = 0
+      Top = 0
+      Width = 34
+      Height = 672
+      Align = alLeft
+      BevelOuter = bvNone
+      TabOrder = 3
+    end
+    object splRight: TSplitter
+      Left = 1016
+      Top = 0
+      Width = 4
+      Height = 672
+      Hint = 'Drag to resize the property dock'
+      Align = alRight
+      Color = 13684944
+      ParentColor = False
+    end
+    object splLeft: TSplitter
+      Left = 220
+      Top = 0
+      Width = 4
+      Height = 672
+      Hint = 'Drag to resize the left dock'
+      Color = 13684944
+      ParentColor = False
+    end
+    object pnlToolbox: TPanel
+      Left = 1
+      Top = 0
+      Width = 220
+      Height = 672
+      Align = alLeft
+      BevelOuter = bvNone
+      TabOrder = 0
+    end
+    object pnlProperties: TPanel
+      Left = 1020
+      Top = 0
+      Width = 260
+      Height = 672
+      Align = alRight
+      BevelOuter = bvNone
+      TabOrder = 1
+      object lblProperties: TLabel
+        Left = 0
+        Top = 0
+        Width = 260
+        Height = 28
+        Align = alTop
+        Caption = '  Report'
+        Layout = tlCenter
+        Color = 2894892
+        Font.Charset = DEFAULT_CHARSET
+        Font.Color = clWhite
+        Font.Height = -12
+        Font.Name = 'Segoe UI'
+        Font.Style = [fsBold]
+        ParentColor = False
+        ParentFont = False
+        Transparent = False
+      end
+      object lblSelectedProps: TLabel
+        Left = 0
+        Top = 159
+        Width = 260
+        Height = 28
+        Align = alTop
+        Caption = '  Selected Object Properties'
+        Layout = tlCenter
+        Color = 12105912
+        ParentColor = False
+        Transparent = False
+      end
+      object pnlReportInfo: TPanel
+        Left = 0
+        Top = 15
+        Width = 260
+        Height = 110
+        Align = alTop
+        BevelOuter = bvNone
+        ChildSizing.LeftRightSpacing = 6
+        ChildSizing.TopBottomSpacing = 4
+        TabOrder = 0
+        object lblReportTitle: TLabel
+          Left = 6
+          Top = 8
+          Width = 64
+          Height = 15
+          Caption = 'Report Title:'
+        end
+        object lblReportAuthor: TLabel
+          Left = 6
+          Top = 52
+          Width = 40
+          Height = 15
+          Caption = 'Author:'
+        end
+        object edtReportTitle: TEdit
+          Left = 6
+          Top = 24
+          Width = 240
+          Height = 23
+          Hint = 'Report title, shown by any title band that prints it'
+          TabOrder = 0
+          Text = 'New Report'
+        end
+        object edtReportAuthor: TEdit
+          Left = 6
+          Top = 68
+          Width = 240
+          Height = 23
+          Hint = 'Report author, shown by any title band that prints it'
+          TabOrder = 1
+        end
+      end
+      object pnlZoom: TPanel
+        Left = 0
+        Top = 125
+        Width = 260
+        Height = 34
+        Align = alTop
+        BevelOuter = bvNone
+        TabOrder = 1
+        object lblZoom: TLabel
+          Left = 6
+          Top = 8
+          Width = 48
+          Height = 15
+          Caption = 'Zoom %:'
+        end
+        object edtZoom: TEdit
+          Left = 60
+          Top = 5
+          Width = 56
+          Height = 23
+          Hint = 'Zoom percentage; type a value and press Enter'
+          TabOrder = 0
+          Text = '100'
+          OnKeyDown = edtZoomKeyDown
+        end
+        object btnZoomApply: TButton
+          Left = 120
+          Top = 4
+          Width = 70
+          Height = 24
+          Hint = 'Apply the zoom percentage typed in the box'
+          Caption = 'Set Zoom'
+          TabOrder = 1
+          OnClick = btnZoomApplyClick
+        end
+      end
+      object pnlPropFilter: TPanel
+        Left = 0
+        Top = 174
+        Width = 260
+        Height = 30
+        Align = alTop
+        BevelOuter = bvNone
+        ChildSizing.LeftRightSpacing = 6
+        ChildSizing.TopBottomSpacing = 3
+        TabOrder = 5
+        object edtPropFilter: TEdit
+          Left = 6
+          Top = 3
+          Width = 248
+          Height = 24
+          Hint = 'Filter the property list; Esc clears it'
+          Align = alClient
+          TabOrder = 0
+          TextHint = 'Filter properties...'
+          OnChange = edtPropFilterChange
+          OnKeyDown = edtPropFilterKeyDown
+        end
+      end
+      object PropEditor: TValueListEditor
+        Left = 0
+        Top = 174
+        Width = 260
+        Height = 413
+        Hint = 'Properties of the selected object; Enter applies, group headers fold'
+        Align = alClient
+        TabOrder = 2
+        OnKeyDown = PropEditorKeyDown
+        ColWidths = (
+          120
+          134)
+      end
+      object pnlQuickActions: TPanel
+        Left = 0
+        Top = 587
+        Width = 260
+        Height = 57
+        Align = alBottom
+        BevelOuter = bvNone
+        TabOrder = 3
+        object btnFontQuick: TButton
+          Left = 6
+          Top = 4
+          Width = 60
+          Height = 24
+          Caption = 'Font...'
+          TabOrder = 0
+          OnClick = btnFontQuickClick
+        end
+        object btnFrontQuick: TButton
+          Left = 70
+          Top = 4
+          Width = 86
+          Height = 24
+          Caption = 'Bring Front'
+          TabOrder = 1
+          OnClick = mnuFrontClick
+        end
+        object btnBackQuick: TButton
+          Left = 160
+          Top = 4
+          Width = 92
+          Height = 24
+          Caption = 'Send Back'
+          TabOrder = 2
+          OnClick = mnuBackClick
+        end
+        object btnPreviewQuick: TButton
+          Left = 6
+          Top = 30
+          Width = 246
+          Height = 24
+          Caption = 'Preview'
+          TabOrder = 3
+          OnClick = mnuPreviewClick
+        end
+      end
+      object btnApplyProps: TButton
+        Left = 0
+        Top = 644
+        Width = 260
+        Height = 28
+        Hint = 'Apply the edited properties to the selected object(s)'
+        Align = alBottom
+        Caption = 'Apply Properties  [Enter]'
+        TabOrder = 4
+        OnClick = btnApplyPropsClick
+      end
+    end
+    object pnlCanvas: TPanel
+      Left = 144
+      Top = 0
+      Width = 872
+      Height = 672
+      Align = alClient
+      BevelOuter = bvNone
+      TabOrder = 2
+      object ScrollBox1: TScrollBox
+        Left = 0
+        Top = 0
+        Width = 872
+        Height = 672
+        Hint = 'Design surface; double-click a band separator to insert a band there'
+        Align = alClient
+        BorderStyle = bsNone
+        Color = 15263976
+        ParentColor = False
+        TabOrder = 0
+      end
+    end
+  end
+  object mnuMain: TMainMenu
+    Left = 240
+    Top = 176
+    object mnuFile: TMenuItem
+      Caption = '&File'
+      object mnuNew: TMenuItem
+        Caption = '&New Report'
+        ShortCut = 16462
+        OnClick = mnuNewClick
+      end
+      object mnuOpen: TMenuItem
+        Caption = '&Open...'
+        ShortCut = 16463
+        OnClick = mnuOpenClick
+      end
+      object mnuSave: TMenuItem
+        Caption = '&Save'
+        ShortCut = 16467
+        OnClick = mnuSaveClick
+      end
+      object mnuSaveAs: TMenuItem
+        Caption = 'Save &As...'
+        OnClick = mnuSaveAsClick
+      end
+      object mnuSep1: TMenuItem
+        Caption = '-'
+      end
+      object mnuExportPDF: TMenuItem
+        Caption = 'Export to &PDF...'
+        OnClick = mnuExportPDFClick
+      end
+      object mnuExportVectorPDF: TMenuItem
+        Caption = 'Export to PDF (&Printer / compatibility)...'
+        OnClick = mnuExportVectorPDFClick
+      end
+      object mnuSep2: TMenuItem
+        Caption = '-'
+      end
+      object mnuExit: TMenuItem
+        Caption = 'E&xit'
+        ShortCut = 32883
+        OnClick = mnuExitClick
+      end
+    end
+    object mnuEdit: TMenuItem
+      Caption = '&Edit'
+      object mnuUndo: TMenuItem
+        Caption = '&Undo'
+        ShortCut = 16474
+        OnClick = mnuUndoClick
+      end
+      object mnuRedo: TMenuItem
+        Caption = '&Redo'
+        ShortCut = 16473
+        OnClick = mnuRedoClick
+      end
+      object mnuSep3: TMenuItem
+        Caption = '-'
+      end
+      object mnuCut: TMenuItem
+        Caption = 'Cu&t'
+        ShortCut = 16472
+        OnClick = mnuCutClick
+      end
+      object mnuCopy: TMenuItem
+        Caption = '&Copy'
+        ShortCut = 16451
+        OnClick = mnuCopyClick
+      end
+      object mnuPaste: TMenuItem
+        Caption = '&Paste'
+        ShortCut = 16470
+        OnClick = mnuPasteClick
+      end
+      object mnuDelete: TMenuItem
+        Caption = '&Delete'
+        ShortCut = 46
+        OnClick = mnuDeleteClick
+      end
+      object mnuSep4: TMenuItem
+        Caption = '-'
+      end
+      object mnuSelectAll: TMenuItem
+        Caption = 'Select &All'
+        ShortCut = 16449
+        OnClick = mnuSelectAllClick
+      end
+    end
+    object mnuInsert: TMenuItem
+      Caption = '&Insert'
+      object mnuAddBandTitle: TMenuItem
+        Caption = 'Band: Report &Title'
+        OnClick = mnuAddBandTitleClick
+      end
+      object mnuAddBandHeader: TMenuItem
+        Caption = 'Band: Page &Header'
+        OnClick = mnuAddBandHeaderClick
+      end
+      object mnuAddBandData: TMenuItem
+        Caption = 'Band: Master Data'
+        OnClick = mnuAddBandDataClick
+      end
+      object mnuAddBandDetail: TMenuItem
+        Caption = 'Band: Detail Data'
+        OnClick = mnuAddBandDetailClick
+      end
+      object mnuAddBandFooter: TMenuItem
+        Caption = 'Band: Page &Footer'
+        OnClick = mnuAddBandFooterClick
+      end
+      object mnuAddBandSummary: TMenuItem
+        Caption = 'Band: Report &Summary'
+        OnClick = mnuAddBandSummaryClick
+      end
+      object mnuSep5: TMenuItem
+        Caption = '-'
+      end
+    end
+    object mnuAlign: TMenuItem
+      Caption = '&Align'
+      object mnuAlignLeft: TMenuItem
+        Caption = 'Align &Left'
+        OnClick = mnuAlignLeftClick
+      end
+      object mnuAlignRight: TMenuItem
+        Caption = 'Align &Right'
+        OnClick = mnuAlignRightClick
+      end
+      object mnuAlignTop: TMenuItem
+        Caption = 'Align &Top'
+        OnClick = mnuAlignTopClick
+      end
+      object mnuAlignBottom: TMenuItem
+        Caption = 'Align &Bottom'
+        OnClick = mnuAlignBottomClick
+      end
+      object mnuSep6: TMenuItem
+        Caption = '-'
+      end
+      object mnuSameWidth: TMenuItem
+        Caption = 'Same &Width'
+        OnClick = mnuSameWidthClick
+      end
+      object mnuSameHeight: TMenuItem
+        Caption = 'Same &Height'
+        OnClick = mnuSameHeightClick
+      end
+      object mnuSep7: TMenuItem
+        Caption = '-'
+      end
+      object mnuCenterH: TMenuItem
+        Caption = 'Center &Horizontal'
+        OnClick = mnuCenterHClick
+      end
+      object mnuCenterV: TMenuItem
+        Caption = 'Center &Vertical'
+        OnClick = mnuCenterVClick
+      end
+      object mnuSep8: TMenuItem
+        Caption = '-'
+      end
+      object mnuDistH: TMenuItem
+        Caption = 'Distribute &Horizontal'
+        OnClick = mnuDistHClick
+      end
+      object mnuDistV: TMenuItem
+        Caption = 'Distribute V&ertical'
+        OnClick = mnuDistVClick
+      end
+      object mnuSep9: TMenuItem
+        Caption = '-'
+      end
+      object mnuFront: TMenuItem
+        Caption = 'Bring to &Front'
+        OnClick = mnuFrontClick
+      end
+      object mnuBack: TMenuItem
+        Caption = 'Send to &Back'
+        OnClick = mnuBackClick
+      end
+    end
+    object mnuView: TMenuItem
+      Caption = '&View'
+      object mnuZoomIn: TMenuItem
+        Caption = 'Zoom &In'
+        ShortCut = 16443
+        OnClick = mnuZoomInClick
+      end
+      object mnuZoomOut: TMenuItem
+        Caption = 'Zoom &Out'
+        ShortCut = 16461
+        OnClick = mnuZoomOutClick
+      end
+      object mnuZoomReset: TMenuItem
+        Caption = '&Reset Zoom (100%)'
+        ShortCut = 16464
+        OnClick = mnuZoomResetClick
+      end
+      object mnuSep10: TMenuItem
+        Caption = '-'
+      end
+      object mnuShowGrid: TMenuItem
+        Caption = 'Show &Grid'
+        Checked = True
+        OnClick = mnuShowGridClick
+      end
+      object mnuSnapGrid: TMenuItem
+        Caption = 'Snap to Grid'
+        Checked = True
+        OnClick = mnuSnapGridClick
+      end
+      object mnuShowRulers: TMenuItem
+        Caption = 'Show &Rulers'
+        Checked = True
+        OnClick = mnuShowRulersClick
+      end
+      object mnuShowMargins: TMenuItem
+        Caption = 'Show &Margins'
+        Checked = True
+        OnClick = mnuShowMarginsClick
+      end
+      object mnuDesignerOptions: TMenuItem
+        Caption = 'Designer &Options...'
+        OnClick = mnuDesignerOptionsClick
+      end
+    end
+    object mnuReport: TMenuItem
+      Caption = '&Report'
+      object mnuPreview: TMenuItem
+        Caption = '&Preview...'
+        ShortCut = 116
+        OnClick = mnuPreviewClick
+      end
+      object mnuPageSetup: TMenuItem
+        Caption = '&Page Setup...'
+        OnClick = mnuPageSetupClick
+      end
+      object mnuBandMgr: TMenuItem
+        Caption = '&Band Manager...'
+        OnClick = mnuBandMgrClick
+      end
+      object mnuParameters: TMenuItem
+        Caption = 'Pa&rameters...'
+        OnClick = mnuParametersClick
+      end
+      object mnuStyles: TMenuItem
+        Caption = '&Styles...'
+        OnClick = mnuStylesClick
+      end
+      object mnuSepData: TMenuItem
+        Caption = '-'
+      end
+      object mnuDataConnection: TMenuItem
+        Caption = '&Data Connection...'
+        OnClick = mnuDataConnectionClick
+      end
+      object mnuSampleData: TMenuItem
+        Caption = '&Use Sample Data'
+        OnClick = mnuSampleDataClick
+      end
+      object mnuSep11: TMenuItem
+        Caption = '-'
+      end
+      object mnuReportProps: TMenuItem
+        Caption = 'Report &Properties'
+        OnClick = mnuReportPropsClick
+      end
+    end
+    object mnuHelp: TMenuItem
+      Caption = '&Help'
+      object mnuKeyboardShortcuts: TMenuItem
+        Caption = '&Keyboard Shortcuts'
+        OnClick = mnuKeyboardShortcutsClick
+      end
+    end
+  end
+  object dlgOpen: TOpenDialog
+    Left = 400
+    Top = 112
+  end
+  object dlgSave: TSaveDialog
+    Left = 296
+    Top = 168
+  end
+  object ImageList1: TImageList
+    Height = 16
+    Width = 16
+    Left = 632
+    Top = 376
+  end
+end

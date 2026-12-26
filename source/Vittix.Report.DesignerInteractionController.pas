@@ -3,11 +3,11 @@ unit Vittix.Report.DesignerInteractionController;
 interface
 
 uses
-  System.Classes,
-  System.Types,
-  System.Math,
-  System.Generics.Collections,
-  Vcl.Controls,
+  Classes,
+  Types,
+  Math,
+  Generics.Collections,
+  Controls,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
   Vittix.Report.Undo,

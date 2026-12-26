@@ -18,17 +18,19 @@ unit Frm.Styles;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  System.Types,
+  Classes,
+  SysUtils,
+  Types,
+{$IFNDEF FPC}
   System.UITypes,
-  Vcl.Controls,
-  Vcl.Dialogs,
-  Vcl.ExtCtrls,
-  Vcl.Forms,
-  Vcl.Graphics,
-  Vcl.Grids,
-  Vcl.StdCtrls,
+{$ENDIF}
+  Controls,
+  Dialogs,
+  ExtCtrls,
+  Forms,
+  Graphics,
+  Grids,
+  StdCtrls,
   Frm.Styles.Helpers;
 
 type
@@ -110,7 +112,11 @@ begin
   FGrid.ColWidths[COL_UNDERLINE] := 62;
   FGrid.ColWidths[COL_STRIKEOUT] := 62;
   FGrid.ColWidths[COL_SIZE] := 40;
+{$IFDEF FPC}
+  FGrid.ColWidths[COL_ORIG] := 0; // the LCL takes -1 as the default width
+{$ELSE}
   FGrid.ColWidths[COL_ORIG] := -1; // hidden bookkeeping column
+{$ENDIF}
   FGrid.Cells[COL_NAME, 0] := 'Name';
   FGrid.Cells[COL_FONT, 0] := 'Font colour';
   FGrid.Cells[COL_BACK, 0] := 'Background';
@@ -284,7 +290,7 @@ begin
   // Default drawing has painted the text; add a small swatch at the right edge.
   if TryStyleTextToColor(FGrid.Cells[ACol, ARow], C) and (C <> clNone) then
   begin
-    Sw := System.Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
+    Sw := Types.Rect(Rect.Right - 22, Rect.Top + 3, Rect.Right - 4,
       Rect.Bottom - 3);
     FGrid.Canvas.Brush.Color := C;
     FGrid.Canvas.Pen.Color := clGray;

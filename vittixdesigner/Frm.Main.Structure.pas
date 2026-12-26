@@ -3,10 +3,10 @@ unit Frm.Main.Structure;
 interface
 
 uses
-  System.Classes,
-  System.SysUtils,
-  Vcl.ComCtrls,
-  Vcl.Controls,
+  Classes,
+  SysUtils,
+  ComCtrls,
+  Controls,
   Vittix.Report.Bands,
   Vittix.Report.Objects,
   Vittix.Report.Objects.Barcode,

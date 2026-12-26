@@ -3,10 +3,13 @@ unit Vittix.Report.LayoutHelpers;
 interface
 
 uses
-  System.SysUtils,
-  System.Classes,
-  System.Generics.Collections,
-  System.Generics.Defaults,
+  SysUtils,
+  Classes,
+  Generics.Collections,
+  Generics.Defaults,
+{$IFDEF FPC}
+  Vittix.Compat,
+{$ENDIF}
   Vittix.Report.Model,
   Vittix.Report.Objects,
   Vittix.Report.Bands,
@@ -53,7 +56,12 @@ begin
       Layouts.Add(BL);
     end;
 
+{$IFDEF FPC}
+    TDelphiOrder<TDesignerBandLayout>.SortList(Layouts,
+      TComparer<TDesignerBandLayout>.Construct(AOrderComparer));
+{$ELSE}
     Layouts.Sort(TComparer<TDesignerBandLayout>.Construct(AOrderComparer));
+{$ENDIF}
 
     CurY := AMarginTop;
     for I := 0 to Layouts.Count - 1 do
