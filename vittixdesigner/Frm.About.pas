@@ -59,6 +59,9 @@ type
     function VersionText: string;
     function BuildDateText: string;
     function DetailsText: string;
+{$IFDEF FPC}
+    function EndEllipsis(const AText: string): string;
+{$ENDIF}
   end;
 
 implementation
@@ -70,7 +73,9 @@ implementation
 {$ENDIF}
 
 uses
-{$IFNDEF FPC}
+{$IFDEF FPC}
+  LCLVersion,
+{$ELSE}
   Winapi.Windows,
 {$ENDIF}
   SysUtils,
@@ -85,7 +90,8 @@ const
   { Space the logo column occupies on the left of the header. }
   LogoColumnWidth = 146;
   ProductName     = 'Vittix Report Designer';
-  ProductTagline  = 'A Delphi VCL reporting engine with a visual designer, ' +
+  ProductTagline  = 'A ' + {$IFDEF FPC}'Lazarus LCL'{$ELSE}'Delphi VCL'{$ENDIF} +
+                    ' reporting engine with a visual designer, ' +
                     'live preview, printing and PDF / Excel export.';
   FallbackVersion = '1.1.0.0';
   Grey            = $00808080;
@@ -150,6 +156,23 @@ end;
 
 { ================= Form ================= }
 
+{$IFDEF FPC}
+{ LCL labels have no EllipsisPosition. }
+function TfrmAbout.EndEllipsis(const AText: string): string;
+var
+  Len: Integer;
+begin
+  Result := AText;
+  Canvas.Font := lblValExecutable.Font;
+  Len := Length(AText);
+  while (Len > 0) and (Canvas.TextWidth(Result) > lblValExecutable.Width) do
+  begin
+    Dec(Len);
+    Result := Copy(AText, 1, Len) + '...';
+  end;
+end;
+{$ENDIF}
+
 procedure TfrmAbout.FormCreate(Sender: TObject);
 begin
   Caption := 'About ' + ProductName;
@@ -175,6 +198,9 @@ begin
   lblValPlatform.Caption := PlatformText;
   lblValExecutable.Caption := ExpandFileName(ParamStr(0));
   lblValExecutable.Hint := lblValExecutable.Caption;
+{$IFDEF FPC}
+  lblValExecutable.Caption := EndEllipsis(lblValExecutable.Caption);
+{$ENDIF}
 
   lblCopyright.Caption := Format('Copyright (c) %d. All rights reserved.',
     [YearOf(Date)]);
@@ -230,7 +256,7 @@ end;
 function TfrmAbout.CompilerText: string;
 begin
 {$IFDEF FPC}
-  Result := 'Free Pascal ' + {$I %FPCVERSION%};
+  Result := 'Free Pascal ' + {$I %FPCVERSION%} + ' - Lazarus ' + lcl_version;
 {$ELSE}
   Result := Format('Delphi - RTL %.1f compiled', [RTLVersion]);
 {$ENDIF}
