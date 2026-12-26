@@ -364,7 +364,17 @@ begin
       TReportTextExporter.ExportToFile(Report, Primary, Named, Engine.Parameters, ABase + '.out');
     except
       on E: Exception do
+      begin
         Output.Add('EXCEPTION ' + string(E.ClassName) + ': ' + E.Message);
+{$IFDEF FPC}
+        if E is EAccessViolation then
+        begin
+          Output.Add(string(BackTraceStrFunc(ExceptAddr)));
+          for I := 0 to ExceptFrameCount - 1 do
+            Output.Add(string(BackTraceStrFunc(ExceptFrames[I])));
+        end;
+{$ENDIF}
+      end;
     end;
     Output.WriteBOM := True;
     Stream := TFileStream.Create(ABase + '.txt', Classes.fmCreate);
